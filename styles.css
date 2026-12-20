@@ -8,7 +8,7 @@ html,body{margin:0;padding:0}
 body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-size:var(--font)}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .hidden{display:none!important}
-#app{max-width:560px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+#app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
 .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 10px) 14px 8px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px)}
 .date-pill{display:flex;align-items:center;gap:7px;background:var(--pill);border:1px solid var(--line);border-radius:999px;padding:11px 16px;font-weight:700;font-size:17px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
 .date-pill svg{width:19px;height:19px}
@@ -42,7 +42,7 @@ body.dark .check.on{color:#191919}
 .card-date{font-weight:800;font-size:22px;margin:16px 2px 2px}
 .card-date small{display:block;font-size:12px;color:var(--muted);font-weight:500}
 /* composer */
-.composer{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(560px,100%);padding:8px 12px calc(env(safe-area-inset-bottom) + 12px);z-index:30}
+.composer{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(520px,100%);padding:8px 12px calc(env(safe-area-inset-bottom) + 12px);z-index:30}
 .composer-row{display:flex;align-items:center;gap:4px;background:var(--pill);border:1px solid var(--line);border-radius:999px;padding:6px;box-shadow:0 6px 24px rgba(0,0,0,.08)}
 .plus-btn{width:44px;height:44px;font-size:30px;font-weight:300;flex:none;border-radius:28%}
 .input-pill{flex:1;display:flex;align-items:center;background:color-mix(in srgb,var(--bg) 75%,var(--card));border-radius:999px;padding:4px 6px 4px 16px;min-height:46px}
@@ -58,10 +58,10 @@ body.dark .check.on{color:#191919}
 .plus-menu button{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:15px 18px;font-size:17px;border-radius:16px}
 .plus-menu button:active{background:var(--pill)}
 .plus-menu svg{width:24px;height:24px;flex:none}
-.fab{position:fixed;right:max(20px,calc(50% - 260px));bottom:calc(env(safe-area-inset-bottom) + 26px);width:62px;height:62px;border-radius:50%;background:var(--accent);color:var(--bg);font-size:34px;font-weight:300;box-shadow:0 10px 26px rgba(0,0,0,.22);z-index:30}
+.fab{position:fixed;right:max(20px,calc(50% - 240px));bottom:calc(env(safe-area-inset-bottom) + 26px);width:62px;height:62px;border-radius:50%;background:var(--accent);color:var(--bg);font-size:34px;font-weight:300;box-shadow:0 10px 26px rgba(0,0,0,.22);z-index:30}
 /* pages */
 .page{position:fixed;inset:0;background:var(--bg);z-index:40;overflow-y:auto}
-.page-inner{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) 14px 60px}
+.page-inner{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) 14px 60px}
 .page-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
 .page-head h1{font-size:19px;margin:0;font-weight:600}
 .back-btn{width:48px;height:48px;border-radius:50%;background:var(--pill);border:1px solid var(--line);font-size:26px;display:grid;place-items:center}
@@ -141,7 +141,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 .note{color:var(--muted);font-size:13px;line-height:1.6;margin:10px 6px}
 /* sheet / menus */
 .sheet-backdrop{position:fixed;inset:0;background:rgba(30,28,25,.32);z-index:60;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--bg);width:min(560px,100%);border-radius:28px 28px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 20px);max-height:88dvh;overflow-y:auto}
+.sheet{background:var(--bg);width:min(520px,100%);border-radius:28px 28px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 20px);max-height:88dvh;overflow-y:auto}
 .sheet h2{margin:2px 0 14px;font-size:18px}
 .ctx-menu{display:flex;background:var(--card);border-radius:24px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.18)}
 .ctx-menu button{flex:1;padding:16px 2px 13px;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:13px;border-right:1px solid var(--line)}
@@ -167,3 +167,6 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 @keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
 
 .mascot-img{display:block;width:100%;height:100%;aspect-ratio:1;object-fit:cover;border-radius:28%}
+
+/* desktop: keep phone-width column centered */
+@media(min-width:560px){#app{border-left:1px solid var(--line);border-right:1px solid var(--line)}}

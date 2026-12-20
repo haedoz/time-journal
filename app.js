@@ -1,5 +1,6 @@
 "use strict";
 const $=(s,el=document)=>el.querySelector(s);
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -41,18 +42,19 @@ const ICONS={
 const defaultSettings={design:"chat",replyLine:true,sortAsc:true,writeMode:"inline",fontSize:15,language:"device",weekStart:0,ghostDots:false,dark:"off",pinEnabled:false,pinHash:""};
 let data=loadData();
 let config=loadJSON(LS.config,{name:"",token:"",repoFullName:"",branch:"main",folder:"shh-diary"});
-let remoteSha=localStorage.getItem(LS.sha)||"";
-let dirty=localStorage.getItem(LS.dirty)==="1";
+["name","token","repoFullName","branch","folder"].forEach(k=>{if(typeof config[k]!=="string")config[k]=k==="branch"?"main":k==="folder"?"shh-diary":""});
+let remoteSha=store.get(LS.sha)||"";
+let dirty=store.get(LS.dirty)==="1";
 let replyTo=null, editingId=null, selecting=false, selected=new Set(), syncing=false, lastSyncAt="";
 const mediaURLCache=new Map();
 
-function loadJSON(k,f){try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}}
+function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){return{version:1,updatedAt:d.updatedAt||"",entries:Array.isArray(d.entries)?d.entries:[],deleted:d.deleted||{},settings:{...defaultSettings,...(d.settings||{})}}}
-function saveLocal(){try{localStorage.setItem(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}localStorage.setItem(LS.dirty,dirty?"1":"0");if(remoteSha)localStorage.setItem(LS.sha,remoteSha)}
-function saveConfig(){localStorage.setItem(LS.config,JSON.stringify(config))}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:{...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})}}}
+function saveLocal(){try{store.set(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}store.set(LS.dirty,dirty?"1":"0");if(remoteSha)store.set(LS.sha,remoteSha)}
+function saveConfig(){store.set(LS.config,JSON.stringify(config))}
 function markDirty(){dirty=true;saveLocal();schedulePush()}
-let toastTimer;function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add("hidden"),2600)}
+let toastTimer;function toast(msg){const t=$("#toast");if(!t)return;t.textContent=msg;t.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add("hidden"),2600)}
 const settings=()=>data.settings;
 const sortedEntries=()=>[...data.entries].sort((a,b)=>settings().sortAsc?new Date(a.createdAt)-new Date(b.createdAt):new Date(b.createdAt)-new Date(a.createdAt));
 const entryById=id=>data.entries.find(e=>e.id===id);
@@ -169,7 +171,7 @@ async function attachFiles(files){
 /* sheets */
 function openSheet(html,center=false){const s=$("#sheet");$("#sheetBody").className="sheet"+(center?" center":"");$("#sheetBody").innerHTML=html;s.classList.remove("hidden")}
 function closeSheet(){$("#sheet").classList.add("hidden")}
-$("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
+$("#sheet")?.addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
 function confirmSheet(msg,onYes){
   openSheet(`<h2>${esc(msg)}</h2><button class="primary-btn" id="cfYes" style="background:var(--red);color:#fff">삭제</button><button class="ghost-btn" id="cfNo">취소</button>`,true);
   $("#cfYes").onclick=()=>{closeSheet();onYes()};$("#cfNo").onclick=closeSheet;
@@ -301,7 +303,7 @@ function renderSearch(query=""){
   showPage("searchPage");bindEntryRows(page);
   const input=$("#searchInput");input.focus();input.setSelectionRange(input.value.length,input.value.length);
   let deb;input.addEventListener("input",()=>{clearTimeout(deb);deb=setTimeout(()=>renderSearch(input.value.trim()),350)});
-  input.addEventListener("keydown",e=>{if(e.key==="Enter"&&input.value.trim()){const r=[input.value.trim(),...recent.filter(x=>x!==input.value.trim())].slice(0,10);localStorage.setItem(LS.recent,JSON.stringify(r));renderSearch(input.value.trim())}});
+  input.addEventListener("keydown",e=>{if(e.key==="Enter"&&input.value.trim()){const r=[input.value.trim(),...recent.filter(x=>x!==input.value.trim())].slice(0,10);store.set(LS.recent,JSON.stringify(r));renderSearch(input.value.trim())}});
   $("#searchClose").onclick=closePages;
   page.querySelectorAll("[data-tag]").forEach(b=>b.onclick=()=>renderSearch("#"+b.dataset.tag));
   page.querySelectorAll("[data-recent]").forEach(b=>b.onclick=()=>renderSearch(b.dataset.recent));
@@ -378,7 +380,7 @@ async function setupLock(){
 function storageInfo(){
   let bytes=0,mediaBytes=0;
   data.entries.forEach(e=>(e.media||[]).forEach(m=>{if(m.dataUrl)mediaBytes+=m.dataUrl.length*3/4}));
-  try{bytes=(localStorage.getItem(LS.data)||"").length}catch{}
+  try{bytes=(store.get(LS.data)||"").length}catch{}
   const fmt=n=>n>1048576?(n/1048576).toFixed(2)+" MB":n>1024?(n/1024).toFixed(1)+" KB":Math.round(n)+" B";
   return{total:fmt(bytes),media:fmt(mediaBytes),diary:fmt(Math.max(0,bytes-mediaBytes))};
 }
@@ -616,12 +618,14 @@ async function syncNow(){
 let pushTimer;function schedulePush(){if(!isConfigured())return;clearTimeout(pushTimer);pushTimer=setTimeout(()=>pushRemote(true),2500)}
 
 /* init */
+function safeStep(fn){try{fn()}catch(e){console.error(e)}}
 function init(){
-  $("#homeMascot").innerHTML=mascotSVG();
-  $("#searchBtn").innerHTML=ICONS.search;
-  $("#settingsBtn").innerHTML=ICONS.gear;
-  $("#micBtn").innerHTML=ICONS.mic;
-  applySettings();renderHome();setupLock();
+  window.__shhReady=true;clearTimeout(window.__shhBoot);
+  safeStep(()=>{$("#homeMascot").innerHTML=mascotSVG()});
+  safeStep(()=>{$("#searchBtn").innerHTML=ICONS.search});
+  safeStep(()=>{$("#settingsBtn").innerHTML=ICONS.gear});
+  safeStep(()=>{$("#micBtn").innerHTML=ICONS.mic});
+  safeStep(applySettings);safeStep(()=>renderHome());safeStep(setupLock);
   $("#datePill").onclick=()=>{calCursor=new Date();calCursor.setDate(1);calSelected=dateKey(new Date());renderCalendar()};
   $("#searchBtn").onclick=()=>renderSearch("");
   $("#settingsBtn").onclick=renderSettings;
@@ -660,4 +664,5 @@ function init(){
   if(isConfigured())pullRemote(true);
   if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
-document.addEventListener("DOMContentLoaded",init);
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+if("serviceWorker"in navigator){let reloaded=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded||!window.__shhReady)return;reloaded=true;location.reload()})}
