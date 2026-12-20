@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v86";
+const APP_VERSION="v87";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1068,7 +1068,7 @@ function bindBack(root,onBack=closePages){
   const b=root.querySelector("[data-back]");
   if(b)b.onclick=onBack;
 }
-/* 페이지 전환: 스와이프 제스처만 유지하고, 화면은 밀리지 않으며 손을 떼면 즉시 전환한다. */
+/* 페이지 전환: 위 페이지 하나만 슬라이드하고 아래 화면은 제자리에 둔다. */
 let swipeAnimating=false;
 const swipeReducedMotion=()=>!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 function swipeSetX(el,x){if(el)el.style.transform=x?`translate3d(${Math.round(x*10)/10}px,0,0)`:""}
@@ -1102,7 +1102,7 @@ function changeCalendarMonth(delta){
    달력 격자(.cal-grid) 안에서만 좌우 스와이프로 이전/다음 달 넘기기.
    검색은 왼쪽 가장자리에서 오른쪽으로 밀면 홈, 통계는 같은 스와이프로 설정으로 돌아간다.
    세로 스크롤과 충돌하지 않게 가로 움직임이 확실히 우세할 때만 동작한다.
-   가로로 확정돼도 화면은 밀리지 않고, 손을 떼면 즉시 전환된다. */
+   가로로 확정되면 위 페이지 하나만 손가락을 따라 움직인다. */
 function bindSwipeGestures(){
   let start=null,suppressClickUntil=0,rafId=0;
   const overlayOpen=()=>
@@ -1189,7 +1189,8 @@ function bindSwipeGestures(){
       if(Math.abs(dy)>16&&Math.abs(dy)>=Math.abs(dx)){start=null;return} /* 세로 스크롤 우선 */
       if(Math.abs(dx)>16&&Math.abs(dx)>Math.abs(dy)*1.5){
         start.horizontal=true;
-        /* v86: 슬라이드 없이, 손을 떼면 즉시 전환 */
+        /* v87: 위 페이지 하나만 손가락 따라 부드럽게 슬라이드 */
+        if(!swipeReducedMotion())beginAnim(start,dx);
       }
     }
     if(start.horizontal){

@@ -767,3 +767,19 @@ body.dark[data-theme] .home.design-timeline .entry-row.is-reply .bubble{backgrou
 .cal-day>span,body.dark .cal-day>span,.pop-day,body.dark .pop-day{background:none;box-shadow:none;border:0}
 .cal-day.today>span,body.dark .cal-day.today>span,.cal-day.selected>span,body.dark .cal-day.selected>span{background:var(--accent);color:var(--bg);box-shadow:none}
 .pop-day.selected,body.dark .pop-day.selected{background:var(--btn);color:var(--bg);box-shadow:none}
+
+/* v87: 모든 페이지 가로 밀림 잠금 — 세로 스크롤만, 넓은 요소는 화면 안에 */
+html,body{overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
+#app{width:100%;max-width:min(520px,100%);overflow-x:clip}
+.page{overflow-x:hidden;overscroll-behavior-x:none}
+.page-inner{width:100%;max-width:min(520px,100%);overflow-x:clip}
+.home,.cal-entries,.cal-home,.card-day,.card-col,.entry-row,.entry-stack,.stack-bubble-row,.reply-media{min-width:0;max-width:100%}
+img,video{max-width:100%}
+.collage{max-width:100%}
+.cal-week,.cal-grid{width:100%;max-width:100%}
+.cal-day{min-width:0}
+.bubble{overflow-wrap:anywhere}
+/* 가로 스크롤이 필요한 행만 예외 */
+.choice-row.scroll,.heat-scroll,.grass{touch-action:pan-x pan-y}
+/* v87: 페이지 넘김 — 위 페이지 하나만 부드럽게 슬라이드, 아래 화면은 제자리 */
+.page.swipe-surface{box-shadow:0 0 28px rgba(0,0,0,.16)}
