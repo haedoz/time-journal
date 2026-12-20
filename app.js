@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v82";
+const APP_VERSION="v84";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -20,7 +20,7 @@ const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,
     if(e.touches.length>1&&!inLightbox(e))e.preventDefault();
   },{passive:false});
 })();
-const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=82";
+const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=84";
 const mascotSVG=()=>`<img class="mascot-img" src="${mascotSrc()}" alt="프로필">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
@@ -1072,7 +1072,7 @@ function bindBack(root,onBack=closePages){
 let swipeAnimating=false;
 const swipeReducedMotion=()=>!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 function swipeSetX(el,x){if(el)el.style.transform=x?`translate3d(${Math.round(x*10)/10}px,0,0)`:""}
-function swipeClear(el){if(!el)return;el.classList.remove("swipe-surface");el.style.transition="";el.style.transform="";el.style.zIndex=""}
+function swipeClear(el){if(!el)return;el.classList.remove("swipe-surface","swipe-mover");el.style.transition="";el.style.transform="";el.style.zIndex=""}
 function swipeAnimate(pairs,dur,done){
   pairs=pairs.filter(([el])=>el&&el.isConnected);
   if(!pairs.length||dur<=0||swipeReducedMotion()){
@@ -1081,7 +1081,7 @@ function swipeAnimate(pairs,dur,done){
     return;
   }
   swipeAnimating=true;
-  pairs.forEach(([el])=>{el.classList.add("swipe-surface");el.style.transition=`transform ${dur}ms cubic-bezier(.32,.72,.24,1)`});
+  pairs.forEach(([el])=>{el.classList.add("swipe-surface");el.style.transition=`transform ${dur}ms cubic-bezier(.25,.8,.25,1)`});
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     pairs.forEach(([el,x])=>swipeSetX(el,x));
     setTimeout(()=>{
@@ -1147,16 +1147,22 @@ function bindSwipeGestures(){
     dx=Math.max(-W,Math.min(W,dx));
     s.shownDx=dx;
     if(a.kind!=="month"){
-      swipeSetX(a.cur,dx);
-      swipeSetX(a.tgt,dx-a.dir*W); /* 다음 화면이 옆에 붙어 함께 밀림 */
+      /* 차분한 슬라이드: 위 페이지 하나만 움직이고 아래 화면은 제자리에 가려짐 */
+      if(a.mover===a.cur){swipeSetX(a.cur,dx);swipeSetX(a.tgt,0)}
+      else{swipeSetX(a.cur,0);swipeSetX(a.tgt,dx-a.dir*W)}
     }
   };
   const beginAnim=(s,dx)=>{
     s.anim=planFor(s,dx);
     if(!s.anim)return;
     if(s.anim.prepare)s.anim.prepare(); /* 다음 화면을 미리 그려 옆에 붙임(같은 프레임이라 안 보임) */
-    if(s.anim.kind==="page"&&s.anim.tgt.classList.contains("page"))s.anim.tgt.classList.remove("hidden");
-    if(s.anim.kind==="page"&&s.anim.cur.classList.contains("page"))s.anim.cur.style.zIndex="41";
+    if(s.anim.kind==="page"){
+      /* 페이지가 열릴 땐 새 페이지가, 닫힐 땐 현재 페이지가 위에서 슬라이드 */
+      s.anim.mover=s.anim.cur.classList.contains("page")?s.anim.cur:s.anim.tgt;
+      if(s.anim.tgt.classList.contains("page"))s.anim.tgt.classList.remove("hidden");
+      s.anim.mover.classList.add("swipe-mover");
+      if(s.anim.mover.classList.contains("page"))s.anim.mover.style.zIndex="41";
+    }
     animEls(s.anim).forEach(el=>{if(el){el.classList.add("swipe-surface");el.style.transition="none"}});
     applyDrag(s);
   };
@@ -1221,16 +1227,17 @@ function bindSwipeGestures(){
       if(commit)changeCalendarMonth(dir<0?1:-1);
       return;
     }
+    const mover=a.mover,under=mover===a.cur?a.tgt:a.cur;
     if(commit){
-      const dur=Math.round(Math.max(190,Math.min(300,300-Math.abs(s.shownDx)/W*140)));
-      swipeAnimate([[a.cur,dir*W],[a.tgt,0]],dur,()=>{
+      const dur=Math.round(Math.max(240,Math.min(340,340-Math.abs(s.shownDx)/W*120)));
+      swipeAnimate([[mover,mover===a.cur?dir*W:0],[under,0]],dur,()=>{
         if(a.targetId==="home")closePages();
         else if(s.pageId==="statsPage")renderSettings();
         animEls(a).forEach(swipeClear);
       });
     }else{
-      swipeAnimate([[a.cur,0],[a.tgt,-dir*W]],220,()=>{
-        if(a.tgt.classList.contains("page"))a.tgt.classList.add("hidden"); /* 미리 그렸던 다음 화면 다시 숨김 */
+      swipeAnimate([[mover,mover===a.cur?0:-dir*W],[under,0]],240,()=>{
+        if(a.tgt.classList.contains("page")&&mover===a.tgt)a.tgt.classList.add("hidden"); /* 미리 그렸던 다음 화면 다시 숨김 */
         animEls(a).forEach(swipeClear);
       });
     }
@@ -1253,7 +1260,7 @@ let calSelected=dateKey(new Date());
 /* 연/월 선택 창: 제목(2026년 12월)을 누르면 뜨고, 월을 고르면 그 달로 이동.
    바깥 클릭·Esc 닫힘은 openSheet/전역 핸들러가 처리한다. */
 function openYearMonthSheet(){
-  let year=calCursor.getFullYear();
+  let year=calCursor.getFullYear(),yearMode=false;
   const body=openSheet("",{center:true});
   body.classList.add("ym-sheet");
   const render=()=>{
@@ -1263,15 +1270,31 @@ function openYearMonthSheet(){
       const cur=year===now.getFullYear()&&mm===now.getMonth();
       return `<button class="ym-month${sel?" selected":""}${cur?" cur":""}" data-ym-month="${mm}" type="button" aria-pressed="${sel}">${mm+1}월</button>`;
     }).join("");
+    if(yearMode){
+      const y0=year-24,years=[...Array(49)].map((_,i)=>y0+i);
+      body.innerHTML=`
+      <div class="ym-head">
+        <button id="ymPrevYear" type="button" aria-label="이전">‹</button>
+        <span class="ym-year">연도 선택</span>
+        <button id="ymNextYear" type="button" aria-label="다음">›</button>
+      </div>
+      <div class="ym-year-grid">${years.map(y=>`<button class="ym-year-opt${y===year?" selected":""}" data-ym-year="${y}" type="button">${y}년</button>`).join("")}</div>`;
+      $("#ymPrevYear",body).onclick=()=>{year-=49;render()};
+      $("#ymNextYear",body).onclick=()=>{year+=49;render()};
+      body.querySelectorAll("[data-ym-year]").forEach(b=>b.onclick=()=>{year=Number(b.dataset.ymYear);yearMode=false;render()});
+      const sel=body.querySelector(".ym-year-opt.selected");if(sel)sel.scrollIntoView({block:"center"});
+      return;
+    }
     body.innerHTML=`
       <div class="ym-head">
         <button id="ymPrevYear" type="button" aria-label="이전 해">‹</button>
-        <span class="ym-year">${year}년</span>
+        <button class="ym-year" id="ymYearBtn" type="button" aria-label="연도 선택">${year}년</button>
         <button id="ymNextYear" type="button" aria-label="다음 해">›</button>
       </div>
       <div class="ym-grid">${months}</div>`;
     $("#ymPrevYear",body).onclick=()=>{year--;render()};
     $("#ymNextYear",body).onclick=()=>{year++;render()};
+    $("#ymYearBtn",body).onclick=()=>{yearMode=true;render()};
     body.querySelectorAll("[data-ym-month]").forEach(b=>b.onclick=()=>{
       const mm=Number(b.dataset.ymMonth),now2=new Date();
       calCursor=new Date(year,mm,1);
