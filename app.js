@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v75";
+const APP_VERSION="v77";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -20,7 +20,7 @@ const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,
     if(e.touches.length>1&&!inLightbox(e))e.preventDefault();
   },{passive:false});
 })();
-const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=75";
+const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=77";
 const mascotSVG=()=>`<img class="mascot-img" src="${mascotSrc()}" alt="프로필">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
@@ -53,7 +53,7 @@ const ICONS={
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>'
 };
 
-const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"off",theme:"mono",fontFamily:"default",customFont:null,profileImage:"",tagColors:{},pinEnabled:false,pinHash:""};
+const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"light",theme:"mono",fontFamily:"default",customFont:null,profileImage:"",tagColors:{},pinEnabled:false,pinHash:""};
 let data=loadData();
 const SYNC_REPO="haedoz/diary-data";
 let config=loadJSON(LS.config,{name:"",token:"",repoFullName:SYNC_REPO,branch:"main",folder:"shh-diary"});
@@ -68,7 +68,7 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(st.design==="thread")st.design="timeline";if(!["chat","card","timeline"].includes(st.design))st.design="chat";return st})()}}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(st.design==="thread")st.design="timeline";if(!["chat","card","timeline"].includes(st.design))st.design="chat";st.dark={off:"light",device:"system",always:"dark"}[st.dark]||st.dark;if(!["light","dark","system"].includes(st.dark))st.dark="light";return st})()}}
 function saveLocal(){try{store.set(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}store.set(LS.dirty,dirty?"1":"0");if(remoteSha)store.set(LS.sha,remoteSha)}
 function saveConfig(){store.set(LS.config,JSON.stringify(config))}
 function markDirty(){dataRev++;dirty=true;if(syncState!=="syncing")syncState="pending";saveLocal();schedulePush();updateSyncStatusUI()}
@@ -292,9 +292,9 @@ function applySettings(){
   document.documentElement.style.setProperty("--font",s.fontSize+"px");
   document.documentElement.style.setProperty("--font-family",fontStack());
   applyCustomFont();
-  /* 다크모드: '기기 설정에 맞추기'는 시스템(prefers-color-scheme)을 따르고,
+  /* 라이트모드/다크모드: '시스템 설정에 맞추기'는 시스템(prefers-color-scheme)을 따르고,
      시스템이 바뀌면 init의 change 리스너가 다시 적용한다. */
-  const dark=s.dark==="always"||(s.dark==="device"&&window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const dark=s.dark==="dark"||(s.dark==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.body.classList.toggle("dark",dark);
   const theme=THEMES[s.theme]||THEMES.mono;
   const vars={...(dark?BASE_VARS.dark:BASE_VARS.light),...(dark?theme.dark:theme.light)};
@@ -823,7 +823,8 @@ function openSheet(html,{center=false}={}){
   body.className="sheet"+(center?" center":"");
   body.innerHTML=html;
   wrap.classList.remove("hidden");
-  wrap.onpointerdown=e=>{if(e.target===wrap)closeSheet()};
+  // 바깥 클릭은 click에서만 닫는다. pointerdown에서 닫으면 뒤에 있던
+  // 설정 항목이 뒤이어 오는 click을 받아 그 팝업이 열려버린다.
   wrap.onclick=e=>{if(e.target===wrap)closeSheet()};
   return body;
 }
@@ -901,7 +902,7 @@ function openContextMenu(id,anchor){
     if(top+ch>vh-12)top=Math.max(10,Math.min(r.top-ch-8,vh-ch-10));
     card.style.left=left+"px";card.style.top=top+"px";
   }
-  wrap.addEventListener("pointerdown",ev=>{if(ev.target===wrap)closeContextMenu()});
+  // 시트와 같은 이유로 click에서만 닫아 뒤 요소로 클릭이 새지 않게 한다.
   wrap.addEventListener("click",ev=>{if(ev.target===wrap)closeContextMenu()});
   wrap.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{
     const act=b.dataset.act;
@@ -2278,7 +2279,7 @@ function renderSettings(show=true){
   const usage=storageUsage();
   const toggle=(id,on)=>`<button class="toggle${on?" on":""}" id="${id}" type="button" role="switch" aria-checked="${on}"></button>`;
   const mark=sel=>sel?'<span class="check-badge">✓</span>':'<span class="radio"></span>';
-  const darkOptions=[["off","사용 안 함",ICONS.sun],["device","기기 설정에 맞추기",ICONS.phone],["always","항상 다크",ICONS.moon]];
+  const darkOptions=[["light","라이트모드",ICONS.sun],["dark","다크모드",ICONS.moon],["system","시스템 설정에 맞추기",ICONS.phone]];
   const designOptions=[["chat","채팅"],["card","카드"],["timeline","타임라인"]];
   const writeOptions=[
     ["fab","+로 쓰기",`<div class="pv-bubble blank" style="width:72%"></div><div class="pv-bubble blank" style="width:55%"></div><div class="mini-fab">+</div>`],
@@ -2327,7 +2328,7 @@ function renderSettings(show=true){
       </button>
     </div>
 
-    <div class="group-label">다크모드</div>
+    <div class="group-label">라이트모드/다크모드</div>
     <div class="group">
       ${darkOptions.map(([value,label,icon])=>`
       <button class="row" type="button" data-dark="${value}">
