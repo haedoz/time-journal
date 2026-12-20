@@ -13,13 +13,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
 .topbar{position:sticky;top:0;z-index:20;background:var(--bg);box-shadow:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:calc(env(safe-area-inset-top) + 6px) 12px 4px}
 .topbar .date-pill,.topbar .circle-btn{box-shadow:none}
-.date-pill{justify-self:start;display:flex;align-items:center;gap:7px;background:var(--pill);border:1px solid rgba(0,0,0,.04);border-radius:999px;padding:9px 13px;font-weight:700;font-size:calc(14.5px * var(--font-scale,1));letter-spacing:-.3px;box-shadow:0 3px 14px rgba(60,55,45,.08)}
+.date-pill{justify-self:start;display:flex;align-items:center;gap:7px;height:40px;background:var(--pill);border:1px solid rgba(0,0,0,.04);border-radius:999px;padding:0 13px;font-weight:700;font-size:calc(14.5px * var(--font-scale,1));letter-spacing:-.3px;box-shadow:0 3px 14px rgba(60,55,45,.08)}
 .date-pill svg{width:18px;height:18px}
-.mascot-wrap{width:48px;height:44px;display:grid;place-items:center}
-.mascot-wrap svg,.mascot-wrap .mascot-img{width:46px;height:46px;object-fit:cover;border-radius:30%}
-.top-actions{display:flex;gap:7px;justify-self:end}
-.circle-btn{width:44px;height:44px;border-radius:50%;background:var(--pill);border:1px solid rgba(0,0,0,.04);display:grid;place-items:center;box-shadow:0 3px 14px rgba(60,55,45,.08)}
-.circle-btn svg{width:21px;height:21px}
+.mascot-wrap{width:40px;height:40px;flex:none;align-self:center;justify-self:center;display:grid;place-items:center}
+.mascot-wrap svg,.mascot-wrap .mascot-img{width:40px;height:40px;object-fit:cover;border-radius:30%}
+.top-actions{display:flex;gap:7px;justify-self:end;align-items:center}
+.circle-btn{width:40px;height:40px;flex:none;border-radius:50%;background:var(--pill);border:1px solid rgba(0,0,0,.04);display:grid;place-items:center;box-shadow:0 3px 14px rgba(60,55,45,.08)}
+.circle-btn svg{width:20px;height:20px}
 .home{flex:1;padding:6px 12px 104px;display:flex;flex-direction:column;gap:7px}
 .day-sep{align-self:center;background:var(--pill);color:var(--muted);border-radius:999px;padding:5px 13px;font-size:calc(11px * var(--font-scale,1));margin:10px 0 2px;box-shadow:0 2px 8px rgba(60,55,45,.05)}
 .entry-row{--depth:0;--indent-step:15px;display:flex;align-items:flex-end;gap:6px;position:relative;margin-left:calc(var(--depth)*var(--indent-step))}
@@ -462,7 +462,6 @@ body.dark .bubble .reply-quote,body.dark .reply-media .reply-quote{color:color-m
 .heat-cell.l3,.heat-legend i.l3{background:color-mix(in srgb,var(--accent) 74%,var(--card))}
 .heat-cell.l4,.heat-legend i.l4{background:var(--accent)}
 .heat-cell.outside{background:transparent}
-.heat-cell.future{background:color-mix(in srgb,var(--muted) 7%,var(--card))}
 .heat-legend{display:flex;align-items:center;justify-content:flex-end;gap:4px;color:var(--muted);font-size:calc(11px * var(--font-scale,1));margin-top:8px}
 .heat-legend i{width:13px;height:13px;border-radius:3.5px;background:color-mix(in srgb,var(--muted) 15%,var(--card))}
 .heat-legend span:first-child{margin-right:2px}

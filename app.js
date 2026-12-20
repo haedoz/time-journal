@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v115";
+const APP_VERSION="v117";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -2001,11 +2001,15 @@ function renderStats(period=statsPeriod,show=true){
   const weekStart=settings().weekStart;
   const jan1=new Date(heatYear,0,1),dec31=new Date(heatYear,11,31);
   const heatStart=new Date(heatYear,0,1-((jan1.getDay()-weekStart+7)%7));
-  const heatEnd=new Date(heatYear,11,31+(6-((dec31.getDay()-weekStart+7)%7)));
-  const heatWeeks=Math.round((dayNum(heatEnd)-dayNum(heatStart))/7)+1;
+  /* 올해는 오늘이 마지막 칸, 지난 연도는 연말까지 전체를 보여준다. */
+  const heatEnd=heatYear===now.getFullYear()
+    ?new Date(now.getFullYear(),now.getMonth(),now.getDate())
+    :new Date(heatYear,11,31+(6-((dec31.getDay()-weekStart+7)%7)));
+  const heatWeeks=Math.floor((dayNum(heatEnd)-dayNum(heatStart))/7)+1;
   let monthLabels="";
   for(let m=0;m<12;m++){
     const first=new Date(heatYear,m,1);
+    if(first>heatEnd)break;
     const col=Math.floor((dayNum(first)-dayNum(heatStart))/7)+1;
     monthLabels+=`<span style="grid-column:${col}">${m+1}월</span>`;
   }
@@ -2013,9 +2017,8 @@ function renderStats(period=statsPeriod,show=true){
   for(let d=new Date(heatStart);d<=heatEnd;d.setDate(d.getDate()+1)){
     const k=dateKey(d),n=countByDay.get(k)||0;
     const outside=d.getFullYear()!==heatYear;
-    const future=!outside&&k>todayKey;
     const level=n===0?"":n===1?" l1":n===2?" l2":n===3?" l3":" l4";
-    heatCells+=`<i class="heat-cell${level}${outside?" outside":""}${future?" future":""}"${outside?"":` title="${k} · ${n}개"`}></i>`;
+    heatCells+=`<i class="heat-cell${level}${outside?" outside":""}"${outside?"":` title="${k} · ${n}개"`}></i>`;
   }
   const heatYearControl=period==="all"
     ?`<span class="heat-year"><button type="button" data-heat-year="-1" ${heatYear<=minYear?"disabled":""} aria-label="이전 연도">‹</button><b>${heatYear}</b><button type="button" data-heat-year="1" ${heatYear>=maxYear?"disabled":""} aria-label="다음 연도">›</button></span>`
