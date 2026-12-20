@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v113";
+const APP_VERSION="v114";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -3488,7 +3488,7 @@ function bindKeyboardSync(){
        몇 번 더 맞춰 빈 공간이 남지 않게 한다(사용자가 드래그하면 중단). */
     [120,350,650,1000,1400].forEach(ms=>setTimeout(()=>{queueKbSync();if(!composerTouchMoved)alignComposerAboveKeyboard()},ms));
   });
-  document.addEventListener("focusout",()=>{setTimeout(queueKbSync,120);setTimeout(queueKbSync,350)});
+  document.addEventListener("focusout",()=>{setTimeout(()=>{const ae=document.activeElement;if(!ae||!(ae.isContentEditable||/INPUT|TEXTAREA/.test(ae.tagName)))document.body.classList.remove("kb-open");queueKbSync()},120);setTimeout(queueKbSync,350)});
   document.addEventListener("touchmove",()=>{composerTouchMoved=true},{passive:true});
   queueKbSync();
 }
