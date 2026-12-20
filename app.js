@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v17";
+const APP_VERSION="v18";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -11,7 +11,7 @@ const dateKey=d=>{const x=new Date(d);return `${x.getFullYear()}-${pad(x.getMont
 const fmtTime=d=>{const x=new Date(d);return `${pad(x.getHours())}:${pad(x.getMinutes())}`};
 const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,m-1,d);const today=dateKey(new Date());const yest=dateKey(Date.now()-864e5);const base=`${m}월 ${d}일 (${DAYS[dt.getDay()]})`;return k===today?`오늘 · ${base}`:k===yest?`어제 · ${base}`:base};
 
-const mascotSVG=()=>`<img class="mascot-img" src="mascot.png" alt="모몽가">`;
+const mascotSVG=()=>`<img class="mascot-img" src="${(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png"}" alt="프로필">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>',
@@ -44,7 +44,7 @@ const ICONS={
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>'
 };
 
-const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,ghostDots:false,dark:"off",theme:"plain",pinEnabled:false,dailyAlarm:false,pinHash:""};
+const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,ghostDots:false,dark:"off",theme:"plain",fontFamily:"default",customFont:null,profileImage:"",pinEnabled:false,pinHash:""};
 let data=loadData();
 let config=loadJSON(LS.config,{name:"",token:"",repoFullName:"",branch:"main",folder:"shh-diary"});
 ["name","token","repoFullName","branch","folder"].forEach(k=>{if(typeof config[k]!=="string")config[k]=k==="branch"?"main":k==="folder"?"shh-diary":""});
@@ -55,7 +55,7 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;st.theme="plain";if(!st.designResetV11){st.design="chat";st.designResetV11=true}return st})()}}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;if(typeof st.theme!=="string")st.theme="plain";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;if(!st.designResetV11){st.design="chat";st.designResetV11=true}return st})()}}
 function saveLocal(){try{store.set(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}store.set(LS.dirty,dirty?"1":"0");if(remoteSha)store.set(LS.sha,remoteSha)}
 function saveConfig(){store.set(LS.config,JSON.stringify(config))}
 function markDirty(){dirty=true;saveLocal();schedulePush()}
@@ -86,15 +86,61 @@ function threadedEntries(){
 const entryById=id=>data.entries.find(e=>e.id===id);
 const extractTags=text=>[...new Set([...String(text).matchAll(/#([^\s#]+)/g)].map(m=>m[1]))];
 
-/* 꾸미기 테마: 원본에 있는 건 '무지 · 기본'뿐. 색은 여기서 화면 변수로 실제 적용된다. */
+/* 꾸미기 테마 색상: 라이트/다크 각각 전체 색 변수로 적용된다.
+   다크는 순검정이 아닌 회색(#202327 계열) 배경 + 연회색 글자. */
 const THEMES={
   plain:{label:"무지 · 기본",
     light:{"--bg":"#e9e8e4","--card":"#ffffff","--pill":"#f7f6f3","--ink":"#1a1a1a","--muted":"#8e8c88","--line":"#dedbd5","--accent":"#191919"},
-    dark:{"--bg":"#232220","--card":"#2e2d2a","--pill":"#33322f","--ink":"#f2f0ea","--muted":"#a39e95","--line":"#3c3a36","--accent":"#f2f0ea"}}
+    dark:{"--bg":"#202327","--card":"#2a2d33","--pill":"#2e3138","--ink":"#e8e6e1","--muted":"#a7a49d","--line":"#3a3d44","--accent":"#e8e6e1"}},
+  cream:{label:"크림",
+    light:{"--bg":"#f3ead9","--card":"#fffaf0","--pill":"#faf3e3","--ink":"#3a3125","--muted":"#a3947c","--line":"#e6dbc4","--accent":"#8a6d3b"},
+    dark:{"--bg":"#26231f","--card":"#322e28","--pill":"#38332c","--ink":"#efe7d8","--muted":"#b3a892","--line":"#45403a","--accent":"#e3c98f"}},
+  sage:{label:"세이지",
+    light:{"--bg":"#e4eadd","--card":"#fbfdf8","--pill":"#eef3e6","--ink":"#26301f","--muted":"#87917c","--line":"#d3dec6","--accent":"#5c7350"},
+    dark:{"--bg":"#20261f","--card":"#2b332a","--pill":"#313a30","--ink":"#e6ecdf","--muted":"#a9b39e","--line":"#3d473c","--accent":"#b9cfa8"}},
+  sky:{label:"하늘",
+    light:{"--bg":"#e2ebf2","--card":"#fbfdff","--pill":"#edf4fa","--ink":"#1f2c38","--muted":"#7f93a5","--line":"#cbdae6","--accent":"#4a7298"},
+    dark:{"--bg":"#1f252c","--card":"#29313a","--pill":"#2f3842","--ink":"#e3ebf2","--muted":"#a2b2c2","--line":"#3b4652","--accent":"#a9c8e4"}},
+  lavender:{label:"라벤더",
+    light:{"--bg":"#e9e5f2","--card":"#fdfbff","--pill":"#f2eefa","--ink":"#2e2942","--muted":"#938cae","--line":"#d8d1ea","--accent":"#6d5fa3"},
+    dark:{"--bg":"#24222e","--card":"#302d3d","--pill":"#363345","--ink":"#eae6f5","--muted":"#aca5c4","--line":"#43405a","--accent":"#c4b8ea"}},
+  peach:{label:"복숭아",
+    light:{"--bg":"#f6e8dd","--card":"#fffaf5","--pill":"#fbf0e6","--ink":"#3d2c20","--muted":"#ab9582","--line":"#ecd8c6","--accent":"#b06a3f"},
+    dark:{"--bg":"#2a2320","--card":"#362d28","--pill":"#3d332d","--ink":"#f3e7db","--muted":"#bda894","--line":"#4c4038","--accent":"#eab48c"}},
+  mono:{label:"모노",
+    light:{"--bg":"#ececec","--card":"#ffffff","--pill":"#f6f6f6","--ink":"#141414","--muted":"#8b8b8b","--line":"#dcdcdc","--accent":"#141414"},
+    dark:{"--bg":"#202327","--card":"#2a2d33","--pill":"#2e3138","--ink":"#ececec","--muted":"#a8a8a8","--line":"#3a3d44","--accent":"#ececec"}}
 };
+/* 폰트: 시스템 폰트 스택 + 커스텀 폰트 파일 업로드(설정에 저장돼 동기화됨) */
+const FONTS={
+  default:{label:"기본",stack:'-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif'},
+  rounded:{label:"둥근",stack:'ui-rounded,"SF Pro Rounded","Apple SD Gothic Neo","Noto Sans KR",sans-serif'},
+  myeongjo:{label:"명조",stack:'Georgia,"Apple Myungjo","Noto Serif KR","Nanum Myeongjo",serif'},
+  gothic:{label:"고딕",stack:'"Noto Sans KR","Apple SD Gothic Neo",-apple-system,sans-serif'}
+};
+let customFontLoadedFor="";
+function applyCustomFont(){
+  const cf=settings().customFont;
+  if(!cf||!cf.dataUrl)return;
+  if(customFontLoadedFor===cf.name)return;
+  customFontLoadedFor=cf.name;
+  try{
+    const face=new FontFace("ShhCustomFont",`url(${cf.dataUrl})`);
+    face.load().then(f=>{document.fonts.add(f);applySettings()}).catch(()=>{});
+  }catch{}
+}
+function fontStack(){
+  const s=settings();
+  if(s.fontFamily==="custom"&&s.customFont)return `"ShhCustomFont",${FONTS.default.stack}`;
+  return (FONTS[s.fontFamily]||FONTS.default).stack;
+}
 function applySettings(){
   const s=settings();
   document.documentElement.style.setProperty("--font",s.fontSize+"px");
+  document.documentElement.style.setProperty("--font-family",fontStack());
+  applyCustomFont();
+  /* 다크모드: '기기 설정에 맞추기'는 시스템(prefers-color-scheme)을 따르고,
+     시스템이 바뀌면 init의 change 리스너가 다시 적용한다. */
   const dark=s.dark==="always"||(s.dark==="device"&&matchMedia("(prefers-color-scheme: dark)").matches);
   document.body.classList.toggle("dark",dark);
   const theme=THEMES[s.theme]||THEMES.plain;
@@ -102,6 +148,7 @@ function applySettings(){
   Object.entries(vars).forEach(([k,v])=>document.documentElement.style.setProperty(k,v));
   document.body.dataset.theme=s.theme in THEMES?s.theme:"plain";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content",vars["--bg"]);
+  const hm=$("#homeMascot");if(hm)hm.innerHTML=mascotSVG();
   $("#composer").classList.toggle("hidden",s.writeMode!=="inline");
   $("#fab").classList.toggle("hidden",s.writeMode!=="fab");
 }
@@ -377,20 +424,22 @@ function bindBack(root){root.querySelectorAll("[data-back]").forEach(b=>b.onclic
 
 let calCursor=new Date();calCursor.setDate(1);
 let calSelected=dateKey(new Date());
-function renderCalendar(){
+function renderCalendar(keepScroll=false){
+  const prevScroll=keepScroll?$('#calendarPage').scrollTop:0;
   const page=$("#calendarPage");const y=calCursor.getFullYear(),m=calCursor.getMonth();
   const first=new Date(y,m,1);const startOffset=(first.getDay()-settings().weekStart+7)%7;
   const daysInMonth=new Date(y,m+1,0).getDate();
   const hasDay=new Set(data.entries.map(e=>dateKey(e.createdAt)));
   const weekNames=[...Array(7)].map((_,i)=>DAYS[(settings().weekStart+i)%7]);
   let cells="";
-  for(let i=0;i<startOffset;i++)cells+=`<div class="cal-day dim"></div>`;
+  for(let i=0;i<startOffset;i++)cells+=`<div class="cal-day dim"><span></span><div class="dot"></div></div>`;
   for(let d=1;d<=daysInMonth;d++){
     const k=`${y}-${pad(m+1)}-${pad(d)}`;const dow=new Date(y,m,d).getDay();
     const cls=["cal-day",dow===0?"sun":"",dow===6?"sat":"",hasDay.has(k)?"has":"",k===dateKey(new Date())?"today":"",k===calSelected?"selected":""].join(" ");
-    const dot=settings().ghostDots?`<div class="dot" style="width:16px;height:16px;background:none">${mascotSVG()}</div>`:`<div class="dot"></div>`;
+    const dot=settings().ghostDots?`<div class="dot" style="width:14px;height:14px;background:none">${mascotSVG()}</div>`:`<div class="dot"></div>`;
     cells+=`<button class="${cls}" data-day="${k}"><span>${d}</span>${dot}</button>`;
   }
+  const totalCells=startOffset+daysInMonth;for(let i=totalCells;i<42;i++)cells+=`<div class="cal-day dim"><span></span><div class="dot"></div></div>`;
   const dayEntries=sortedEntries().filter(e=>dateKey(e.createdAt)===calSelected);
   page.innerHTML=`<div class="page-inner">
     <div class="page-head cal-head"><button class="back-btn" data-back>‹</button>
@@ -406,11 +455,12 @@ function renderCalendar(){
     ${dayEntries.length?dayEntries.map((e,i)=>entryHTML(e,{prevId:dayEntries[i-1]?.id||null})).join(""):'<p style="color:var(--muted)">이 날은 일기가 없어.</p>'}</div>
   </div>`;
   bindBack(page);bindEntryRows(page);
-  $("#calPrev").onclick=()=>{calCursor.setMonth(m-1);renderCalendar()};
-  $("#calNext").onclick=()=>{calCursor.setMonth(m+1);renderCalendar()};
+  $("#calPrev").onclick=()=>{calCursor.setMonth(m-1);renderCalendar(true)};
+  $("#calNext").onclick=()=>{calCursor.setMonth(m+1);renderCalendar(true)};
   $("#calToday").onclick=()=>{calCursor=new Date();calCursor.setDate(1);calSelected=dateKey(new Date());renderCalendar()};
-  page.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{calSelected=b.dataset.day;renderCalendar()});
+  page.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{calSelected=b.dataset.day;renderCalendar(true)});
   showPage("calendarPage");
+  if(keepScroll)page.scrollTop=prevScroll;
 }
 
 function renderSearch(query=""){
@@ -531,17 +581,14 @@ function renderSettings(){
 
     <div class="group-label">앱을 열지 않고 쓰기</div>
     <div class="group">
-      <div class="row">${ICONS.bell}<span class="grow">매일 알림</span>${tog("dailyAlarm")}</div>
       <div class="row">${ICONS.phone}<span class="grow">홈·잠금 화면에서 쓰는 방법</span><span class="chev">›</span></div>
     </div>
-    <p class="note">정한 시간에 알려 드려요. 웹앱에서는 알림이 이 기기를 열었을 때만 와요.</p>
+    <p class="note">홈 화면에 추가하면 앱처럼 열 수 있어요.</p>
 
     <div class="group-label">디자인</div>
     <div class="group">
-      <button class="row" id="themeRow"><span class="row-ic dark-ic">${ICONS.pie}</span><span class="grow">꾸미기<span class="sub">무지 · 기본</span></span><span class="chev">›</span></button>
-      <div class="row"><span class="app-thumb">${mascotSVG()}</span><span class="grow">앱 아이콘<span class="sub">기본</span></span><span class="chev">›</span></div>
-      <div class="row"><span class="app-thumb soft">${mascotSVG()}</span><span class="grow">홈 모몽가<span class="sub">기본</span></span><span class="chev">›</span></div>
-      <div class="row">${ICONS.grid}<span class="grow">위젯 모양<span class="sub">앱 테마와 같게</span></span><span class="chev">›</span></div>
+      <button class="row" id="themeRow"><span class="row-ic dark-ic">${ICONS.pie}</span><span class="grow">꾸미기<span class="sub">${(THEMES[s.theme]||THEMES.plain).label}</span></span><span class="theme-swatches">${["--bg","--card","--accent"].map(k=>`<i style="background:${(THEMES[s.theme]||THEMES.plain).light[k]}"></i>`).join("")}</span><span class="chev">›</span></button>
+      <button class="row" id="profileRow"><span class="app-thumb">${mascotSVG()}</span><span class="grow">프로필 이미지<span class="sub">${s.profileImage?"내 이미지":"기본"}</span></span><span class="chev">›</span></button>
     </div>
 
     <div class="group-label">다크모드</div>
@@ -569,9 +616,11 @@ function renderSettings(){
       ${choice("writeMode","inline","아래 칸에 바로 쓰기",pvWrite(false))}
     </div></div>
 
-    <div class="group-label">글자 크기</div>
+    <div class="group-label">글꼴</div>
     <div class="group font-group"><div class="font-preview"><span id="fontPreview" style="font-size:${s.fontSize}px">원두가 떨어졌다.</span><span class="val" id="fontVal">${s.fontSize}pt</span></div>
-    <div class="font-slider"><span class="a-small">A</span><input type="range" id="fontRange" min="12" max="19" step="1" value="${s.fontSize}"><span class="a-big">A</span></div></div>
+    <div class="font-slider"><span class="a-small">A</span><input type="range" id="fontRange" min="12" max="19" step="1" value="${s.fontSize}"><span class="a-big">A</span></div>
+    <button class="row" id="fontRow"><span class="grow">폰트<span class="sub">${s.fontFamily==="custom"&&s.customFont?esc(s.customFont.name):(FONTS[s.fontFamily]||FONTS.default).label}</span></span><span class="chev">›</span></button>
+    <button class="row" id="fontUploadRow"><span class="grow">내 폰트 파일 올리기<span class="sub">woff2·woff·ttf·otf</span></span><span class="chev">›</span></button></div>
 
     <div class="group-label">언어</div>
     <div class="group"><div class="row">${ICONS.globe}<span class="grow">기기 설정과 같게</span><span class="chev">›</span></div></div>
@@ -643,11 +692,32 @@ function renderSettings(){
   $("#goStats").onclick=renderStats;
   $("#themeRow").onclick=()=>{
     const bd=document.createElement("div");bd.className="sheet-backdrop";
-    bd.innerHTML=`<div class="sheet"><h2>꾸미기</h2><div class="group">${Object.entries(THEMES).map(([k,t])=>`<button class="row" data-theme-pick="${k}"><span class="row-ic dark-ic">${ICONS.pie}</span><span class="grow">${t.label}</span>${s.theme===k?check:""}</button>`).join("")}</div></div>`;
+    bd.innerHTML=`<div class="sheet"><h2>꾸미기</h2><div class="group">${Object.entries(THEMES).map(([k,t])=>`<button class="row" data-theme-pick="${k}"><span class="theme-swatches big">${["--bg","--card","--pill","--accent"].map(v=>`<i style="background:${t.light[v]}"></i>`).join("")}</span><span class="grow">${t.label}</span>${s.theme===k?check:""}</button>`).join("")}</div></div>`;
     bd.querySelectorAll("[data-theme-pick]").forEach(b=>b.onclick=()=>{s.theme=b.dataset.themePick;markDirty();applySettings();renderHome(false);bd.remove();renderSettings();toast("꾸미기를 적용했어.")});
     bd.onclick=e=>{if(e.target===bd)bd.remove()};
     document.body.appendChild(bd);
   };
+  $("#profileRow").onclick=()=>{
+    openSheet(`<h2>프로필 이미지</h2>
+      <div class="profile-preview">${mascotSVG()}</div>
+      <button class="primary-btn" id="profilePick">사진 선택</button>
+      ${s.profileImage?'<button class="ghost-btn" id="profileReset">기본 이미지로 되돌리기</button>':""}
+      <button class="ghost-btn" id="profileCancel">취소</button>`,true);
+    $("#profilePick").onclick=()=>{closeSheet();$("#profilePicker").click()};
+    const rs=$("#profileReset");if(rs)rs.onclick=()=>{s.profileImage="";markDirty();applySettings();renderHome(false);closeSheet();renderSettings();toast("기본 이미지로 되돌렸어.")};
+    $("#profileCancel").onclick=closeSheet;
+  };
+  $("#fontRow").onclick=()=>{
+    const bd=document.createElement("div");bd.className="sheet-backdrop";
+    const opts=Object.entries(FONTS).map(([k,f])=>`<button class="row" data-font-pick="${k}"><span class="grow" style="font-family:${f.stack.replace(/"/g,"&quot;")}">${f.label}<span class="sub">원두가 떨어졌다. 오늘은 일찍 자기.</span></span>${s.fontFamily===k?check:""}</button>`).join("");
+    const customOpt=s.customFont?`<button class="row" data-font-pick="custom"><span class="grow" style="font-family:'ShhCustomFont',sans-serif">${esc(s.customFont.name)}<span class="sub">원두가 떨어졌다. 오늘은 일찍 자기.</span></span>${s.fontFamily==="custom"?check:""}</button>`:"";
+    bd.innerHTML=`<div class="sheet"><h2>폰트</h2><div class="group">${opts}${customOpt}</div>${s.customFont?'<button class="ghost-btn danger" id="fontDelete">내 폰트 삭제</button>':""}</div>`;
+    bd.querySelectorAll("[data-font-pick]").forEach(b=>b.onclick=()=>{s.fontFamily=b.dataset.fontPick;markDirty();applySettings();renderHome(false);bd.remove();renderSettings()});
+    const del=$("#fontDelete",bd);if(del)del.onclick=()=>{s.customFont=null;if(s.fontFamily==="custom")s.fontFamily="default";customFontLoadedFor="";markDirty();applySettings();bd.remove();renderSettings();toast("폰트를 지웠어.")};
+    bd.onclick=e=>{if(e.target===bd)bd.remove()};
+    document.body.appendChild(bd);
+  };
+  $("#fontUploadRow").onclick=()=>$("#fontPicker").click();
   $("#changePin").onclick=async()=>{
     if(s.pinEnabled&&s.pinHash){const cur=await askPin("지금 암호를 입력해줘");if(cur!==s.pinHash)return toast("암호가 달라.")}
     const hash=await askPin("새 암호 4자리를 입력해줘");if(!hash)return;
@@ -808,6 +878,34 @@ function init(){
   $("#filePicker").addEventListener("change",e=>{attachFiles(e.target.files);e.target.value=""});
   $("#cameraPicker").addEventListener("change",e=>{attachFiles(e.target.files);e.target.value=""});
   $("#videoPicker").addEventListener("change",e=>{attachFiles(e.target.files);e.target.value=""});
+  $("#profilePicker").addEventListener("change",async e=>{
+    const f=e.target.files[0];e.target.value="";if(!f)return;
+    try{
+      const url=URL.createObjectURL(f);const img=new Image();
+      await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url});
+      const side=Math.min(img.width,img.height),c=document.createElement("canvas");c.width=c.height=512;
+      c.getContext("2d").drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,512,512);
+      URL.revokeObjectURL(url);
+      settings().profileImage=c.toDataURL("image/jpeg",.88);
+      markDirty();applySettings();renderHome(false);
+      if(!$("#settingsPage").classList.contains("hidden"))renderSettings();
+      toast("프로필 이미지를 바꿨어.");
+    }catch{toast("이미지를 읽지 못했어.")}
+  });
+  $("#fontPicker").addEventListener("change",e=>{
+    const f=e.target.files[0];e.target.value="";if(!f)return;
+    if(f.size>2500000)return toast("폰트 파일이 너무 커. 2.5MB 이하로 올려줘.");
+    const r=new FileReader();
+    r.onload=()=>{
+      settings().customFont={name:f.name.replace(/\.(woff2?|ttf|otf)$/i,""),dataUrl:r.result};
+      settings().fontFamily="custom";customFontLoadedFor="";
+      markDirty();applySettings();renderHome(false);
+      if(!$("#settingsPage").classList.contains("hidden"))renderSettings();
+      toast("폰트를 적용했어.");
+    };
+    r.onerror=()=>toast("폰트 파일을 읽지 못했어.");
+    r.readAsDataURL(f);
+  });
   $("#backupPicker").addEventListener("change",async e=>{
     const f=e.target.files[0];e.target.value="";if(!f)return;
     try{const imported=normalizeData(JSON.parse(await f.text()));data=mergeData(data,imported);markDirty();applySettings();renderHome();toast("백업을 복원했어.")}
