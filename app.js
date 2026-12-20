@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v106";
+const APP_VERSION="v108";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -893,14 +893,11 @@ function bindEntryRows(root){
       if(cell){openLightbox(entry,Number(cell.dataset.mediaIndex)||0);return}
       if(e.target.closest("a"))return; /* 링크 카드·링크는 그쪽으로 */
       if(entry.secret&&!entry._revealed){revealSecret(entry);return}
-      /* 게시물 클릭 = 바로 편집 */
+      /* 게시물 클릭 = 바로 편집. 하단 입력창에 포커스가 있어도 거기에 싣지 않고
+         항상 전체 화면 편집 시트로 연다. */
       closePages();
-      if(settings().writeMode==="fab")openCompose({entry});
-      else{
-        editingId=entry.id;
-        const input=$("#input");setEditor(input,entry.text||"");autoGrow();input.focus();
-        toast("수정하고 보내기를 눌러줘.");
-      }
+      editingId=null;
+      openCompose({entry});
     });
   });
 }
@@ -1386,12 +1383,8 @@ function openContextMenu(id,anchor){
       copyEntryText(e);
     }else if(act==="edit"){
       closePages();
-      if(settings().writeMode==="fab")openCompose({entry:e});
-      else{
-        editingId=e.id;
-        const input=$("#input");setEditor(input,e.text||"");autoGrow();input.focus();
-        toast("수정하고 보내기를 눌러줘.");
-      }
+      editingId=null;
+      openCompose({entry:e});
     }else if(act==="image"){
       exportEntryImage(e);
     }else if(act==="secret"){
@@ -3330,48 +3323,42 @@ function renderSettings(show=true){
   $("#backupRestore",page).onclick=()=>$("#backupPicker").click();
 }
 
-/* 입력 바를 키보드 바로 위에 붙이기 (visualViewport 실측 보정)
-   iOS는 키보드가 열리면 fixed 요소를 visual viewport 기준으로 밀어 올리지만
-   safe-area 여백이 남아 입력 바가 떠 보인다. 실제 위치를 재서
-   visualViewport 아래쪽(키보드 위)에 정확히 맞도록 transform으로 보정한다. */
-let kbShift=0,kbRaf=0,composeKbPad=0,composeKbEl=null;
+/* 입력 바를 키보드 바로 위에 붙이기 (visualViewport 실측)
+   키보드+액세서리 바 높이를 재서 fixed bottom에 그대로 넣어
+   액세서리 바 바로 위에 붙인다. */
+let kbRaf=0,composeKbPad=0,composeKbEl=null;
 function syncComposerToKeyboard(){
   const vv=window.visualViewport,el=$("#composer");
   if(!vv)return;
-  const kbOpen=window.innerHeight-vv.height>80;
+  /* 키보드+액세서리 바가 차지한 높이. offsetTop까지 빼야 스크롤 중에도
+     visualViewport 아래쪽(액세서리 바 바로 위)에 정확히 붙는다.
+     예전처럼 rect 차이(delta)를 누적하면 스크롤·애니메이션 중 오차가 쌓여
+     입력 바가 키보드 위로 붕 떴다. */
+  const kbHeight=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
+  const kbOpen=kbHeight>80;
   document.body.classList.toggle("kb-open",kbOpen);
   /* 작성 화면: 100dvh 고정이라 하단 툴바가 키보드+액세서리 바(∧∨✓) 뒤에 숨는다.
-     툴바 실제 위치를 재서 visualViewport 아래쪽(액세서리 바 위)보다 10px 위에
-     오도록 아래 여백을 늘려 올린다. 키보드가 닫히면 여백을 되돌린다. */
+     아래 여백을 키보드 높이+10px 절대값으로 넣어 툴바가 액세서리 바 바로 위에
+     오게 한다. 키보드가 닫히면 여백을 되돌린다. */
   const page=$("#composePage"),inner=page&&!page.classList.contains("hidden")?$(".compose-inner",page):null;
   if(inner!==composeKbEl){composeKbEl=inner;composeKbPad=0}
   if(inner){
     if(!kbOpen){
       if(composeKbPad!==0){composeKbPad=0;inner.style.paddingBottom=""}
-    }else{
-      const bar=$(".compose-toolbar",page),rect=bar&&bar.getBoundingClientRect();
-      if(rect&&rect.height){
-        const delta=rect.bottom-(vv.height-10); // 양수면 그만큼 더 올려야 함
-        const next=Math.max(0,Math.min(600,composeKbPad+delta));
-        if(Math.abs(next-composeKbPad)>0.5){
-          composeKbPad=next;
-          inner.style.paddingBottom=(8+composeKbPad)+"px";
-        }
-      }
+    }else if(Math.abs(kbHeight-composeKbPad)>0.5){
+      composeKbPad=kbHeight;
+      inner.style.paddingBottom=(kbHeight+10)+"px";
     }
   }
   if(!el)return;
   if(!kbOpen||el.classList.contains("hidden")){
-    if(kbShift!==0){kbShift=0;el.style.transform=""}
+    if(el.style.bottom){el.style.bottom="";el.style.transform=""}
     return;
   }
-  const rect=el.getBoundingClientRect();
-  if(!rect.height)return;
-  const delta=vv.height-rect.bottom; // 양수면 아래로, 음수면 위로 이동 필요
-  if(Math.abs(delta)>0.5){
-    kbShift=Math.max(-500,Math.min(500,kbShift+delta));
-    el.style.transform=`translateX(-50%) translateY(${kbShift}px)`;
-  }
+  /* fixed bottom을 키보드 높이만큼 올려 액세서리 바 바로 위에 붙인다.
+     누적 보정이 아니라 매번 절대값이라 오차가 쌓이지 않는다. */
+  el.style.bottom=kbHeight+"px";
+  el.style.transform="translateX(-50%)";
 }
 function queueKbSync(){
   if(kbRaf)return;
