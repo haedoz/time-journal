@@ -544,8 +544,8 @@ body.dark .tag-chip{color:color-mix(in srgb,var(--tag-fg) 45%,#fff)}
 .tag-chip.selected{font-weight:800;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
 
 /* v35: 답글 배경은 모든 테마에서 회색 고정, 인용 아이콘은 이모지 대신 SVG */
-.entry-row.is-reply .bubble,.home.design-card .entry-row.is-reply .bubble,.home.design-bigcard .entry-row.is-reply .bubble{background:#c9c9c9}
-body.dark .entry-row.is-reply .bubble,body.dark .home.design-card .entry-row.is-reply .bubble,body.dark .home.design-bigcard .entry-row.is-reply .bubble{background:#58595d}
+.entry-row.is-reply .bubble,.home.design-card .entry-row.is-reply .bubble,.home.design-bigcard .entry-row.is-reply .bubble{background:#e6e6e8}
+body.dark .entry-row.is-reply .bubble,body.dark .home.design-card .entry-row.is-reply .bubble,body.dark .home.design-bigcard .entry-row.is-reply .bubble{background:#45474d}
 .reply-quote::before{content:""}
 .bubble .reply-quote,.reply-media .reply-quote{display:flex;align-items:center;gap:4px}
 .reply-quote svg{width:13px;height:13px;flex:none}

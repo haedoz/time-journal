@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v36";
+const APP_VERSION="v39";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -936,6 +936,60 @@ function bindBack(root){
   const b=root.querySelector("[data-back]");
   if(b)b.onclick=closePages;
 }
+/* 스와이프 제스처: 왼쪽 가장자리→홈(뒤로가기), 달력 좌우→이전/다음 달.
+   세로 스크롤과 충돌하지 않게 가로 움직임이 확실히 우세할 때만 동작한다. */
+function bindSwipeGestures(){
+  let start=null,suppressClickUntil=0;
+  const overlayOpen=()=>
+    !!document.querySelector(".lightbox,#ctxMenu")||
+    !$("#sheet").classList.contains("hidden")||
+    !$("#lock").classList.contains("hidden")||
+    !!document.querySelector("#composePage:not(.hidden)");
+  const openPage=()=>PAGES.map(id=>$("#"+id)).find(el=>el&&!el.classList.contains("hidden"));
+  document.addEventListener("click",e=>{
+    if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation()}
+  },true);
+  document.addEventListener("touchstart",e=>{
+    start=null;
+    if(e.touches.length!==1||overlayOpen())return;
+    const page=openPage();
+    if(!page||!page.contains(e.target))return;
+    if(e.target.closest("input,textarea,select,[contenteditable='true'],.heat-scroll,.grass,.choice-row.scroll"))return;
+    const t=e.touches[0];
+    start={x:t.clientX,y:t.clientY,pageId:page.id,edge:t.clientX<=28,horizontal:false};
+  },{passive:true});
+  document.addEventListener("touchmove",e=>{
+    if(!start||e.touches.length!==1)return;
+    const t=e.touches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
+    if(!start.horizontal){
+      if(Math.abs(dy)>16&&Math.abs(dy)>=Math.abs(dx)){start=null;return} /* 세로 스크롤 우선 */
+      if(Math.abs(dx)>16&&Math.abs(dx)>Math.abs(dy)*1.5)start.horizontal=true;
+    }
+    if(start.horizontal)e.preventDefault(); /* 가로 제스처 확정 후 스크롤 방지 */
+  },{passive:false});
+  const finish=e=>{
+    if(!start)return;
+    const s=start;start=null;
+    const t=e.changedTouches&&e.changedTouches[0];
+    if(!t||overlayOpen())return;
+    const page=openPage();
+    if(!page||page.id!==s.pageId)return;
+    const dx=t.clientX-s.x,dy=t.clientY-s.y;
+    if(Math.abs(dx)<56||Math.abs(dx)<=Math.abs(dy)*1.5)return;
+    if(s.edge&&dx>0){ /* 왼쪽 가장자리에서 오른쪽으로: 홈으로 */
+      suppressClickUntil=Date.now()+350;
+      closePages();
+      return;
+    }
+    if(s.pageId==="calendarPage"){ /* 왼쪽으로 밀면 다음 달, 오른쪽으로 밀면 이전 달 */
+      suppressClickUntil=Date.now()+350;
+      calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+(dx<0?1:-1),1);
+      renderCalendar(false);
+    }
+  };
+  document.addEventListener("touchend",finish,{passive:true});
+  document.addEventListener("touchcancel",()=>{start=null},{passive:true});
+}
 function refreshOpenPages(){
   if(!$("#calendarPage").classList.contains("hidden"))renderCalendar(false);
   else if(!$("#searchPage").classList.contains("hidden")){
@@ -1723,7 +1777,7 @@ function themeSwatchesHTML(themeKey,big=false){
   const dark=document.body.classList.contains("dark");
   const vars=dark?theme.dark:theme.light;
   /* 스와치는 말풍선 · 답글 말풍선(모든 테마 회색 고정) · 버튼 색만 */
-  const reply=dark?"#58595d":"#c9c9c9";
+  const reply=dark?"#45474d":"#e6e6e8";
   const colors=[vars["--bubble"],reply,vars["--btn"]];
   return`<span class="theme-swatches${big?" big":""}">${colors.map(c=>`<i style="background:${c}"></i>`).join("")}</span>`;
 }
@@ -2056,6 +2110,7 @@ function init(){
   renderReplyBar();
   autoGrow();
   setupLock();
+  bindSwipeGestures();
   $("#datePill").onclick=()=>{
     const n=new Date();
     calCursor=new Date(n.getFullYear(),n.getMonth(),1);
