@@ -61,14 +61,46 @@ function markDirty(){dirty=true;saveLocal();schedulePush()}
 let toastTimer;function toast(msg){const t=$("#toast");if(!t)return;t.textContent=msg;t.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add("hidden"),2600)}
 const settings=()=>data.settings;
 const sortedEntries=()=>[...data.entries].sort((a,b)=>settings().sortAsc?new Date(a.createdAt)-new Date(b.createdAt):new Date(b.createdAt)-new Date(a.createdAt));
+const byCreatedAsc=(a,b)=>new Date(a.createdAt)-new Date(b.createdAt);
+/* 답글은 시간순으로 흩어지지 않고 원글 바로 밑에 붙는다.
+   원글(루트)만 정렬 순서 설정을 따르고, 답글은 원글 아래에 쓴 순서대로 묶인다. */
+function threadedEntries(){
+  const all=data.entries,ids=new Set(all.map(e=>e.id));
+  const children=new Map(),roots=[];
+  for(const e of all){
+    const p=e.replyTo;
+    if(p&&p!==e.id&&ids.has(p)){if(!children.has(p))children.set(p,[]);children.get(p).push(e)}
+    else roots.push(e);
+  }
+  const seen=new Set(),out=[];
+  const visit=(e,depth)=>{
+    if(seen.has(e.id))return;
+    seen.add(e.id);out.push({entry:e,depth});
+    (children.get(e.id)||[]).slice().sort(byCreatedAsc).forEach(c=>visit(c,depth+1));
+  };
+  roots.sort((a,b)=>settings().sortAsc?byCreatedAsc(a,b):byCreatedAsc(b,a)).forEach(r=>visit(r,0));
+  all.slice().sort(byCreatedAsc).forEach(e=>{if(!seen.has(e.id))visit(e,0)});/* 순환 참조 등 도달 못 한 글 */
+  return out;
+}
 const entryById=id=>data.entries.find(e=>e.id===id);
 const extractTags=text=>[...new Set([...String(text).matchAll(/#([^\s#]+)/g)].map(m=>m[1]))];
 
+/* 꾸미기 테마: 원본에 있는 건 '무지 · 기본'뿐. 색은 여기서 화면 변수로 실제 적용된다. */
+const THEMES={
+  plain:{label:"무지 · 기본",
+    light:{"--bg":"#e9e8e4","--card":"#ffffff","--pill":"#f7f6f3","--ink":"#1a1a1a","--muted":"#8e8c88","--line":"#dedbd5","--accent":"#191919"},
+    dark:{"--bg":"#232220","--card":"#2e2d2a","--pill":"#33322f","--ink":"#f2f0ea","--muted":"#a39e95","--line":"#3c3a36","--accent":"#f2f0ea"}}
+};
 function applySettings(){
   const s=settings();
   document.documentElement.style.setProperty("--font",s.fontSize+"px");
   const dark=s.dark==="always"||(s.dark==="device"&&matchMedia("(prefers-color-scheme: dark)").matches);
   document.body.classList.toggle("dark",dark);
+  const theme=THEMES[s.theme]||THEMES.plain;
+  const vars=dark?theme.dark:theme.light;
+  Object.entries(vars).forEach(([k,v])=>document.documentElement.style.setProperty(k,v));
+  document.body.dataset.theme=s.theme in THEMES?s.theme:"plain";
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",vars["--bg"]);
   $("#composer").classList.toggle("hidden",s.writeMode!=="inline");
   $("#fab").classList.toggle("hidden",s.writeMode!=="fab");
 }
@@ -78,10 +110,10 @@ function mediaHTML(m){
   if(!src){if(m.path)fetchMedia(m);return `<div class="bubble media-bubble"><div style="width:190px;height:190px;display:grid;place-items:center;background:var(--pill);border-radius:18px;color:var(--muted)">불러오는 중…</div></div>`}
   return m.type==="video"?`<div class="bubble media-bubble"><video src="${src}" controls playsinline></video></div>`:`<div class="bubble media-bubble"><img src="${src}" alt="일기 사진"></div>`;
 }
-function entryHTML(e,{showDate=false,prevId=null}={}){
+function entryHTML(e,{showDate=false,prevId=null,lineAbove=false}={}){
   const parent=e.replyTo?entryById(e.replyTo):null;
   const quote=parent&&settings().replyLine?`<div class="reply-quote">${esc(parent.secret?"비밀 일기":(parent.text||"사진").slice(0,80))}</div>`:"";
-  const line=parent&&settings().replyLine&&prevId===parent.id?`<div class="reply-line"></div>`:"";
+  const line=parent&&settings().replyLine&&(lineAbove||prevId===parent.id)?`<div class="reply-line"></div>`:"";
   let body;
   if(e.secret)body=`<div class="bubble secret-bubble">${ICONS.lock}<span>비밀 일기 · 눌러서 보기</span></div>`;
   else if(e.media&&e.media.length&&!e.text)body=e.media.map(mediaHTML).join("");
@@ -92,15 +124,18 @@ function entryHTML(e,{showDate=false,prevId=null}={}){
 function renderHome(scrollBottom=true){
   const home=$("#home");const s=settings();
   home.className="home"+(s.design!=="chat"?" design-"+s.design:"");
-  const entries=sortedEntries();
+  const threaded=threadedEntries();
   $("#datePill").innerHTML=`${ICONS.cal}<span>${fmtDayLabel(dateKey(new Date())).replace("오늘 · ","")}</span>`;
-  if(!entries.length){home.innerHTML=`<div class="empty"><div class="mascot-wrap">${mascotSVG()}</div>아직 일기가 없어.<br>아래 칸에 오늘 일을 적어봐.</div>`;return}
+  if(!threaded.length){home.innerHTML=`<div class="empty"><div class="mascot-wrap">${mascotSVG()}</div>아직 일기가 없어.<br>아래 칸에 오늘 일을 적어봐.</div>`;return}
   let html="",lastDay="";
-  for(const e of entries){
-    const k=dateKey(e.createdAt);
-    if(k!==lastDay){lastDay=k;const[y,m,d]=k.split("-").map(Number);html+=s.design==="chat"?`<div class="day-sep">${fmtDayLabel(k)}</div>`:`<div class="card-date">${d}<small>${DAYS[new Date(y,m-1,d).getDay()]}요일 · ${m}월</small></div>`}
-    html+=entryHTML(e,{prevId:entries[entries.indexOf(e)-1]?.id||null});
-  }
+  threaded.forEach(({entry:e,depth},i)=>{
+    /* 날짜 구분은 원글 기준. 답글은 다른 날 썼어도 원글 날짜 아래에 붙는다. */
+    if(depth===0){
+      const k=dateKey(e.createdAt);
+      if(k!==lastDay){lastDay=k;const[y,m,d]=k.split("-").map(Number);html+=s.design==="chat"?`<div class="day-sep">${fmtDayLabel(k)}</div>`:`<div class="card-date">${d}<small>${DAYS[new Date(y,m-1,d).getDay()]}요일 · ${m}월</small></div>`}
+    }
+    html+=entryHTML(e,{prevId:threaded[i-1]?.entry.id||null,lineAbove:depth>0});
+  });
   home.innerHTML=html;
   bindEntryRows(home);
   if(scrollBottom&&s.sortAsc)requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight));
@@ -122,7 +157,7 @@ async function revealSecret(entry){
   if(settings().pinEnabled&&settings().pinHash){const ok=await askPin("비밀번호를 입력해줘");if(!ok)return}
   entry._revealed=true;
   const row=document.querySelector(`.entry-row[data-id="${entry.id}"]`);
-  if(row){const tmp={...entry,secret:false};row.outerHTML=entryHTML(tmp);bindEntryRows($("#home"))}
+  if(row){const tmp={...entry,secret:false};row.outerHTML=entryHTML(tmp,{lineAbove:!!row.querySelector(".reply-line")});bindEntryRows($("#home"))}
 }
 function toggleSelect(id){selected.has(id)?selected.delete(id):selected.add(id);renderHome(false);renderSelectBar()}
 function renderSelectBar(){
@@ -505,7 +540,7 @@ function renderSettings(){
     }
     upd(()=>{s[key]=!s[key]});
   });
-  page.querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>{const[g,v]=b.dataset.choice.split(":");upd(()=>{s[g]=v})});
+  page.querySelectorAll("[data-choice]").forEach(b=>b.onclick=()=>{const[g,v]=b.dataset.choice.split(":");upd(()=>{s[g]=v});renderHome(false)});
   page.querySelectorAll("[data-dark]").forEach(b=>b.onclick=()=>upd(()=>{s.dark=b.dataset.dark}));
   page.querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>upd(()=>{s.sortAsc=b.dataset.sort==="asc"}));
   page.querySelectorAll("[data-week]").forEach(b=>b.onclick=()=>upd(()=>{s.weekStart=Number(b.dataset.week)}));
@@ -514,7 +549,8 @@ function renderSettings(){
   $("#goStats").onclick=renderStats;
   $("#themeRow").onclick=()=>{
     const bd=document.createElement("div");bd.className="sheet-backdrop";
-    bd.innerHTML=`<div class="sheet"><h2>꾸미기</h2><div class="group"><div class="row"><span class="row-ic dark-ic">${ICONS.pie}</span><span class="grow">무지 · 기본</span>${check}</div></div></div>`;
+    bd.innerHTML=`<div class="sheet"><h2>꾸미기</h2><div class="group">${Object.entries(THEMES).map(([k,t])=>`<button class="row" data-theme-pick="${k}"><span class="row-ic dark-ic">${ICONS.pie}</span><span class="grow">${t.label}</span>${s.theme===k?check:""}</button>`).join("")}</div></div>`;
+    bd.querySelectorAll("[data-theme-pick]").forEach(b=>b.onclick=()=>{s.theme=b.dataset.themePick;markDirty();applySettings();renderHome(false);bd.remove();renderSettings();toast("꾸미기를 적용했어.")});
     bd.onclick=e=>{if(e.target===bd)bd.remove()};
     document.body.appendChild(bd);
   };
