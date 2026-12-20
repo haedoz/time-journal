@@ -1229,3 +1229,8 @@ body.kb-open .compose-body{padding-bottom:12px;scroll-padding-bottom:16px}
 .compose-body:not(:has(.compose-media>*)) #composeInput{min-height:min(42vh,360px)}
 .compose-body .compose-media{display:flex;flex:none;margin-top:14px}
 .compose-body .compose-media:empty{display:none;margin-top:0}
+
+/* v127: 사진이 있으면 에디터 최소높이를 확실히 0으로 — 글과 태그/사진
+   사이 빈 공간 제거. :has() 판정에만 의존하지 않고 has-media 클래스로 확정. */
+.compose-body.has-media #composeInput{min-height:0!important;height:auto!important}
+.compose-body.has-media .compose-media{margin-top:10px;padding-bottom:14px}
