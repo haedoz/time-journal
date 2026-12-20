@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v43";
+const APP_VERSION="v45";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -53,7 +53,7 @@ const ICONS={
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>'
 };
 
-const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"off",theme:"plain",fontFamily:"default",customFont:null,profileImage:"",tagColors:{},pinEnabled:false,pinHash:""};
+const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"off",theme:"mono",fontFamily:"default",customFont:null,profileImage:"",tagColors:{},pinEnabled:false,pinHash:""};
 let data=loadData();
 const SYNC_REPO="haedoz/diary-data";
 let config=loadJSON(LS.config,{name:"",token:"",repoFullName:SYNC_REPO,branch:"main",folder:"shh-diary"});
@@ -67,7 +67,7 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(typeof st.theme!=="string")st.theme="plain";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}return st})()}}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(!["cream","sage","sky","lavender","peach","yellow","red","orange","mono"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}return st})()}}
 function saveLocal(){try{store.set(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}store.set(LS.dirty,dirty?"1":"0");if(remoteSha)store.set(LS.sha,remoteSha)}
 function saveConfig(){store.set(LS.config,JSON.stringify(config))}
 function markDirty(){dataRev++;dirty=true;if(syncState!=="syncing")syncState="pending";saveLocal();schedulePush();updateSyncStatusUI()}
@@ -223,9 +223,6 @@ const BASE_VARS={
   dark:{"--bg":"#202327","--card":"#2a2d33","--pill":"#2e3138","--ink":"#e8e6e1","--muted":"#a7a49d","--line":"#3a3d44"}
 };
 const THEMES={
-  plain:{label:"무지 · 기본",
-    light:{"--accent":"#191919","--bubble":"#ffffff","--btn":"#191919"},
-    dark:{"--accent":"#e8e6e1","--bubble":"#2e3138","--btn":"#e8e6e1"}},
   cream:{label:"크림",
     light:{"--accent":"#a98a56","--bubble":"#f7ead2","--btn":"#9c7d4c"},
     dark:{"--accent":"#d8bd84","--bubble":"#4a3f2d","--btn":"#d8bd84"}},
@@ -241,6 +238,15 @@ const THEMES={
   peach:{label:"복숭아",
     light:{"--accent":"#c47d78","--bubble":"#f9dfdc","--btn":"#b96f6a"},
     dark:{"--accent":"#e2aaa5","--bubble":"#4d3436","--btn":"#e2aaa5"}},
+  yellow:{label:"노랑",
+    light:{"--accent":"#b58a1f","--bubble":"#f8e7a1","--btn":"#a87f1c"},
+    dark:{"--accent":"#e3c86f","--bubble":"#4d4429","--btn":"#e3c86f"}},
+  red:{label:"빨강",
+    light:{"--accent":"#b94f4a","--bubble":"#f6d7d4","--btn":"#aa4541"},
+    dark:{"--accent":"#e6a19c","--bubble":"#4d2f2e","--btn":"#e6a19c"}},
+  orange:{label:"주황",
+    light:{"--accent":"#c0732f","--bubble":"#fbe0c3","--btn":"#b26828"},
+    dark:{"--accent":"#eab078","--bubble":"#4f3824","--btn":"#eab078"}},
   mono:{label:"모노",
     light:{"--accent":"#141414","--bubble":"#ffffff","--btn":"#141414"},
     dark:{"--accent":"#ececec","--bubble":"#2e3138","--btn":"#ececec"}}
@@ -277,10 +283,10 @@ function applySettings(){
      시스템이 바뀌면 init의 change 리스너가 다시 적용한다. */
   const dark=s.dark==="always"||(s.dark==="device"&&matchMedia("(prefers-color-scheme: dark)").matches);
   document.body.classList.toggle("dark",dark);
-  const theme=THEMES[s.theme]||THEMES.plain;
+  const theme=THEMES[s.theme]||THEMES.mono;
   const vars={...(dark?BASE_VARS.dark:BASE_VARS.light),...(dark?theme.dark:theme.light)};
   Object.entries(vars).forEach(([k,v])=>document.documentElement.style.setProperty(k,v));
-  document.body.dataset.theme=s.theme in THEMES?s.theme:"plain";
+  document.body.dataset.theme=s.theme in THEMES?s.theme:"mono";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content",vars["--bg"]);
   const hm=$("#homeMascot");if(hm)hm.innerHTML=mascotSVG();
   $("#composer").classList.toggle("hidden",s.writeMode!=="inline");
@@ -1901,7 +1907,7 @@ function openChoiceSheet(title,options,current,onPick){
   });
 }
 function themeSwatchesHTML(themeKey,big=false){
-  const theme=THEMES[themeKey]||THEMES.plain;
+  const theme=THEMES[themeKey]||THEMES.mono;
   const dark=document.body.classList.contains("dark");
   const vars=dark?theme.dark:theme.light;
   /* 스와치는 말풍선 · 답글 말풍선(모든 테마 회색 고정) · 버튼 색만 */
@@ -2017,7 +2023,7 @@ function renderSettings(show=true){
     <div class="group-label">디자인</div>
     <div class="group">
       <button class="row" type="button" id="setTheme">
-        <span class="grow">꾸미기<span class="sub">${esc((THEMES[s.theme]||THEMES.plain).label)}</span></span>
+        <span class="grow">꾸미기<span class="sub">${esc((THEMES[s.theme]||THEMES.mono).label)}</span></span>
         ${themeSwatchesHTML(s.theme)}
         <span class="chev">›</span>
       </button>
