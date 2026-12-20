@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v77";
+const APP_VERSION="v78";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -20,7 +20,7 @@ const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,
     if(e.touches.length>1&&!inLightbox(e))e.preventDefault();
   },{passive:false});
 })();
-const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=77";
+const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=78";
 const mascotSVG=()=>`<img class="mascot-img" src="${mascotSrc()}" alt="프로필">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
@@ -2528,12 +2528,33 @@ function renderSettings(show=true){
    iOS는 키보드가 열리면 fixed 요소를 visual viewport 기준으로 밀어 올리지만
    safe-area 여백이 남아 입력 바가 떠 보인다. 실제 위치를 재서
    visualViewport 아래쪽(키보드 위)에 정확히 맞도록 transform으로 보정한다. */
-let kbShift=0,kbRaf=0;
+let kbShift=0,kbRaf=0,composeKbPad=0,composeKbEl=null;
 function syncComposerToKeyboard(){
   const vv=window.visualViewport,el=$("#composer");
-  if(!vv||!el)return;
+  if(!vv)return;
   const kbOpen=window.innerHeight-vv.height>80;
   document.body.classList.toggle("kb-open",kbOpen);
+  /* 작성 화면: 100dvh 고정이라 하단 툴바가 키보드+액세서리 바(∧∨✓) 뒤에 숨는다.
+     툴바 실제 위치를 재서 visualViewport 아래쪽(액세서리 바 위)보다 10px 위에
+     오도록 아래 여백을 늘려 올린다. 키보드가 닫히면 여백을 되돌린다. */
+  const page=$("#composePage"),inner=page&&!page.classList.contains("hidden")?$(".compose-inner",page):null;
+  if(inner!==composeKbEl){composeKbEl=inner;composeKbPad=0}
+  if(inner){
+    if(!kbOpen){
+      if(composeKbPad!==0){composeKbPad=0;inner.style.paddingBottom=""}
+    }else{
+      const bar=$(".compose-toolbar",page),rect=bar&&bar.getBoundingClientRect();
+      if(rect&&rect.height){
+        const delta=rect.bottom-(vv.height-10); // 양수면 그만큼 더 올려야 함
+        const next=Math.max(0,Math.min(600,composeKbPad+delta));
+        if(Math.abs(next-composeKbPad)>0.5){
+          composeKbPad=next;
+          inner.style.paddingBottom=(8+composeKbPad)+"px";
+        }
+      }
+    }
+  }
+  if(!el)return;
   if(!kbOpen||el.classList.contains("hidden")){
     if(kbShift!==0){kbShift=0;el.style.transform=""}
     return;
