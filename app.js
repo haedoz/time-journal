@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v40";
+const APP_VERSION="v43";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -53,7 +53,7 @@ const ICONS={
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>'
 };
 
-const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"off",theme:"plain",fontFamily:"default",customFont:null,profileImage:"",pinEnabled:false,pinHash:""};
+const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"off",theme:"plain",fontFamily:"default",customFont:null,profileImage:"",tagColors:{},pinEnabled:false,pinHash:""};
 let data=loadData();
 const SYNC_REPO="haedoz/diary-data";
 let config=loadJSON(LS.config,{name:"",token:"",repoFullName:SYNC_REPO,branch:"main",folder:"shh-diary"});
@@ -62,14 +62,15 @@ config.repoFullName=SYNC_REPO; /* 동기화 레포는 내부 기본값으로 고
 let remoteSha=store.get(LS.sha)||"";
 let dirty=store.get(LS.dirty)==="1";
 let replyTo=null, editingId=null, selecting=false, selected=new Set(), syncing=false, lastSyncAt="";
+let syncState=dirty?"pending":"idle", pushTimer=null, pushRetryDelay=0, dataRev=0, lastPullAt=0;
 const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(typeof st.theme!=="string")st.theme="plain";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;if(!st.designResetV11){st.design="chat";st.designResetV11=true}return st})()}}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(typeof st.theme!=="string")st.theme="plain";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}return st})()}}
 function saveLocal(){try{store.set(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}store.set(LS.dirty,dirty?"1":"0");if(remoteSha)store.set(LS.sha,remoteSha)}
 function saveConfig(){store.set(LS.config,JSON.stringify(config))}
-function markDirty(){dirty=true;saveLocal();schedulePush()}
+function markDirty(){dataRev++;dirty=true;if(syncState!=="syncing")syncState="pending";saveLocal();schedulePush();updateSyncStatusUI()}
 let toastTimer;function toast(msg){const t=$("#toast");if(!t)return;t.textContent=msg;t.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add("hidden"),2600)}
 const settings=()=>data.settings;
 const sortedEntries=()=>[...data.entries].sort((a,b)=>settings().sortAsc?new Date(a.createdAt)-new Date(b.createdAt):new Date(b.createdAt)-new Date(a.createdAt));
@@ -98,7 +99,47 @@ const entryById=id=>data.entries.find(e=>e.id===id);
 const extractTags=text=>[...new Set([...String(text).matchAll(/#([^\s#]+)/g)].map(m=>m[1]))];
 /* 태그 칩: 같은 태그는 항상 같은 색(해시), 태그마다 차분한 다른 색 */
 const TAG_PALETTE=[["#f6e3e0","#9a5a52"],["#f3ead9","#8a6d3b"],["#e4efdf","#5c7a52"],["#dde9f2","#52748f"],["#e6e1f2","#6d5f96"],["#f2e2ec","#96587a"],["#dff0ee","#4f7d78"],["#ece7dd","#77694f"]];
-function tagColor(tag){let h=0;for(const c of String(tag))h=(h*31+c.codePointAt(0))>>>0;return TAG_PALETTE[h%TAG_PALETTE.length]}
+const TAG_COLOR_NAMES=["장미","황토","세이지","하늘","라벤더","핑크","민트","모래"];
+function tagColorIndex(tag){const custom=settings().tagColors&&settings().tagColors[tag];if(Number.isInteger(custom)&&TAG_PALETTE[custom])return custom;let h=0;for(const c of String(tag))h=(h*31+c.codePointAt(0))>>>0;return h%TAG_PALETTE.length}
+function tagColor(tag){return TAG_PALETTE[tagColorIndex(tag)]}
+function allTagsWithCount(){const m=new Map();data.entries.forEach(e=>{const tags=new Set([...(e.tags||[]),...extractTags(e.text||"")]);tags.forEach(t=>m.set(t,(m.get(t)||0)+1))});return[...m.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"ko"))}
+function setTagColor(tag,index){
+  const tagColors={...(settings().tagColors||{})};
+  if(index===null)delete tagColors[tag];else tagColors[tag]=index;
+  updateSettings({tagColors});
+  /* 검색 화면이 열려 있으면 태그 칩·결과 색도 바로 반영 */
+  const sp=$("#searchPage");
+  if(sp&&!sp.classList.contains("hidden")){const inp=$("#searchInput",sp);renderSearch(inp?inp.value:"",false)}
+}
+function openTagColorSheet(tag,{backToList=false}={}){
+  const custom=settings().tagColors&&Object.prototype.hasOwnProperty.call(settings().tagColors,tag);
+  const current=tagColorIndex(tag);
+  const body=openSheet(`<h2>#${esc(tag)} 색상</h2>
+    <div class="tag-color-grid">
+      ${TAG_PALETTE.map(([bg,fg],i)=>`<button class="tag-color-opt${i===current?" sel":""}" type="button" data-tag-color="${i}" aria-label="${TAG_COLOR_NAMES[i]}">
+        <span class="tag-color-swatch" style="background:${bg};color:${fg}">#</span>
+        <span>${TAG_COLOR_NAMES[i]}</span>
+        ${i===current?'<span class="tag-color-check">✓</span>':""}
+      </button>`).join("")}
+    </div>
+    ${custom?'<button class="ghost-btn" id="tagColorReset" type="button">기본값으로 되돌리기</button>':'<p class="note" style="text-align:center;margin:14px 0 2px">지금은 기본 색이야.</p>'}`);
+  const done=()=>{if(backToList)openTagColorsSheet();else closeSheet()};
+  body.querySelectorAll("[data-tag-color]").forEach(b=>b.onclick=()=>{setTagColor(tag,Number(b.dataset.tagColor));toast(`#${tag} 색을 바꿨어.`);done()});
+  const reset=$("#tagColorReset",body);
+  if(reset)reset.onclick=()=>{setTagColor(tag,null);toast(`#${tag} 기본 색으로 되돌렸어.`);done()};
+}
+function openTagColorsSheet(){
+  const tags=allTagsWithCount();
+  const body=openSheet(`<h2>태그 색상</h2>
+    ${tags.length?`<div class="group" style="padding:2px 17px">
+      ${tags.map(([t,n])=>{const[bg,fg]=tagColor(t);const custom=settings().tagColors&&Object.prototype.hasOwnProperty.call(settings().tagColors,t);return`<button class="row" type="button" data-tag-color-row="${esc(t)}">
+        <span class="tag-color-dot" style="background:${bg};color:${fg}">#</span>
+        <span class="grow" style="color:${fg};font-weight:600">#${esc(t)}<span class="sub">${n}개${custom?" · 지정한 색":""}</span></span>
+        <span class="chev">›</span>
+      </button>`}).join("")}
+    </div>`:'<div class="empty">아직 태그가 없어. 일기에 #태그를 쓰면 여기에서 색을 정할 수 있어.</div>'}`);
+  body.querySelectorAll("[data-tag-color-row]").forEach(b=>b.onclick=()=>openTagColorSheet(b.dataset.tagColorRow,{backToList:true}));
+}
 function tagChipHTML(tag,removable=false){const[bg,fg]=tagColor(tag);return `<span class="tag-pill" data-tag="${esc(tag)}" contenteditable="false" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(tag)}${removable?'<button type="button" class="tag-x" aria-label="태그 삭제">×</button>':""}</span>`}
 /* 본문 속 #태그를 칩으로 한 번만 표시 (아래 태그 줄 중복 제거) */
 function richTextHTML(text,removable=false){
@@ -1099,13 +1140,25 @@ function renderSearch(query="",show=true){
     data.entries.forEach(e=>(e.tags||[]).forEach(t=>tagCount.set(t,(tagCount.get(t)||0)+1)));
     selectedSearchTags=new Set([...selectedSearchTags].filter(t=>tagCount.has(t)));
     const tags=[...tagCount.entries()].sort((a,b)=>b[1]-a[1]).map(([t])=>t);
-    tagsBox.innerHTML=tags.length?`<div class="section-label search-tag-label">태그</div>
+    tagsBox.innerHTML=tags.length?`<div class="section-label search-tag-label">태그 <span class="search-tag-hint">길게 누르면 색상 변경</span></div>
       <div class="tag-chips">${tags.map(t=>{const[bg,fg]=tagColor(t);const on=selectedSearchTags.has(t);return `<button class="tag-chip${on?" selected":""}" type="button" data-tag="${esc(t)}" aria-pressed="${on}" style="--tag-bg:${bg};--tag-fg:${fg}">${on?"✓ ":""}#${esc(t)}</button>`}).join("")}</div>`:"";
-    tagsBox.querySelectorAll("[data-tag]").forEach(b=>b.onclick=()=>{
+    tagsBox.querySelectorAll("[data-tag]").forEach(b=>{
+      let pressTimer=null,longPressed=false;
+      const cancelPress=()=>{if(pressTimer)clearTimeout(pressTimer);pressTimer=null};
+      b.addEventListener("pointerdown",e=>{
+        if(e.pointerType==="mouse"&&e.button!==0)return;
+        longPressed=false;cancelPress();
+        pressTimer=setTimeout(()=>{longPressed=true;openTagColorSheet(b.dataset.tag)},500);
+      });
+      ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,cancelPress));
+      b.addEventListener("contextmenu",e=>{e.preventDefault();cancelPress();longPressed=true;openTagColorSheet(b.dataset.tag)});
+      b.onclick=()=>{
+      if(longPressed){longPressed=false;return}
       const t=b.dataset.tag;
       if(selectedSearchTags.has(t))selectedSearchTags.delete(t);
       else{selectedSearchTags.add(t);saveRecentSearch("#"+t)}
       run(input.value);
+      };
     });
     if(!q&&!selectedSearchTags.size){
       const recent=recentSearches();
@@ -1514,8 +1567,10 @@ async function githubRequest(path,{method="GET",body=null}={}){
   const encoded=path.split("/").map(encodeURIComponent).join("/");
   const url=`https://api.github.com/repos/${config.repoFullName}/contents/${encoded}`
     +(method==="GET"?`?ref=${encodeURIComponent(config.branch)}`:"");
-  const res=await fetch(url,{
-    method,
+  const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),45000);
+  let res;
+  try{res=await fetch(url,{
+    method,signal:ctl.signal,
     headers:{
       Authorization:`Bearer ${config.token}`,
       Accept:"application/vnd.github+json",
@@ -1523,7 +1578,7 @@ async function githubRequest(path,{method="GET",body=null}={}){
       ...(body?{"Content-Type":"application/json"}:{})
     },
     body:body?JSON.stringify(body):undefined
-  });
+  });}finally{clearTimeout(timer)}
   if(res.status===404)return null;
   if(!res.ok){
     let msg="";try{msg=(await res.json()).message||""}catch{}
@@ -1543,10 +1598,36 @@ function b64decode(b64){
   for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
   return new TextDecoder().decode(bytes);
 }
+function b64ToBytes(b64){
+  const bin=atob(String(b64).replace(/\s/g,""));
+  const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return bytes;
+}
+/* 파일이 1MB를 넘으면 Contents API GET이 content를 비워서 준다.
+   그때는 git blob으로 본문을 받아와야 충돌 복구·pull이 깨지지 않는다. */
+async function githubBlobBytes(sha){
+  const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),45000);
+  try{
+    const res=await fetch(`https://api.github.com/repos/${config.repoFullName}/git/blobs/${sha}`,{
+      signal:ctl.signal,
+      headers:{Authorization:`Bearer ${config.token}`,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}
+    });
+    if(!res.ok)throw new Error(`GitHub blob ${res.status}`);
+    const j=await res.json();
+    if(!j.content)throw new Error("blob content empty");
+    return b64ToBytes(j.content);
+  }finally{clearTimeout(timer)}
+}
 async function fetchRemoteData(){
   const res=await githubRequest(dataPath());
-  if(!res||!res.content)return null;
-  return{data:normalizeData(JSON.parse(b64decode(res.content))),sha:res.sha};
+  if(!res)return null;
+  if(res.content)return{data:normalizeData(JSON.parse(b64decode(res.content))),sha:res.sha};
+  if(res.sha){
+    const bytes=await githubBlobBytes(res.sha);
+    return{data:normalizeData(JSON.parse(new TextDecoder().decode(bytes))),sha:res.sha};
+  }
+  return null;
 }
 function fetchMedia(m){
   if(!m||mediaSrc(m)||!m.path||!isConfigured())return Promise.resolve(mediaSrc(m));
@@ -1554,10 +1635,8 @@ function fetchMedia(m){
   m._fetching=(async()=>{
     try{
       const res=await githubRequest(m.path);
-      if(!res||!res.content)throw new Error("media not found");
-      const bin=atob(String(res.content).replace(/\s/g,""));
-      const bytes=new Uint8Array(bin.length);
-      for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      if(!res||(!res.content&&!res.sha))throw new Error("media not found");
+      const bytes=res.content?b64ToBytes(res.content):await githubBlobBytes(res.sha);
       const url=URL.createObjectURL(new Blob([bytes],{type:m.mime||"application/octet-stream"}));
       mediaURLCache.set(m.id,url);
       renderHome(false);
@@ -1620,9 +1699,10 @@ function mergeData(local,remote){
 }
 async function pullRemote(silent=false){
   if(!isConfigured()||syncing)return false;
-  syncing=true;
+  syncing=true;syncState="syncing";updateSyncStatusUI();
   try{
     const remote=await fetchRemoteData();
+    lastPullAt=Date.now();
     if(remote){
       remoteSha=remote.sha;
       data=mergeData(data,remote.data);
@@ -1630,44 +1710,61 @@ async function pullRemote(silent=false){
       if(!silent)toast("동기화했어.");
     }else if(!silent)toast("원격에 아직 데이터가 없어.");
     lastSyncAt=new Date().toISOString();
+    syncState=dirty?"pending":"idle";
     return true;
   }catch(err){
     console.warn(err);
+    syncState=dirty?"error":"idle";
     if(!silent)toast("동기화에 실패했어. 이름·토큰을 확인해줘.");
+    if(dirty)scheduleRetry();
     return false;
   }finally{
-    syncing=false;
+    syncing=false;updateSyncStatusUI();
   }
 }
-function syncPayload(){
+function syncPayload(stripMediaData=false){
   const payload=JSON.parse(JSON.stringify(data));
   payload.entries.forEach(e=>{
     delete e._revealed;
-    (e.media||[]).forEach(m=>{delete m._fetching;if(m.path)delete m.dataUrl});
+    (e.media||[]).forEach(m=>{delete m._fetching;if(m.path||stripMediaData)delete m.dataUrl});
   });
   return payload;
 }
 async function pushRemote(){
-  if(!isConfigured()||syncing)return false;
-  syncing=true;
+  if(!isConfigured())return false;
+  if(syncing){schedulePush(1000);return false}
+  syncing=true;syncState="syncing";updateSyncStatusUI();
+  const revAtStart=dataRev;
   try{
     for(let attempt=0;attempt<2;attempt++){
+      /* 미디어 하나가 실패해도 일기 글 동기화까지 막히지 않게 따로 잡는다.
+         실패한 미디어는 dirty를 남겨 자동 재시도로 다시 올린다. */
+      let mediaFailed=false;
       for(const e of data.entries)
         for(const m of e.media||[])
-          if(m.dataUrl)await uploadMedia(m);
+          if(m.dataUrl){try{await uploadMedia(m)}catch(err){mediaFailed=true;console.warn(err)}}
       data.updatedAt=new Date().toISOString();
       const body={
         message:`쉿일기 동기화 ${dateKey(new Date())} ${fmtTime(new Date())}`,
-        content:b64encode(JSON.stringify(syncPayload())),
+        content:b64encode(JSON.stringify(syncPayload(true))),
         branch:config.branch
       };
       if(remoteSha)body.sha=remoteSha;
       try{
         const res=await githubRequest(dataPath(),{method:"PUT",body});
         remoteSha=(res.content&&res.content.sha)||remoteSha;
-        dirty=false;lastSyncAt=new Date().toISOString();
+        lastSyncAt=new Date().toISOString();
+        if(dataRev===revAtStart&&!mediaFailed){
+          dirty=false;pushRetryDelay=0;syncState="idle";
+        }else{
+          dirty=true;syncState="pending";
+        }
         saveLocal();renderHome(false);
-        return true;
+        if(dirty){
+          if(dataRev!==revAtStart)schedulePush(800); /* 올리는 동안 새 변경이 생김 */
+          else scheduleRetry(); /* 미디어 업로드 실패 */
+        }
+        return !dirty;
       }catch(err){
         if(attempt===1)throw err;
         /* sha 충돌 등: 원격을 받아 합친 뒤 한 번 더 시도 */
@@ -1681,30 +1778,59 @@ async function pushRemote(){
     return false;
   }catch(err){
     console.warn(err);
+    dirty=true;syncState="error";
     saveLocal();
+    scheduleRetry(); /* 실패해도 여기서 끝나지 않고 자동으로 다시 시도 */
     return false;
   }finally{
-    syncing=false;
+    syncing=false;updateSyncStatusUI();
   }
 }
 async function syncNow(){
   if(!isConfigured()){toast("이름·토큰을 먼저 입력해줘.");return false}
-  if(syncing)return false;
+  if(syncing){toast("동기화 중…");schedulePush(800);return false}
+  clearTimeout(pushTimer);pushTimer=null;pushRetryDelay=0;
   toast("동기화 중…");
   const pulled=await pullRemote(true);
   const pushed=await pushRemote();
-  if(pulled||pushed)toast("동기화했어.");
+  if(!dirty&&(pulled||pushed))toast("동기화했어.");
+  else if(dirty)toast("아직 올리지 못했어. 자동으로 다시 시도할게.");
   else toast("동기화에 실패했어. 이름·토큰을 확인해줘.");
-  return pulled||pushed;
+  updateSyncStatusUI();
+  return !dirty;
 }
-let pushTimer=null;
-function schedulePush(){
-  if(!isConfigured())return;
+function schedulePush(delay=2500){
+  if(!isConfigured()||!dirty)return;
   clearTimeout(pushTimer);
   pushTimer=setTimeout(()=>{
-    if(syncing){schedulePush();return}
-    pushRemote();
-  },2500);
+    pushTimer=null;
+    if(syncing){schedulePush(1000);return}
+    if(dirty)pushRemote();
+  },delay);
+}
+function scheduleRetry(){
+  if(!isConfigured()||!dirty)return;
+  pushRetryDelay=pushRetryDelay?Math.min(pushRetryDelay*2,60000):5000;
+  schedulePush(pushRetryDelay);
+}
+function syncStatusText(){
+  if(!isConfigured())return "이름·토큰을 입력하면 기기끼리 같은 일기를 볼 수 있어. 토큰은 이 기기에만 저장돼.";
+  if(syncState==="syncing")return "동기화 중…";
+  if(dirty&&syncState==="error")return `아직 올리지 않은 변경이 있어 · 자동으로 다시 시도할게${lastSyncAt?` · 마지막 동기화 ${fmtTime(lastSyncAt)}`:""}`;
+  if(dirty)return "아직 올리지 않은 변경이 있어 · 곧 자동으로 올라가";
+  return `연결됨${lastSyncAt?` · 마지막 동기화 ${fmtTime(lastSyncAt)}`:" · 동기화 완료"}`;
+}
+function updateSyncStatusUI(){
+  const el=document.getElementById("syncStatus");
+  if(el)el.textContent=syncStatusText();
+}
+/* 앱을 다시 열거나 화면으로 돌아왔을 때: 올릴 게 있으면 바로 올리고,
+   없으면 1분에 한 번만 원격을 확인한다. */
+function syncOnResume(){
+  if(!isConfigured()||syncing)return;
+  if(dirty){schedulePush(300);return}
+  if(Date.now()-lastPullAt<60000)return;
+  pullRemote(true).then(()=>{if(dirty)schedulePush(300)});
 }
 
 /* 백업 / 저장 공간 */
@@ -1876,9 +2002,7 @@ function renderSettings(show=true){
       <span class="grow">내 폰트 업로드<span class="sub">woff2·woff·ttf·otf, 2.5MB 이하</span></span>
       <span class="chev">›</span>
     </button>`;
-  const syncStatus=isConfigured()
-    ?`연결됨${lastSyncAt?` · 마지막 동기화 ${fmtTime(lastSyncAt)}`:""}${dirty?" · 아직 올리지 않은 변경이 있어":""}`
-    :"이름·토큰을 입력하면 기기끼리 같은 일기를 볼 수 있어. 토큰은 이 기기에만 저장돼.";
+  const syncStatus=syncStatusText();
   page.innerHTML=`<div class="page-inner">
     ${pageHead("설정")}
 
@@ -1900,6 +2024,11 @@ function renderSettings(show=true){
       <button class="row" type="button" id="setProfile">
         <span class="app-thumb">${mascotSVG()}</span>
         <span class="grow">프로필 이미지 변경</span>
+        <span class="chev">›</span>
+      </button>
+      <button class="row" type="button" id="setTagColors">
+        <span class="row-ic">${ICONS.tag}</span>
+        <span class="grow">태그 색상<span class="sub">${Object.keys(s.tagColors||{}).length?`지정한 태그 ${Object.keys(s.tagColors).length}개`:"태그마다 색 정하기"}</span></span>
         <span class="chev">›</span>
       </button>
     </div>
@@ -1999,7 +2128,7 @@ function renderSettings(show=true){
       <input class="text-input" id="syncToken" type="password" placeholder="github_pat_…" value="${esc(config.token)}" autocomplete="off">
       <button class="primary-btn" id="syncSave" type="button">저장하고 동기화</button>
       <button class="ghost-btn" id="syncNowBtn" type="button">지금 동기화</button>
-      <p class="note" style="margin-top:12px">${syncStatus}</p>
+      <p class="note" id="syncStatus" style="margin-top:12px">${syncStatus}</p>
     </div>
 
     <div class="group-label">백업</div>
@@ -2036,6 +2165,7 @@ function renderSettings(show=true){
   $("#setStats",page).onclick=()=>renderStats();
   $("#setTheme",page).onclick=openThemeSheet;
   $("#setProfile",page).onclick=openProfileSheet;
+  $("#setTagColors",page).onclick=openTagColorsSheet;
   page.querySelectorAll("[data-dark]").forEach(b=>b.onclick=()=>updateSettings({dark:b.dataset.dark}));
   page.querySelectorAll("[data-design]").forEach(b=>b.onclick=()=>updateSettings({design:b.dataset.design}));
   $("#setReplyLine",page).onclick=()=>updateSettings({replyLine:!settings().replyLine});
@@ -2156,7 +2286,11 @@ function init(){
     if(e.key==="Escape"){closeComposePop();closePlusMenu();closeSheet();closeContextMenu()}
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",applySettings);
-  if(isConfigured())pullRemote(true).then(()=>{if(dirty)schedulePush()});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncOnResume()});
+  window.addEventListener("focus",syncOnResume);
+  window.addEventListener("pageshow",syncOnResume);
+  window.addEventListener("online",()=>{pushRetryDelay=0;syncOnResume()});
+  if(isConfigured())pullRemote(true).then(()=>{if(dirty)schedulePush(300)});
   if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();

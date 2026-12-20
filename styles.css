@@ -410,17 +410,12 @@ input:not([type=range]):not([type=file]):not([type=checkbox]):not([type=radio]),
 .entry-row{--indent-step:24px}
 .home.design-card .entry-row{--indent-step:22px}
 .home.design-bigcard .entry-row{--indent-step:18px}
-.entry-row.is-reply .bubble,.home.design-card .entry-row.is-reply .bubble,.home.design-bigcard .entry-row.is-reply .bubble{border:0;box-shadow:none;background:color-mix(in srgb,var(--accent) 17%,var(--card));border-radius:18px;border-top-left-radius:7px;padding:8px 12px}
 .bubble .reply-quote,.reply-media .reply-quote{border:0;background:none;box-shadow:none;border-radius:0;padding:0;margin:0 0 3px;font-size:11.5px;line-height:1.4;color:color-mix(in srgb,var(--accent) 52%,var(--muted));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;opacity:1}
 .reply-media .reply-quote{padding-left:2px;margin-bottom:0}
 .reply-line{left:-13px;top:-5px;width:11px;height:16px;border-left-width:1.5px;border-bottom-width:1.5px;border-color:color-mix(in srgb,var(--accent) 48%,transparent);border-bottom-left-radius:8px}
 
 /* v27: 색 테마에서도 답글이 묻히지 않게 포인트 색 농도 강화.
    무지·모노는 포인트가 검정/흰색이라 비율을 낮춰 과하게 진해지지 않게 한다. */
-.entry-row.is-reply .bubble,.home.design-card .entry-row.is-reply .bubble,.home.design-bigcard .entry-row.is-reply .bubble{background:color-mix(in srgb,var(--accent) 34%,var(--card))}
-body[data-theme="plain"] .entry-row.is-reply .bubble,body[data-theme="plain"] .home.design-card .entry-row.is-reply .bubble,body[data-theme="plain"] .home.design-bigcard .entry-row.is-reply .bubble,body[data-theme="mono"] .entry-row.is-reply .bubble,body[data-theme="mono"] .home.design-card .entry-row.is-reply .bubble,body[data-theme="mono"] .home.design-bigcard .entry-row.is-reply .bubble{background:color-mix(in srgb,var(--accent) 21%,var(--card))}
-body.dark .entry-row.is-reply .bubble,body.dark .home.design-card .entry-row.is-reply .bubble,body.dark .home.design-bigcard .entry-row.is-reply .bubble{background:color-mix(in srgb,var(--accent) 32%,var(--card))}
-body.dark[data-theme="plain"] .entry-row.is-reply .bubble,body.dark[data-theme="plain"] .home.design-card .entry-row.is-reply .bubble,body.dark[data-theme="plain"] .home.design-bigcard .entry-row.is-reply .bubble,body.dark[data-theme="mono"] .entry-row.is-reply .bubble,body.dark[data-theme="mono"] .home.design-card .entry-row.is-reply .bubble,body.dark[data-theme="mono"] .home.design-bigcard .entry-row.is-reply .bubble{background:color-mix(in srgb,var(--accent) 24%,var(--card))}
 .bubble .reply-quote,.reply-media .reply-quote{color:color-mix(in srgb,var(--accent) 76%,var(--ink));font-weight:600}
 body.dark .bubble .reply-quote,body.dark .reply-media .reply-quote{color:color-mix(in srgb,var(--accent) 78%,var(--bg))}
 .reply-line{border-color:color-mix(in srgb,var(--accent) 62%,transparent)}
@@ -573,3 +568,18 @@ body.dark .entry-stack .reply-quote{color:color-mix(in srgb,var(--accent) 78%,va
 /* 큰 카드형: 시간(절대 위치)이 콜라주 위에 겹치지 않게 자리 확보, 말풍선 위 여백은 보통대로 */
 .home.design-bigcard .entry-stack{padding-top:20px}
 .home.design-bigcard .entry-stack .bubble{max-width:100%;padding-top:13px}
+
+
+/* v41: 태그 색상 지정 */
+.search-tag-hint{color:var(--muted);font-size:11px;font-weight:400;margin-left:4px}
+.tag-chip{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.tag-color-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:4px 0 8px}
+.tag-color-opt{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;border-radius:18px;background:var(--card);border:1.5px solid transparent;font-size:12.5px;color:var(--ink)}
+.tag-color-opt.sel{border-color:var(--accent)}
+.tag-color-swatch{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font-weight:800;font-size:17px}
+.tag-color-check{position:absolute;top:6px;right:9px;font-size:12px;font-weight:800;color:var(--accent)}
+.tag-color-dot{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-weight:800;flex:none}
+
+/* v43: 답글 배경 밝은 회색 확정 — 테마별 규칙보다 우선 */
+body[data-theme] .entry-row.is-reply .bubble,body[data-theme] .home.design-card .entry-row.is-reply .bubble,body[data-theme] .home.design-bigcard .entry-row.is-reply .bubble{background:#e6e6e8}
+body.dark[data-theme] .entry-row.is-reply .bubble,body.dark[data-theme] .home.design-card .entry-row.is-reply .bubble,body.dark[data-theme] .home.design-bigcard .entry-row.is-reply .bubble{background:#45474d}
