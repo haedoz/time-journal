@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v109";
+const APP_VERSION="v110";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -3365,15 +3365,32 @@ function syncComposerToKeyboard(){
     lastKbInset=0;
     return;
   }
-  if(app)app.style.paddingBottom=kbInset+"px";
-  /* 키보드 높이가 바뀔 때(열리는 애니메이션·포커스)만 다시 맞춘다.
-     사용자가 직접 스크롤할 때는 건드리지 않는다. */
+  /* 임시 여백은 kbInset(innerHeight-vv.height)이 아니라
+     kbHeight(=kbInset-offsetTop)+6이어야 한다. kbInset만큼 넣으면
+     문서 맨 아래까지 스크롤했을 때 입력창과 액세서리 바 사이에
+     offsetTop만큼 빈 공간이 그대로 보인다(v109 증상). */
+  if(app)app.style.paddingBottom=(Math.max(0,kbHeight)+6)+"px";
+  /* 키보드 높이가 바뀔 때 다시 맞추고, 그 뒤 잠깐(settle 구간) 동안은
+     offsetTop만 바뀌어도(iOS가 포커스된 입력창을 보이려고 뒤늦게
+     자동 스크롤하는 경우) 다시 맞춘다. 예전에는 kbInset이 그대로면
+     재 정렬을 안 해서 iOS 자동 스크롤이 남긴 빈 공간이 그대로 남았다.
+     사용자가 직접 드래그해 스크롤하기 시작하면 건드리지 않는다. */
   if(Math.abs(kbInset-lastKbInset)>2){
     lastKbInset=kbInset;
+    composerSettleUntil=Date.now()+900;
+    alignComposerAboveKeyboard();
+  }else if(Date.now()<composerSettleUntil&&!composerTouchMoved){
     alignComposerAboveKeyboard();
   }
 }
-let lastKbInset=0,composerAlignRaf=0;
+let lastKbInset=0,composerAlignRaf=0,composerSettleUntil=0,composerTouchMoved=false;
+function composerDocBottom(el){
+  /* getBoundingClientRect는 visualViewport 기준이라 offsetTop을 또 빼면
+     이중 차감이 돼 입력창이 offsetTop만큼 위에 멈춘다. 문서 좌표로 직접 잰다. */
+  let y=0,node=el;
+  while(node){y+=node.offsetTop||0;node=node.offsetParent}
+  return y+el.offsetHeight;
+}
 function alignComposerAboveKeyboard(){
   const vv=window.visualViewport,el=$("#composer");
   if(!vv||!el||el.classList.contains("hidden"))return;
@@ -3381,12 +3398,13 @@ function alignComposerAboveKeyboard(){
   const kbInset=Math.max(0,window.innerHeight-vv.height);
   if(kbInset<=80)return;
   const app=$("#app");
-  if(app)app.style.paddingBottom=kbInset+"px";
+  const kbHeight=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
+  if(app)app.style.paddingBottom=(kbHeight+6)+"px";
   requestAnimationFrame(()=>{
-    const rect=el.getBoundingClientRect();
-    /* 입력창 아래끝이 visualViewport 아래끝(액세서리 바 바로 위)보다
-       6px 위에 오도록 문서 스크롤 위치를 계산한다. */
-    const target=window.scrollY+rect.bottom-vv.offsetTop-vv.height+6;
+    /* visualViewport 위쪽의 문서 좌표는 scrollY+offsetTop이므로,
+       입력창 아래끝이 그 아래쪽(액세서리 바 바로 위)보다 6px 위에
+       오도록 스크롤 위치를 계산한다. */
+    const target=composerDocBottom(el)-vv.offsetTop-vv.height+6;
     if(Math.abs(target-window.scrollY)>1)window.scrollTo(0,Math.max(0,target));
   });
 }
@@ -3402,8 +3420,16 @@ function bindKeyboardSync(){
   const vv=window.visualViewport;
   if(vv){vv.addEventListener("resize",queueKbSync);vv.addEventListener("scroll",queueKbSync)}
   window.addEventListener("resize",queueKbSync);
-  document.addEventListener("focusin",()=>{queueKbSync();setTimeout(queueKbSync,120);setTimeout(queueKbSync,350)});
+  document.addEventListener("focusin",()=>{
+    composerTouchMoved=false;
+    composerSettleUntil=Date.now()+900;
+    queueKbSync();
+    /* iOS 자동 스크롤이 키보드 애니메이션 뒤에 끝나므로, 그 뒤에도
+       몇 번 더 맞춰 빈 공간이 남지 않게 한다(사용자가 드래그하면 중단). */
+    [120,350,650].forEach(ms=>setTimeout(()=>{queueKbSync();if(!composerTouchMoved)alignComposerAboveKeyboard()},ms));
+  });
   document.addEventListener("focusout",()=>{setTimeout(queueKbSync,120);setTimeout(queueKbSync,350)});
+  document.addEventListener("touchmove",()=>{composerTouchMoved=true},{passive:true});
   queueKbSync();
 }
 
