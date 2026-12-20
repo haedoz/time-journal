@@ -11,20 +11,43 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="일기">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=64">
+<script>
+/* 첫 화면이 그려지기 전에 잠금 여부를 판단한다. app.js가 늦게 실행돼도
+   홈 내용이 한 번 깜박이며 보이지 않고 잠금 화면만 뜬다. */
+try{
+  var __d=JSON.parse(localStorage.getItem("shhDiary.data.v1"));
+  var __s=__d&&__d.settings;
+  if(__s&&__s.pinEnabled&&__s.pinHash){
+    document.documentElement.classList.add("boot-locked");
+    if(__s.dark==="always"||(__s.dark==="device"&&matchMedia("(prefers-color-scheme: dark)").matches))
+      document.documentElement.classList.add("boot-dark");
+  }
+}catch(e){}
+</script>
+<style>
+html.boot-locked{background:#ececee}
+html.boot-locked.boot-dark{background:#202327}
+html.boot-locked #app,html.boot-locked .page,html.boot-locked #sheet,html.boot-locked #toast{display:none!important}
+html.boot-locked #lock{display:flex!important}
+html.boot-locked.boot-dark #lock{background:#202327;color:#e8e6e1}
+html.boot-locked.boot-dark .lock-title{color:#a7a49d}
+html.boot-locked.boot-dark .pin-dots span{border-color:#a7a49d}
+html.boot-locked.boot-dark .pin-pad button{background:#2a2d33;color:#e8e6e1}
+</style>
+<link rel="stylesheet" href="styles.css?v=65">
 </head>
 <body>
 <div id="lock" class="lock hidden">
   <div class="lock-mascot" id="lockMascot"></div>
   <p class="lock-title">비밀번호를 입력해줘</p>
   <div class="pin-dots" id="pinDots"><span></span><span></span><span></span><span></span></div>
-  <div class="pin-pad" id="pinPad"></div>
+  <div class="pin-pad" id="pinPad"><button type="button" data-pin="1">1</button><button type="button" data-pin="2">2</button><button type="button" data-pin="3">3</button><button type="button" data-pin="4">4</button><button type="button" data-pin="5">5</button><button type="button" data-pin="6">6</button><button type="button" data-pin="7">7</button><button type="button" data-pin="8">8</button><button type="button" data-pin="9">9</button><span></span><button type="button" data-pin="0">0</button><button type="button" data-pin="del" aria-label="지우기">⌫</button></div>
 </div>
 
 <div id="app">
   <header class="topbar">
     <button id="datePill" class="date-pill" type="button"><span id="datePillText"></span></button>
-    <div class="mascot-wrap" id="homeMascot" title="일기"><img class="mascot-img" src="mascot.png?v=64" alt="모몽가"></div>
+    <div class="mascot-wrap" id="homeMascot" title="일기"><img class="mascot-img" src="mascot.png?v=65" alt="모몽가"></div>
     <div class="top-actions">
       <button id="searchBtn" class="circle-btn" type="button" aria-label="검색">🔍</button>
       <button id="settingsBtn" class="circle-btn" type="button" aria-label="설정">⚙️</button>
@@ -62,7 +85,7 @@
 <input type="file" id="backupPicker" class="hidden" accept="application/json,.json">
 <input type="file" id="profilePicker" class="hidden" accept="image/*">
 <input type="file" id="fontPicker" class="hidden" accept=".woff2,.woff,.ttf,.otf,font/*">
-<script src="app.js?v=64"></script>
+<script src="app.js?v=65"></script>
 <script>
 (function(){var t=document.getElementById("datePillText");if(t){var n=new Date(),days=["일","월","화","수","목","금","토"];t.textContent=(n.getMonth()+1)+"월 "+n.getDate()+"일 ("+days[n.getDay()]+")";}
 window.__shhBoot=setTimeout(function(){if(!window.__shhReady){var h=document.getElementById("home");if(h&&!h.innerHTML)h.innerHTML='<div class="empty">앱 파일을 불러오지 못했어.<br><button class="ghost-btn" style="max-width:240px" onclick="location.reload(true)">새로고침</button></div>';}},4000);})();
