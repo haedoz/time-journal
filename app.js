@@ -43,7 +43,7 @@ const ICONS={
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>'
 };
 
-const defaultSettings={design:"chat",replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,ghostDots:false,dark:"off",theme:"plain",pinEnabled:false,dailyAlarm:false,pinHash:""};
+const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,ghostDots:false,dark:"off",theme:"plain",pinEnabled:false,dailyAlarm:false,pinHash:""};
 let data=loadData();
 let config=loadJSON(LS.config,{name:"",token:"",repoFullName:"",branch:"main",folder:"shh-diary"});
 ["name","token","repoFullName","branch","folder"].forEach(k=>{if(typeof config[k]!=="string")config[k]=k==="branch"?"main":k==="folder"?"shh-diary":""});
@@ -54,7 +54,7 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;st.theme="plain";return st})()}}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;st.theme="plain";if(!st.designResetV11){st.design="chat";st.designResetV11=true}return st})()}}
 function saveLocal(){try{store.set(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}store.set(LS.dirty,dirty?"1":"0");if(remoteSha)store.set(LS.sha,remoteSha)}
 function saveConfig(){store.set(LS.config,JSON.stringify(config))}
 function markDirty(){dirty=true;saveLocal();schedulePush()}
@@ -127,14 +127,29 @@ function renderHome(scrollBottom=true){
   const threaded=threadedEntries();
   $("#datePill").innerHTML=`${ICONS.cal}<span>${fmtDayLabel(dateKey(new Date())).replace("오늘 · ","")}</span>`;
   if(!threaded.length){home.innerHTML=`<div class="empty"><div class="mascot-wrap">${mascotSVG()}</div>아직 일기가 없어.<br>아래 칸에 오늘 일을 적어봐.</div>`;return}
-  let html="",lastDay="";
+  /* 날짜 구분은 원글 기준. 답글은 다른 날 썼어도 원글 날짜 아래에 붙는다.
+     카드형은 미리보기처럼 왼쪽 날짜 열+세로선, 오른쪽 카드 열로 묶는다. */
+  const sections=[];let cur=null;
   threaded.forEach(({entry:e,depth},i)=>{
-    /* 날짜 구분은 원글 기준. 답글은 다른 날 썼어도 원글 날짜 아래에 붙는다. */
     if(depth===0){
       const k=dateKey(e.createdAt);
-      if(k!==lastDay){lastDay=k;const[y,m,d]=k.split("-").map(Number);html+=s.design==="chat"?`<div class="day-sep">${fmtDayLabel(k)}</div>`:`<div class="card-date">${d}<small>${DAYS[new Date(y,m-1,d).getDay()]}요일 · ${m}월</small></div>`}
+      if(!cur||cur.key!==k){cur={key:k,rows:[]};sections.push(cur)}
     }
-    html+=entryHTML(e,{prevId:threaded[i-1]?.entry.id||null,lineAbove:depth>0});
+    if(!cur){cur={key:dateKey(e.createdAt),rows:[]};sections.push(cur)}
+    cur.rows.push(entryHTML(e,{prevId:threaded[i-1]?.entry.id||null,lineAbove:depth>0}));
+  });
+  let html="";
+  sections.forEach(sec=>{
+    const[y,m,d]=sec.key.split("-").map(Number);
+    const dow=DAYS[new Date(y,m-1,d).getDay()];
+    if(s.design==="card"){
+      html+=`<div class="card-day"><div class="card-date-col"><b>${d}</b><small>${dow}요일</small></div><div class="card-col">${sec.rows.join("")}</div></div>`;
+    }else if(s.design==="bigcard"){
+      const today=sec.key===dateKey(new Date());
+      html+=`<div class="big-date"><b>${d}</b><span><strong>${dow}요일</strong><small>${m}월${today?" · 오늘":""}</small></span></div>`+sec.rows.join("");
+    }else{
+      html+=`<div class="day-sep">${fmtDayLabel(sec.key)}</div>`+sec.rows.join("");
+    }
   });
   home.innerHTML=html;
   bindEntryRows(home);
