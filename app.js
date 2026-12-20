@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v23";
+const APP_VERSION="v24";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -461,6 +461,7 @@ function openCompose(opts={}){
   setTimeout(()=>input.focus(),60);
 }
 function closeCompose(){
+  closeComposePop();
   composeState=null;
   $("#composePage")?.classList.add("hidden");
   if(replyTo){replyTo=null;renderReplyBar()}
@@ -499,12 +500,16 @@ function submitCompose(){
   }else{
     addEntry(text,composeState.media,{createdAt});
   }
+  closeComposePop();
   composeState=null;
   $("#composePage")?.classList.add("hidden");
 }
+function closeComposePop(){
+  $("#composePop")?.classList.add("hidden");
+}
 function toggleComposePop(kind){
   const pop=$("#composePop");if(!pop||!composeState)return;
-  if(!pop.classList.contains("hidden")&&pop.dataset.kind===kind){pop.classList.add("hidden");return}
+  if(!pop.classList.contains("hidden")&&pop.dataset.kind===kind){closeComposePop();return}
   pop.dataset.kind=kind;
   pop.classList.remove("hidden");
   if(kind==="date")renderComposeCalendar(pop);else renderComposeTimeWheel(pop);
@@ -532,7 +537,7 @@ function renderComposeCalendar(pop){
   pop.querySelectorAll("[data-pop-day]").forEach(b=>b.onclick=()=>{
     const[yy,mm,dd]=b.dataset.popDay.split("-").map(Number);
     composeState.date.setFullYear(yy,mm-1,dd);
-    updateComposePills();pop.classList.add("hidden");
+    updateComposePills();closeComposePop();
   });
 }
 function renderComposeTimeWheel(pop){
@@ -605,6 +610,7 @@ function openSheet(html,{center=false}={}){
   body.className="sheet"+(center?" center":"");
   body.innerHTML=html;
   wrap.classList.remove("hidden");
+  wrap.onpointerdown=e=>{if(e.target===wrap)closeSheet()};
   wrap.onclick=e=>{if(e.target===wrap)closeSheet()};
   return body;
 }
@@ -677,6 +683,7 @@ function openContextMenu(id,anchor){
     if(top+ch>window.innerHeight-12)top=Math.max(10,r.top-ch-8);
     card.style.left=left+"px";card.style.top=top+"px";
   }
+  wrap.addEventListener("pointerdown",ev=>{if(ev.target===wrap)closeContextMenu()});
   wrap.addEventListener("click",ev=>{if(ev.target===wrap)closeContextMenu()});
   wrap.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{
     const act=b.dataset.act;
@@ -804,9 +811,12 @@ async function exportEntryImage(e){
 }
 
 /* + 메뉴 (아래 칸에 바로 쓰기) */
+function closePlusMenu(){
+  $("#plusMenu")?.classList.add("hidden");
+}
 function openPlusMenu(){
   const menu=$("#plusMenu");
-  if(!menu.classList.contains("hidden")){menu.classList.add("hidden");return}
+  if(!menu.classList.contains("hidden")){closePlusMenu();return}
   menu.innerHTML=`
     <button type="button" data-plus="tag">${ICONS.tag}<span>태그</span></button>
     <button type="button" data-plus="vlog">${ICONS.film}<span>브이로그 만들기</span></button>
@@ -814,7 +824,7 @@ function openPlusMenu(){
     <button type="button" data-plus="camera">${ICONS.camera}<span>사진 찍기</span></button>`;
   menu.classList.remove("hidden");
   menu.querySelectorAll("[data-plus]").forEach(b=>b.onclick=()=>{
-    menu.classList.add("hidden");
+    closePlusMenu();
     const act=b.dataset.plus;
     if(act==="tag"){
       const input=$("#input");
@@ -1800,11 +1810,15 @@ function init(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){$("#micBtn").classList.add("off");$("#micBtn").title="이 브라우저는 음성 입력을 지원하지 않아"}
   $("#micBtn").onclick=e=>startDictation($("#input"),e.currentTarget,autoGrow);
-  document.addEventListener("click",e=>{
-    if(!e.target.closest("#plusMenu")&&!e.target.closest("#plusBtn"))$("#plusMenu").classList.add("hidden");
+  // 팝오버/메뉴는 바깥을 누르는 즉시 닫는다. 여는 버튼과 팝오버 안쪽은 제외해
+  // 토글·날짜/시간 전환·휠 스크롤이 그대로 동작하게 한다.
+  // 작성 시트 자체는 여기서 닫지 않으므로 입력 중인 내용은 사라지지 않는다.
+  document.addEventListener("pointerdown",e=>{
+    if(!e.target.closest("#composePop,#composeDatePill,#composeTimePill"))closeComposePop();
+    if(!e.target.closest("#plusMenu,#plusBtn"))closePlusMenu();
   });
   document.addEventListener("keydown",e=>{
-    if(e.key==="Escape"){closeSheet();closeContextMenu()}
+    if(e.key==="Escape"){closeComposePop();closePlusMenu();closeSheet();closeContextMenu()}
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",applySettings);
   if(isConfigured())pullRemote(true).then(()=>{if(dirty)schedulePush()});
