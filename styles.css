@@ -203,6 +203,16 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 .ctx-menu svg{width:25px;height:25px}
 .ctx-menu .danger{color:var(--red)}
 .sheet.center{align-self:center;border-radius:28px;margin:16px}
+/* 확인 팝업: 작고 촘촘하게, 버튼 한 줄 */
+.sheet.center.confirm-sheet{width:min(300px,calc(100% - 64px));border-radius:20px;padding:18px 16px 14px;margin:24px;box-shadow:0 18px 44px rgba(30,28,25,.16);animation:confirm-pop .18s ease-out}
+@keyframes confirm-pop{from{opacity:0;transform:scale(.96) translateY(4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.sheet.center.confirm-sheet{animation:none}}
+.confirm-msg{font-size:15px;font-weight:600;text-align:center;line-height:1.45;margin:2px 4px 14px;word-break:keep-all}
+.confirm-actions{display:flex;gap:8px}
+.confirm-actions button{flex:1;width:auto;margin:0;padding:10px 0;font-size:14px;border-radius:12px}
+.confirm-actions .ghost-btn{background:var(--pill);border:1px solid var(--line);color:var(--ink)}
+.confirm-actions .primary-btn{font-weight:600}
+.confirm-actions .danger-btn{background:color-mix(in srgb,var(--red) 88%,#fff);color:#fff}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:110px;background:#2b2a27;color:#fff;border-radius:999px;padding:11px 20px;z-index:90;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:90vw;text-align:center}
 .select-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 18px);z-index:35;background:var(--card);border-radius:999px;box-shadow:0 12px 34px rgba(0,0,0,.18);display:flex;align-items:center;gap:6px;padding:8px 10px}
 .select-bar button{padding:10px 16px;border-radius:999px}
@@ -603,3 +613,38 @@ body.dark .home.design-timeline .entry-row.is-reply .bubble{background:#45474d}
 .pv-tl-time{position:absolute;left:0;top:9px;width:27px;text-align:right;color:var(--muted);font-size:9px}
 .pv-tl-dot{position:absolute;left:31.5px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--bg);border:1.5px solid color-mix(in srgb,var(--muted) 65%,transparent)}
 .pv-tl-text{font-size:11px;line-height:1.45}
+
+/* v58: 홈 디자인 '스레드' — 날짜 알약 + 세로선·점, 시간 위·글 아래, 말풍선 없음. 답글도 선으로 이어짐 */
+.home.design-thread{gap:0}
+.thread-day{position:relative}
+.thread-date{display:flex;align-items:center;gap:8px;margin:18px 0 6px}
+.thread-date-pill{background:var(--card);color:var(--ink);border-radius:7px;padding:3px 8px;font-size:11px;font-weight:700;box-shadow:0 1px 4px rgba(60,55,45,.06)}
+.thread-date-sub{color:var(--muted);font-size:11px}
+.home.design-thread .entry-row{--indent-step:18px;flex-wrap:wrap;align-items:flex-start;gap:2px 6px;padding:8px 2px 12px 34px}
+.home.design-thread .entry-row::before{content:"";position:absolute;left:calc(15px - var(--depth)*18px);top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--line) 85%,transparent)}
+.home.design-thread .entry-row::after{content:"";position:absolute;left:calc(12px - var(--depth)*18px);top:13px;width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,var(--muted) 70%,transparent)}
+.home.design-thread .entry-row.is-reply::after{width:5px;height:5px;left:calc(13px - var(--depth)*18px);top:14px}
+.home.design-thread .time{order:-1;flex:0 0 100%;padding:0;font-size:11px}
+.home.design-thread .bubble{background:transparent;box-shadow:none;border:0;border-radius:0;padding:0;max-width:100%;flex:1;min-width:0}
+body[data-theme] .home.design-thread .entry-row.is-reply .bubble{background:transparent;border-radius:0;padding:0}
+body.dark[data-theme] .home.design-thread .entry-row.is-reply .bubble{background:transparent}
+.home.design-thread .entry-stack{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.home.design-thread .collage{width:min(250px,62vw)}
+.home.design-thread .collage-1{width:132px}
+.home.design-thread .collage-4{width:min(220px,58vw)}
+.home.design-thread .reply-line{left:calc(15px - var(--depth)*18px);top:16px;width:calc(var(--depth)*18px + 10px);height:0;border:0;border-bottom:1px solid color-mix(in srgb,var(--muted) 45%,transparent);border-radius:0}
+.home.design-thread .entry-row.selecting{padding-left:66px}
+.home.design-thread .entry-row.selecting .check{left:34px;top:8px;bottom:auto}
+/* 스레드 설정 미리보기 — 실제 화면과 같은 구조(날짜 알약·세로선·점·시간 위 글 아래) */
+.pv-thread-date{display:flex;align-items:center;gap:6px;margin-bottom:8px;color:var(--muted);font-size:9px;text-align:left}
+.pv-thread-pill{background:var(--card);color:var(--ink);border-radius:5px;padding:2px 6px;font-size:9px;font-weight:700}
+.pv-thread-row{position:relative;display:flex;flex-direction:column;gap:1px;padding:5px 0 8px 22px;text-align:left}
+.pv-thread-row::before{content:"";position:absolute;left:9px;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--line) 85%,transparent)}
+.pv-thread-row::after{content:"";position:absolute;left:6.5px;top:9px;width:6px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--muted) 70%,transparent)}
+.pv-thread-time{color:var(--muted);font-size:9px}
+.pv-thread-text{font-size:11px;line-height:1.45}
+/* 스와이프 슬라이드 전환: transform만 사용, 페이지 그림자로 깊이감 */
+body{overflow-x:clip}
+#app.swipe-surface,.page.swipe-surface{will-change:transform}
+.page.swipe-surface{box-shadow:0 0 36px rgba(0,0,0,.20)}
+.cal-grid.swipe-surface,.month-pill.swipe-surface{will-change:transform}

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v57";
+const APP_VERSION="v61";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -67,7 +67,7 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(!["chat","card","timeline"].includes(st.design))st.design="chat";return st})()}}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(!["chat","card","timeline","thread"].includes(st.design))st.design="chat";return st})()}}
 function saveLocal(){try{store.set(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}store.set(LS.dirty,dirty?"1":"0");if(remoteSha)store.set(LS.sha,remoteSha)}
 function saveConfig(){store.set(LS.config,JSON.stringify(config))}
 function markDirty(){dataRev++;dirty=true;if(syncState!=="syncing")syncState="pending";saveLocal();schedulePush();updateSyncStatusUI()}
@@ -179,27 +179,44 @@ function insertAtCursor(el,text){
   document.execCommand("insertText",false,text);
   el.dispatchEvent(new Event("input",{bubbles:true}));
 }
+function convertTagBeforeCaret(el,trailingSpace){
+  const sel=getSelection();
+  if(!sel.rangeCount||!sel.isCollapsed)return false;
+  const node=sel.anchorNode;
+  if(!node||node.nodeType!==3||!el.contains(node)||!node.parentNode)return false;
+  const before=node.textContent.slice(0,sel.anchorOffset);
+  const m=before.match(trailingSpace?/#([^\s#]+)[ \u00a0]$/:/#([^\s#]+)$/);
+  if(!m)return false;
+  const parent=node.parentNode;
+  const start=sel.anchorOffset-m[0].length;
+  const after=node.splitText(sel.anchorOffset);
+  node.textContent=node.textContent.slice(0,start);
+  const tmp=document.createElement("span");tmp.innerHTML=tagChipHTML(m[1],true);
+  const chip=tmp.firstChild;
+  parent.insertBefore(chip,after);
+  const space=document.createTextNode("\u00a0");
+  parent.insertBefore(space,after);
+  placeCaretAfter(space);
+  el.dispatchEvent(new Event("input",{bubbles:true}));
+  return true;
+}
 function bindTagEditor(el,onChange){
+  let composing=false;
+  el.addEventListener("compositionstart",()=>{composing=true});
+  el.addEventListener("compositionend",()=>{composing=false;
+    /* 한글 조합을 끝내는 스페이스는 keydown 시점엔 isComposing이라 변환을 놓친다.
+       조합 종료 직후 들어온 스페이스까지 포함해 변환한다. */
+    setTimeout(()=>convertTagBeforeCaret(el,true),0);
+  });
   el.addEventListener("keydown",e=>{
-    if(e.key!==" "||e.isComposing)return;
+    if(e.key!==" "||e.isComposing||composing)return;
     const sel=getSelection();
     if(!sel.rangeCount||!sel.isCollapsed)return;
     const node=sel.anchorNode;
-    if(node.nodeType!==3||!el.contains(node))return;
-    const before=node.textContent.slice(0,sel.anchorOffset);
-    const m=before.match(/#([^\s#]+)$/);
-    if(!m)return;
+    if(!node||node.nodeType!==3||!el.contains(node))return;
+    if(!/#([^\s#]+)$/.test(node.textContent.slice(0,sel.anchorOffset)))return;
     e.preventDefault();
-    const start=sel.anchorOffset-m[0].length;
-    const after=node.splitText(sel.anchorOffset);
-    node.textContent=node.textContent.slice(0,start);
-    const tmp=document.createElement("span");tmp.innerHTML=tagChipHTML(m[1],true);
-    const chip=tmp.firstChild;
-    el.insertBefore(chip,after);
-    const space=document.createTextNode(" ");
-    el.insertBefore(space,after);
-    placeCaretAfter(space);
-    el.dispatchEvent(new Event("input",{bubbles:true}));
+    convertTagBeforeCaret(el,false);
   });
   el.addEventListener("click",e=>{
     const x=e.target.closest(".tag-x");
@@ -209,7 +226,8 @@ function bindTagEditor(el,onChange){
     e.preventDefault();
     document.execCommand("insertText",false,(e.clipboardData||window.clipboardData).getData("text"));
   });
-  el.addEventListener("input",()=>{
+  el.addEventListener("input",e=>{
+    if(!composing&&!e.isComposing&&(e.data===" "||e.data==="\u00a0"))convertTagBeforeCaret(el,true);
     el.classList.toggle("is-empty",!editorText(el).trim());
     if(onChange)onChange();
   });
@@ -275,7 +293,7 @@ function applySettings(){
   applyCustomFont();
   /* 다크모드: '기기 설정에 맞추기'는 시스템(prefers-color-scheme)을 따르고,
      시스템이 바뀌면 init의 change 리스너가 다시 적용한다. */
-  const dark=s.dark==="always"||(s.dark==="device"&&matchMedia("(prefers-color-scheme: dark)").matches);
+  const dark=s.dark==="always"||(s.dark==="device"&&window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.body.classList.toggle("dark",dark);
   const theme=THEMES[s.theme]||THEMES.mono;
   const vars={...(dark?BASE_VARS.dark:BASE_VARS.light),...(dark?theme.dark:theme.light)};
@@ -305,7 +323,7 @@ function mediaCollageHTML(media,inBubble=false){
   const cells=media.slice(0,shown).map((m,i)=>collageCellHTML(m,i,(n>4&&i===shown-1)?n-shown:0)).join("");
   return `<div class="collage collage-${Math.min(n,4)}${inBubble?" in-bubble":""}">${cells}</div>`;
 }
-function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null}={}){
+function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,thread=false}={}){
   const parent=e.replyTo?entryById(e.replyTo):null;
   /* 답장은 원글보다 한 단계 들여쓰기(tab). 중첩 답장은 단계별로 더 들어가되 최대 3단계까지만. */
   const d=depth==null?(parent?1:0):depth;
@@ -320,8 +338,10 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null}={})
      시간은 글 말풍선 바로 옆에 붙인다(묶음이 가로로 꽉 차 시간을 오른쪽 끝으로 밀지 않게). */
   let timeInBody=false;
   if(e.media&&e.media.length&&e.text&&!e.secret){
-    body=`<div class="entry-stack">${quote}${mediaCollageHTML(e.media)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text)}</div><span class="time">${fmtTime(e.createdAt)}</span></div></div>`;
-    timeInBody=true;
+    body=thread
+      ?`<div class="entry-stack">${quote}${mediaCollageHTML(e.media)}<div class="bubble">${richTextHTML(e.text)}</div></div>`
+      :`<div class="entry-stack">${quote}${mediaCollageHTML(e.media)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text)}</div><span class="time">${fmtTime(e.createdAt)}</span></div></div>`;
+    timeInBody=!thread;
   }
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
   return `<div class="entry-row ${selecting?"selecting":""}${d>0?" is-reply":""}" data-id="${e.id}" data-depth="${d}" style="--depth:${indent}">${line}${check}${body}${timeInBody?"":`<span class="time">${fmtTime(e.createdAt)}</span>`}</div>`;
@@ -341,13 +361,16 @@ function renderHome(scrollBottom=true){
       if(!cur||cur.key!==k){cur={key:k,rows:[]};sections.push(cur)}
     }
     if(!cur){cur={key:dateKey(e.createdAt),rows:[]};sections.push(cur)}
-    cur.rows.push(entryHTML(e,{prevId:threaded[i-1]?.entry.id||null,lineAbove:depth>0,depth}));
+    cur.rows.push(entryHTML(e,{prevId:threaded[i-1]?.entry.id||null,lineAbove:depth>0,depth,thread:s.design==="thread"}));
   });
   let html="";
   sections.forEach(sec=>{
     const[y,m,d]=sec.key.split("-").map(Number);
     const dow=DAYS[new Date(y,m-1,d).getDay()];
-    if(s.design==="card"){
+    if(s.design==="thread"){
+      const sub=sec.key===dateKey(new Date())?"오늘":`${m}월 · ${dow}요일`;
+      html+=`<div class="thread-day"><div class="thread-date"><span class="thread-date-pill">${d} 일</span><span class="thread-date-sub">${sub}</span></div>${sec.rows.join("")}</div>`;
+    }else if(s.design==="card"){
       html+=`<div class="card-day"><div class="card-date-col"><b>${d}</b><small>${dow}요일</small></div><div class="card-col">${sec.rows.join("")}</div></div>`;
     }else{
       html+=`<div class="day-sep">${fmtDayLabel(sec.key)}</div>`+sec.rows.join("");
@@ -751,9 +774,12 @@ function closeSheet(){
 }
 function confirmSheet(message,onConfirm,{confirmText="삭제",danger=true}={}){
   const body=openSheet(`
-    <h2>${esc(message)}</h2>
-    <button class="primary-btn" id="confirmYes" type="button"${danger?' style="background:var(--red);color:#fff"':""}>${esc(confirmText)}</button>
-    <button class="ghost-btn" id="confirmNo" type="button">취소</button>`,{center:true});
+    <h2 class="confirm-msg">${esc(message)}</h2>
+    <div class="confirm-actions">
+      <button class="ghost-btn" id="confirmNo" type="button">취소</button>
+      <button class="primary-btn${danger?" danger-btn":""}" id="confirmYes" type="button">${esc(confirmText)}</button>
+    </div>`,{center:true});
+  body.classList.add("confirm-sheet");
   $("#confirmNo",body).onclick=closeSheet;
   $("#confirmYes",body).onclick=()=>{closeSheet();onConfirm()};
 }
@@ -982,14 +1008,62 @@ function bindBack(root){
   const b=root.querySelector("[data-back]");
   if(b)b.onclick=closePages;
 }
+/* 페이지 슬라이드 전환: 손가락을 따라 화면이 밀리고, 임계를 넘거나 빠르게 튕기면
+   부드럽게 넘어가고 아니면 되돌아온다. transform만 써서 레이아웃 비용이 없다. */
+let swipeAnimating=false;
+const swipeReducedMotion=()=>!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+function swipeSetX(el,x){if(el)el.style.transform=x?`translate3d(${Math.round(x*10)/10}px,0,0)`:""}
+function swipeClear(el){if(!el)return;el.classList.remove("swipe-surface");el.style.transition="";el.style.transform=""}
+function swipeAnimate(pairs,dur,done){
+  pairs=pairs.filter(([el])=>el&&el.isConnected);
+  if(!pairs.length||dur<=0||swipeReducedMotion()){
+    pairs.forEach(([el,x])=>swipeSetX(el,x));
+    if(done)done();
+    return;
+  }
+  swipeAnimating=true;
+  pairs.forEach(([el])=>{el.classList.add("swipe-surface");el.style.transition=`transform ${dur}ms cubic-bezier(.32,.72,.24,1)`});
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    pairs.forEach(([el,x])=>swipeSetX(el,x));
+    setTimeout(()=>{
+      pairs.forEach(([el])=>{el.style.transition=""});
+      swipeAnimating=false;
+      if(done)done();
+    },dur+40);
+  }));
+}
+/* 달력 달 넘기기 슬라이드: 격자와 월 표시가 함께 밀려 나가고 새 달이 반대쪽에서 들어온다 */
+function slideCalendarMonth(delta){
+  if(swipeAnimating)return;
+  const page=$("#calendarPage");
+  const grid=page&&!page.classList.contains("hidden")?$(".cal-grid",page):null;
+  if(!grid||swipeReducedMotion()){
+    calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+delta,1);
+    renderCalendar(false);
+    return;
+  }
+  const W=window.innerWidth,dir=delta>0?-1:1; /* 다음 달: 왼쪽으로 나가고 오른쪽에서 들어옴 */
+  const pill=$(".month-pill",page);
+  const out=[[grid,dir*W]];if(pill)out.push([pill,dir*W*0.4]);
+  swipeAnimate(out,230,()=>{
+    calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+delta,1);
+    renderCalendar(false);
+    const g2=$(".cal-grid",page),p2=$(".month-pill",page);
+    if(g2){g2.classList.add("swipe-surface");swipeSetX(g2,-dir*W)}
+    if(p2){p2.classList.add("swipe-surface");swipeSetX(p2,-dir*W*0.4)}
+    const inn=[];if(g2)inn.push([g2,0]);if(p2)inn.push([p2,0]);
+    swipeAnimate(inn,270,()=>{swipeClear(g2);swipeClear(p2)});
+  });
+}
 /* 스와이프 제스처 (혜린 지정):
    홈 오른쪽→왼쪽: 설정 / 설정 왼쪽→오른쪽: 홈
    홈 왼쪽→오른쪽: 달력 / 달력(격자 밖) 오른쪽→왼쪽: 홈
    달력 격자(.cal-grid) 안에서만 좌우 스와이프로 이전/다음 달 넘기기.
    검색·통계는 기존대로 왼쪽 가장자리에서 오른쪽으로 밀면 홈.
-   세로 스크롤과 충돌하지 않게 가로 움직임이 확실히 우세할 때만 동작한다. */
+   세로 스크롤과 충돌하지 않게 가로 움직임이 확실히 우세할 때만 동작한다.
+   가로로 확정되면 현재 화면과 다음 화면이 손가락을 따라 함께 밀린다. */
 function bindSwipeGestures(){
-  let start=null,suppressClickUntil=0;
+  let start=null,suppressClickUntil=0,rafId=0;
   const overlayOpen=()=>
     selecting||
     !!document.querySelector(".lightbox,#ctxMenu")||
@@ -1001,61 +1075,129 @@ function bindSwipeGestures(){
   document.addEventListener("click",e=>{
     if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation()}
   },true);
+  /* 방향에 맞는 전환 계획. 허용되지 않은 방향이면 null(화면이 밀리지 않음) */
+  const planFor=(s,dx)=>{
+    const dir=dx<0?-1:1,app=$("#app");
+    if(s.pageId==="home"){
+      const targetId=dir<0?"settingsPage":"calendarPage";
+      return{kind:"page",dir,cur:app,tgt:$("#"+targetId),targetId,
+             prepare:()=>{if(dir<0)renderSettings();else renderCalendar()}};
+    }
+    if(s.pageId==="calendarPage"&&s.inCalGrid){
+      const page=$("#calendarPage");
+      return{kind:"month",dir,grid:$(".cal-grid",page),pill:$(".month-pill",page)};
+    }
+    if(s.pageId==="calendarPage"&&dir<0)
+      return{kind:"page",dir,cur:$("#calendarPage"),tgt:app,targetId:"home"};
+    if(s.pageId==="settingsPage"&&dir>0)
+      return{kind:"page",dir,cur:$("#settingsPage"),tgt:app,targetId:"home"};
+    if((s.pageId==="searchPage"||s.pageId==="statsPage")&&s.edge&&dir>0)
+      return{kind:"page",dir,cur:$("#"+s.pageId),tgt:app,targetId:"home"};
+    return null;
+  };
+  const animEls=a=>a.kind==="month"?[a.grid,a.pill]:[a.cur,a.tgt];
+  const applyDrag=s=>{
+    const a=s.anim;if(!a)return;
+    const W=window.innerWidth;
+    let dx=s.dx;
+    if(dx&&Math.sign(dx)!==a.dir)dx*=0.18; /* 반대쪽으로 되밀면 고무줄처럼 살짝만 */
+    dx=Math.max(-W,Math.min(W,dx));
+    s.shownDx=dx;
+    if(a.kind==="month"){
+      swipeSetX(a.grid,dx);
+      if(a.pill)swipeSetX(a.pill,dx*0.4);
+    }else{
+      swipeSetX(a.cur,dx);
+      swipeSetX(a.tgt,dx-a.dir*W); /* 다음 화면이 옆에 붙어 함께 밀림 */
+    }
+  };
+  const beginAnim=(s,dx)=>{
+    s.anim=planFor(s,dx);
+    if(!s.anim)return;
+    if(s.anim.prepare)s.anim.prepare(); /* 다음 화면을 미리 그려 옆에 붙임(같은 프레임이라 안 보임) */
+    animEls(s.anim).forEach(el=>{if(el){el.classList.add("swipe-surface");el.style.transition="none"}});
+    applyDrag(s);
+  };
   document.addEventListener("touchstart",e=>{
     start=null;
-    if(e.touches.length!==1||overlayOpen())return;
+    if(e.touches.length!==1||swipeAnimating||overlayOpen())return;
     const page=openPage();
     if(page?!page.contains(e.target):!e.target.closest("#app"))return;
     if(e.target.closest("input,textarea,select,[contenteditable='true'],#composer,.heat-scroll,.grass,.choice-row.scroll"))return;
     const t=e.touches[0];
-    start={x:t.clientX,y:t.clientY,pageId:page?page.id:"home",edge:t.clientX<=28,horizontal:false,
-           inCalGrid:!!(page&&page.id==="calendarPage"&&e.target.closest(".cal-grid"))};
+    start={x:t.clientX,y:t.clientY,dx:0,dy:0,shownDx:0,anim:null,
+           pageId:page?page.id:"home",edge:t.clientX<=28,horizontal:false,
+           inCalGrid:!!(page&&page.id==="calendarPage"&&e.target.closest(".cal-grid")),
+           samples:[{x:t.clientX,t:performance.now()}]};
   },{passive:true});
   document.addEventListener("touchmove",e=>{
     if(!start||e.touches.length!==1)return;
     const t=e.touches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
+    start.dx=dx;start.dy=dy;
+    const now=performance.now();
+    start.samples.push({x:t.clientX,t:now});
+    while(start.samples.length>2&&now-start.samples[0].t>120)start.samples.shift();
     if(!start.horizontal){
       if(Math.abs(dy)>16&&Math.abs(dy)>=Math.abs(dx)){start=null;return} /* 세로 스크롤 우선 */
-      if(Math.abs(dx)>16&&Math.abs(dx)>Math.abs(dy)*1.5)start.horizontal=true;
+      if(Math.abs(dx)>16&&Math.abs(dx)>Math.abs(dy)*1.5){
+        start.horizontal=true;
+        if(!swipeReducedMotion())beginAnim(start,dx);
+      }
     }
-    if(start.horizontal)e.preventDefault(); /* 가로 제스처 확정 후 스크롤 방지 */
+    if(start.horizontal){
+      e.preventDefault(); /* 가로 제스처 확정 후 스크롤 방지 */
+      if(start.anim&&!rafId)rafId=requestAnimationFrame(()=>{rafId=0;if(start)applyDrag(start)});
+    }
   },{passive:false});
-  const finish=e=>{
+  const finish=(e,cancelled)=>{
     if(!start)return;
     const s=start;start=null;
+    if(rafId){cancelAnimationFrame(rafId);rafId=0}
     const t=e.changedTouches&&e.changedTouches[0];
-    if(!t||overlayOpen())return;
-    const page=openPage();
-    if((page?page.id:"home")!==s.pageId)return;
-    const dx=t.clientX-s.x,dy=t.clientY-s.y;
-    if(Math.abs(dx)<56||Math.abs(dx)<=Math.abs(dy)*1.5)return;
-    if(s.pageId==="home"){
-      suppressClickUntil=Date.now()+350;
-      if(dx<0)renderSettings(); /* 홈 오른쪽→왼쪽: 설정으로 */
-      else renderCalendar(); /* 홈 왼쪽→오른쪽: 달력으로 (보던 달·날짜 유지) */
+    if(t){s.dx=t.clientX-s.x;s.dy=t.clientY-s.y}
+    if(!s.horizontal)return;
+    if(Math.abs(s.dx)>12)suppressClickUntil=Date.now()+350;
+    const W=window.innerWidth;
+    /* 최근 120ms 속도(px/ms)로 튕기기 판정 */
+    const sm=s.samples,first=sm[0],last=sm[sm.length-1];
+    const vel=last.t>first.t?(last.x-first.x)/(last.t-first.t):0;
+    if(!s.anim){ /* 모션 줄이기 설정이거나 허용되지 않은 방향: 기존처럼 즉시 전환 */
+      const a=planFor(s,s.dx);
+      if(!a||cancelled||overlayOpen())return;
+      if(Math.abs(s.dx)<56||Math.abs(s.dx)<=Math.abs(s.dy)*1.5)return;
+      if(a.kind==="month")slideCalendarMonth(a.dir<0?1:-1);
+      else if(a.targetId==="home")closePages();
+      else if(a.targetId==="settingsPage")renderSettings();
+      else renderCalendar();
       return;
     }
-    if(s.pageId==="calendarPage"&&s.inCalGrid){ /* 격자 안: 달만 넘기기 (페이지 이동 없음) */
-      suppressClickUntil=Date.now()+350;
-      calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+(dx<0?1:-1),1);
-      renderCalendar(false);
+    const a=s.anim,dir=a.dir;
+    const flick=vel*dir>0.42&&Math.abs(s.dx)>24;
+    const commit=!cancelled&&!overlayOpen()&&Math.sign(s.dx)===dir&&
+      vel*dir>-0.42&&(Math.abs(s.dx)>=Math.max(64,W*0.18)||flick);
+    if(a.kind==="month"){
+      if(commit)slideCalendarMonth(dir<0?1:-1); /* 지금 밀린 위치에서 이어서 나감 */
+      else{
+        const pairs=[[a.grid,0]];if(a.pill)pairs.push([a.pill,0]);
+        swipeAnimate(pairs,210,()=>animEls(a).forEach(swipeClear));
+      }
       return;
     }
-    if(s.pageId==="calendarPage"){ /* 달력 격자 밖 오른쪽→왼쪽: 홈으로 */
-      if(dx<0){suppressClickUntil=Date.now()+350;closePages()}
-      return;
-    }
-    if(s.pageId==="settingsPage"){ /* 설정 왼쪽→오른쪽: 홈으로 */
-      if(dx>0){suppressClickUntil=Date.now()+350;closePages()}
-      return;
-    }
-    if(s.edge&&dx>0){ /* 검색·통계 왼쪽 가장자리에서 오른쪽으로: 홈으로 */
-      suppressClickUntil=Date.now()+350;
-      closePages();
+    if(commit){
+      const dur=Math.round(Math.max(190,Math.min(300,300-Math.abs(s.shownDx)/W*140)));
+      swipeAnimate([[a.cur,dir*W],[a.tgt,0]],dur,()=>{
+        if(a.targetId==="home")closePages();
+        animEls(a).forEach(swipeClear);
+      });
+    }else{
+      swipeAnimate([[a.cur,0],[a.tgt,-dir*W]],220,()=>{
+        if(s.pageId==="home")a.tgt.classList.add("hidden"); /* 미리 그렸던 다음 화면 다시 숨김 */
+        animEls(a).forEach(swipeClear);
+      });
     }
   };
-  document.addEventListener("touchend",finish,{passive:true});
-  document.addEventListener("touchcancel",()=>{start=null},{passive:true});
+  document.addEventListener("touchend",e=>finish(e,false),{passive:true});
+  document.addEventListener("touchcancel",e=>finish(e,true),{passive:true});
 }
 function refreshOpenPages(){
   if(!$("#calendarPage").classList.contains("hidden"))renderCalendar(false);
@@ -1114,8 +1256,8 @@ function renderCalendar(show=true){
     </div>
   </div>`;
   bindBack(page);
-  $("#calPrev",page).onclick=()=>{calCursor=new Date(y,m-1,1);renderCalendar(false)};
-  $("#calNext",page).onclick=()=>{calCursor=new Date(y,m+1,1);renderCalendar(false)};
+  $("#calPrev",page).onclick=()=>slideCalendarMonth(-1);
+  $("#calNext",page).onclick=()=>slideCalendarMonth(1);
   $("#calToday",page).onclick=()=>{
     const n=new Date();
     calCursor=new Date(n.getFullYear(),n.getMonth(),1);
@@ -2002,6 +2144,11 @@ function homeDesignPreview(kind){
       <div class="pv-col">${rows}</div>
     </div>`;
   }
+  if(kind==="thread"){
+    return `<div class="pv-thread-date"><span class="pv-thread-pill">${new Date().getDate()} 일</span><span>오늘</span></div>
+      <div class="pv-thread-row"><span class="pv-thread-time">07:30</span><span class="pv-thread-text">원두가 떨어졌다.</span></div>
+      <div class="pv-thread-row"><span class="pv-thread-time">21:40</span><span class="pv-thread-text">오늘은 일찍 자기.</span></div>`;
+  }
   if(kind==="timeline"){
     return day+`
       <div class="pv-tl-row"><span class="pv-tl-time">07:30</span><span class="pv-tl-dot"></span><span class="pv-tl-text">원두가 떨어졌다.</span></div>
@@ -2016,7 +2163,7 @@ function renderSettings(show=true){
   const toggle=(id,on)=>`<button class="toggle${on?" on":""}" id="${id}" type="button" role="switch" aria-checked="${on}"></button>`;
   const mark=sel=>sel?'<span class="check-badge">✓</span>':'<span class="radio"></span>';
   const darkOptions=[["off","사용 안 함",ICONS.sun],["device","기기 설정에 맞추기",ICONS.phone],["always","항상 다크",ICONS.moon]];
-  const designOptions=[["chat","채팅"],["card","카드"],["timeline","타임라인"]];
+  const designOptions=[["chat","채팅"],["card","카드"],["timeline","타임라인"],["thread","스레드"]];
   const writeOptions=[
     ["fab","+로 쓰기",`<div class="pv-bubble blank" style="width:72%"></div><div class="pv-bubble blank" style="width:55%"></div><div class="mini-fab">+</div>`],
     ["inline","아래 칸에 바로 쓰기",`<div class="pv-bubble blank" style="width:72%"></div><div class="pv-bubble blank" style="width:55%"></div><div class="pv-input"><span>+</span><i></i>${ICONS.mic}</div>`]
