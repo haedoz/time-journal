@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v54";
+const APP_VERSION="v55";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -360,7 +360,7 @@ function renderHome(scrollBottom=true){
 function mediaFileName(m){
   if(m.name)return m.name;
   const ext=((m.mime||"image/jpeg").split("/")[1]||"jpg").replace("jpeg","jpg");
-  return `Journal-${m.id}.${ext}`;
+  return `일기-${m.id}.${ext}`;
 }
 function openLightbox(entry,startIndex=0){
   const items=(entry&&entry.media)||[];
@@ -929,10 +929,10 @@ async function exportEntryImage(e){
       ctx.fillText(tagLine,pad+bubblePad,y+2);
     }
     ctx.fillStyle=muted;ctx.font=`600 15px ${fontStack()}`;
-    ctx.fillText("Journal",pad,pad+bubbleH+16);
+    ctx.fillText("일기",pad,pad+bubbleH+16);
     const a=document.createElement("a");
     a.href=canvas.toDataURL("image/png");
-    a.download=`Journal-${dateKey(e.createdAt)}.png`;
+    a.download=`일기-${dateKey(e.createdAt)}.png`;
     document.body.appendChild(a);a.click();a.remove();
     toast("이미지로 저장했어.");
   }catch(err){
@@ -1665,7 +1665,7 @@ async function uploadMedia(m){
   const path=mediaPath(m);
   const existing=await githubRequest(path).catch(()=>null);
   const body={
-    message:`Journal 미디어 ${m.id}`,
+    message:`일기 미디어 ${m.id}`,
     content:m.dataUrl.split(",")[1]||"",
     branch:config.branch
   };
@@ -1754,7 +1754,7 @@ async function pushRemote(){
           if(m.dataUrl){try{await uploadMedia(m)}catch(err){mediaFailed=true;console.warn(err)}}
       data.updatedAt=new Date().toISOString();
       const body={
-        message:`Journal 동기화 ${dateKey(new Date())} ${fmtTime(new Date())}`,
+        message:`일기 동기화 ${dateKey(new Date())} ${fmtTime(new Date())}`,
         content:b64encode(JSON.stringify(syncPayload(true))),
         branch:config.branch
       };
@@ -1847,7 +1847,7 @@ function exportBackup(){
   const blob=new Blob([JSON.stringify(syncPayload(),null,2)],{type:"application/json"});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
-  a.download=`Journal-백업-${dateKey(new Date())}.json`;
+  a.download=`일기-백업-${dateKey(new Date())}.json`;
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   toast("백업 파일을 내보냈어.");
@@ -2168,7 +2168,7 @@ function renderSettings(show=true){
       </div>
     </div>
 
-    <p class="note" style="text-align:center;margin-top:26px">Journal ${APP_VERSION}</p>
+    <p class="note" style="text-align:center;margin-top:26px">일기 ${APP_VERSION}</p>
   </div>`;
   bindBack(page);
   $("#setStats",page).onclick=()=>renderStats();
