@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v48";
+const APP_VERSION="v54";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -67,7 +67,7 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}return st})()}}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(!["chat","card","timeline"].includes(st.design))st.design="chat";return st})()}}
 function saveLocal(){try{store.set(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}store.set(LS.dirty,dirty?"1":"0");if(remoteSha)store.set(LS.sha,remoteSha)}
 function saveConfig(){store.set(LS.config,JSON.stringify(config))}
 function markDirty(){dataRev++;dirty=true;if(syncState!=="syncing")syncState="pending";saveLocal();schedulePush();updateSyncStatusUI()}
@@ -315,11 +315,16 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null}={})
   let body;
   if(e.secret)body=`<div class="bubble secret-bubble">${ICONS.lock}<span>비밀 일기 · 눌러서 보기</span></div>`;
   else if(e.media&&e.media.length&&!e.text)body=quote?`<div class="reply-media">${quote}${mediaCollageHTML(e.media)}</div>`:mediaCollageHTML(e.media);
-  /* 사진+글: 콜라주는 말풍선 밖에 먼저, 글은 그 아래 말풍선으로 분리 */
-  else if(e.media&&e.media.length)body=`<div class="entry-stack">${quote}${mediaCollageHTML(e.media)}<div class="bubble">${richTextHTML(e.text)}</div></div>`;
   else body=`<div class="bubble">${quote}${richTextHTML(e.text)}</div>`;
+  /* 사진+글: 콜라주는 말풍선 밖에 먼저, 글은 그 아래 말풍선으로 분리.
+     시간은 글 말풍선 바로 옆에 붙인다(묶음이 가로로 꽉 차 시간을 오른쪽 끝으로 밀지 않게). */
+  let timeInBody=false;
+  if(e.media&&e.media.length&&e.text&&!e.secret){
+    body=`<div class="entry-stack">${quote}${mediaCollageHTML(e.media)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text)}</div><span class="time">${fmtTime(e.createdAt)}</span></div></div>`;
+    timeInBody=true;
+  }
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
-  return `<div class="entry-row ${selecting?"selecting":""}${d>0?" is-reply":""}" data-id="${e.id}" data-depth="${d}" style="--depth:${indent}">${line}${check}${body}<span class="time">${fmtTime(e.createdAt)}</span></div>`;
+  return `<div class="entry-row ${selecting?"selecting":""}${d>0?" is-reply":""}" data-id="${e.id}" data-depth="${d}" style="--depth:${indent}">${line}${check}${body}${timeInBody?"":`<span class="time">${fmtTime(e.createdAt)}</span>`}</div>`;
 }
 function renderHome(scrollBottom=true){
   const home=$("#home");const s=settings();
@@ -344,9 +349,6 @@ function renderHome(scrollBottom=true){
     const dow=DAYS[new Date(y,m-1,d).getDay()];
     if(s.design==="card"){
       html+=`<div class="card-day"><div class="card-date-col"><b>${d}</b><small>${dow}요일</small></div><div class="card-col">${sec.rows.join("")}</div></div>`;
-    }else if(s.design==="bigcard"){
-      const today=sec.key===dateKey(new Date());
-      html+=`<div class="big-date"><b>${d}</b><span><strong>${dow}요일</strong><small>${m}월${today?" · 오늘":""}</small></span></div>`+sec.rows.join("");
     }else{
       html+=`<div class="day-sep">${fmtDayLabel(sec.key)}</div>`+sec.rows.join("");
     }
@@ -358,7 +360,7 @@ function renderHome(scrollBottom=true){
 function mediaFileName(m){
   if(m.name)return m.name;
   const ext=((m.mime||"image/jpeg").split("/")[1]||"jpg").replace("jpeg","jpg");
-  return `쉿일기-${m.id}.${ext}`;
+  return `Journal-${m.id}.${ext}`;
 }
 function openLightbox(entry,startIndex=0){
   const items=(entry&&entry.media)||[];
@@ -927,10 +929,10 @@ async function exportEntryImage(e){
       ctx.fillText(tagLine,pad+bubblePad,y+2);
     }
     ctx.fillStyle=muted;ctx.font=`600 15px ${fontStack()}`;
-    ctx.fillText("쉿일기",pad,pad+bubbleH+16);
+    ctx.fillText("Journal",pad,pad+bubbleH+16);
     const a=document.createElement("a");
     a.href=canvas.toDataURL("image/png");
-    a.download=`쉿일기-${dateKey(e.createdAt)}.png`;
+    a.download=`Journal-${dateKey(e.createdAt)}.png`;
     document.body.appendChild(a);a.click();a.remove();
     toast("이미지로 저장했어.");
   }catch(err){
@@ -1144,7 +1146,7 @@ function renderSearch(query="",show=true){
     const tags=[...tagCount.entries()].sort((a,b)=>b[1]-a[1]).map(([t])=>t);
     const allOn=!selectedSearchTags.size;
     tagsBox.innerHTML=tags.length?`<div class="section-label search-tag-label">태그 <span class="search-tag-hint">길게 누르면 색상 변경</span></div>
-      <div class="tag-chips"><button class="tag-chip tag-all${allOn?" selected":""}" type="button" data-tag-all aria-pressed="${allOn}">전체</button>${tags.map(t=>{const[bg,fg]=tagColor(t);const on=selectedSearchTags.has(t);return `<button class="tag-chip${on?" selected":""}" type="button" data-tag="${esc(t)}" aria-pressed="${on}" style="--tag-bg:${bg};--tag-fg:${fg}">${on?"✓ ":""}#${esc(t)}</button>`}).join("")}</div>`:"";
+      <div class="tag-chips"><button class="tag-chip tag-all${allOn?" selected":""}" type="button" data-tag-all aria-pressed="${allOn}">전체</button>${tags.map(t=>{const[bg,fg]=tagColor(t);const on=selectedSearchTags.has(t);return `<button class="tag-chip${on?" selected":""}" type="button" data-tag="${esc(t)}" aria-pressed="${on}" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(t)}</button>`}).join("")}</div>`:"";
     const allBtn=tagsBox.querySelector("[data-tag-all]");
     if(allBtn)allBtn.onclick=()=>{selectedSearchTags.clear();searchShowAll=true;input.value="";run("");};
     tagsBox.querySelectorAll("[data-tag]").forEach(b=>{
@@ -1663,7 +1665,7 @@ async function uploadMedia(m){
   const path=mediaPath(m);
   const existing=await githubRequest(path).catch(()=>null);
   const body={
-    message:`쉿일기 미디어 ${m.id}`,
+    message:`Journal 미디어 ${m.id}`,
     content:m.dataUrl.split(",")[1]||"",
     branch:config.branch
   };
@@ -1752,7 +1754,7 @@ async function pushRemote(){
           if(m.dataUrl){try{await uploadMedia(m)}catch(err){mediaFailed=true;console.warn(err)}}
       data.updatedAt=new Date().toISOString();
       const body={
-        message:`쉿일기 동기화 ${dateKey(new Date())} ${fmtTime(new Date())}`,
+        message:`Journal 동기화 ${dateKey(new Date())} ${fmtTime(new Date())}`,
         content:b64encode(JSON.stringify(syncPayload(true))),
         branch:config.branch
       };
@@ -1845,7 +1847,7 @@ function exportBackup(){
   const blob=new Blob([JSON.stringify(syncPayload(),null,2)],{type:"application/json"});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
-  a.download=`쉿일기-백업-${dateKey(new Date())}.json`;
+  a.download=`Journal-백업-${dateKey(new Date())}.json`;
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   toast("백업 파일을 내보냈어.");
@@ -1978,10 +1980,10 @@ function homeDesignPreview(kind){
       <div class="pv-col">${rows}</div>
     </div>`;
   }
-  if(kind==="bigcard"){
-    return`<div class="pv-bigdate"><b>${new Date().getDate()}</b><span><strong>${DAYS[new Date().getDay()]}요일</strong><small>${new Date().getMonth()+1}월 · 오늘</small></span></div>
-      <div class="pv-bubble wide"><span class="pv-time top">07:30</span>원두가 떨어졌다.</div>
-      <div class="pv-bubble wide"><span class="pv-time top">21:40</span>오늘은 일찍 자기.</div>`;
+  if(kind==="timeline"){
+    return day+`
+      <div class="pv-tl-row"><span class="pv-tl-time">07:30</span><span class="pv-tl-dot"></span><span class="pv-tl-text">원두가 떨어졌다.</span></div>
+      <div class="pv-tl-row"><span class="pv-tl-time">21:40</span><span class="pv-tl-dot"></span><span class="pv-tl-text">오늘은 일찍 자기.</span></div>`;
   }
   return day+rows;
 }
@@ -1992,7 +1994,7 @@ function renderSettings(show=true){
   const toggle=(id,on)=>`<button class="toggle${on?" on":""}" id="${id}" type="button" role="switch" aria-checked="${on}"></button>`;
   const mark=sel=>sel?'<span class="check-badge">✓</span>':'<span class="radio"></span>';
   const darkOptions=[["off","사용 안 함",ICONS.sun],["device","기기 설정에 맞추기",ICONS.phone],["always","항상 다크",ICONS.moon]];
-  const designOptions=[["chat","채팅"],["card","카드"],["bigcard","큰 카드"]];
+  const designOptions=[["chat","채팅"],["card","카드"],["timeline","타임라인"]];
   const writeOptions=[
     ["fab","+로 쓰기",`<div class="pv-bubble blank" style="width:72%"></div><div class="pv-bubble blank" style="width:55%"></div><div class="mini-fab">+</div>`],
     ["inline","아래 칸에 바로 쓰기",`<div class="pv-bubble blank" style="width:72%"></div><div class="pv-bubble blank" style="width:55%"></div><div class="pv-input"><span>+</span><i></i>${ICONS.mic}</div>`]
@@ -2166,7 +2168,7 @@ function renderSettings(show=true){
       </div>
     </div>
 
-    <p class="note" style="text-align:center;margin-top:26px">쉿일기 ${APP_VERSION}</p>
+    <p class="note" style="text-align:center;margin-top:26px">Journal ${APP_VERSION}</p>
   </div>`;
   bindBack(page);
   $("#setStats",page).onclick=()=>renderStats();

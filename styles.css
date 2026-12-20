@@ -76,7 +76,6 @@ body.dark .check.on{color:#191919}
 .card-date-col b{font-size:19px;font-weight:800;display:block;line-height:1.15}
 .card-date-col small{color:var(--muted);font-size:10.5px;white-space:nowrap}
 .card-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
-.home.design-bigcard .entry-row{flex-direction:column;align-items:stretch}
 /* 카드형: 날짜 열은 유지, 말풍선만 채팅형(내용 너비·시간 옆) */
 .home.design-card .entry-row{flex-direction:row;align-items:flex-end}
 .home.design-card .entry-row{--indent-step:14px}
@@ -88,18 +87,7 @@ body.dark .check.on{color:#191919}
 .home.design-card .collage-4{width:min(220px,56vw)}
 .home.design-card .collage.in-bubble{width:min(230px,56vw)}
 .home.design-card .collage.in-bubble.collage-1{width:124px}
-.big-date{display:flex;gap:9px;align-items:flex-start;margin:14px 2px 2px}
-.big-date b{font-size:27px;font-weight:800;line-height:1}
-.big-date strong{font-size:13px;display:block;line-height:1.3}
-.big-date small{color:var(--muted);font-size:10.5px}
-.home.design-bigcard .entry-row{--indent-step:12px}
-.home.design-bigcard .bubble{max-width:100%;border-radius:18px;padding:24px 15px 13px;font-size:1.04em}
-.home.design-bigcard .entry-row.is-reply .bubble{border:0;border-radius:18px}
-.home.design-bigcard .time{position:absolute;left:15px;top:8px}
-/* 큰 카드형 콜라주 너비 */
-.home.design-bigcard .collage{width:min(270px,68vw);border:1px solid color-mix(in srgb,var(--line) 85%,transparent)}
-.home.design-bigcard .collage-1{width:132px}
-.home.design-bigcard .collage-4{width:min(232px,62vw)}
+
 /* 답장 사진 콜라주는 들여쓰기만큼 좁혀 날짜 열 안에서 넘치지 않게 */
 .entry-row.is-reply .collage{width:min(238px,56vw);border:1px solid color-mix(in srgb,var(--line) 85%,transparent)}
 .entry-row.is-reply .collage-1{width:132px}
@@ -268,10 +256,6 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 .pv-date b{font-size:15px;display:block}
 .pv-date small{color:var(--muted);font-size:9px}
 .pv-col{flex:1;min-width:0}
-.pv-bigdate{display:flex;gap:8px;align-items:flex-start;margin-bottom:11px;text-align:left}
-.pv-bigdate b{font-size:21px;line-height:1}
-.pv-bigdate strong{font-size:11px;display:block}
-.pv-bigdate small{color:var(--muted);font-size:9px}
 .pv-input{position:absolute;left:10px;right:10px;bottom:10px;display:flex;align-items:center;gap:6px;background:var(--card);border-radius:999px;padding:5px 9px;color:var(--muted);font-size:13px}
 .pv-input i{flex:1;height:20px;border-radius:999px;background:var(--bg)}
 .pv-input svg{width:14px;height:14px}
@@ -401,7 +385,7 @@ input:not([type=range]):not([type=file]):not([type=checkbox]):not([type=radio]),
 .ctx-card{position:fixed;width:212px;border:0;border-radius:20px;padding:6px;box-shadow:0 12px 34px rgba(50,45,38,.18)}
 .ctx-card button{gap:11px;padding:9px 12px;font-size:14px;border-radius:13px;line-height:1.25}
 .ctx-card svg{width:19px;height:19px}
-.entry-row.is-reply .bubble,.home.design-card .entry-row.is-reply .bubble,.home.design-bigcard .entry-row.is-reply .bubble{border:0;box-shadow:none;background:color-mix(in srgb,var(--bubble) 62%,var(--bg));border-radius:18px;padding:8px 12px}
+.entry-row.is-reply .bubble,.home.design-card .entry-row.is-reply .bubble,.home.design-timeline .entry-row.is-reply .bubble{border:0;box-shadow:none;background:color-mix(in srgb,var(--bubble) 62%,var(--bg));border-radius:18px;padding:8px 12px}
 .reply-quote{border:0;background:color-mix(in srgb,var(--bg) 42%,transparent);border-radius:10px;padding:4px 8px;margin-bottom:5px;font-size:.84em;opacity:.92}
 .reply-media .reply-quote{border:0;background:color-mix(in srgb,var(--bubble) 55%,var(--bg));box-shadow:none}
 .reply-line{left:-7px;width:7px;height:14px;border-left-width:1px;border-bottom-width:1px;border-color:color-mix(in srgb,var(--muted) 30%,transparent)}
@@ -409,7 +393,6 @@ input:not([type=range]):not([type=file]):not([type=checkbox]):not([type=radio]),
 /* v23: 답글 확실히 구분 — 테마 포인트 연한 색 배경, 인용 박스 없이 한 줄 미리보기 */
 .entry-row{--indent-step:24px}
 .home.design-card .entry-row{--indent-step:22px}
-.home.design-bigcard .entry-row{--indent-step:18px}
 .bubble .reply-quote,.reply-media .reply-quote{border:0;background:none;box-shadow:none;border-radius:0;padding:0;margin:0 0 3px;font-size:11.5px;line-height:1.4;color:color-mix(in srgb,var(--accent) 52%,var(--muted));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;opacity:1}
 .reply-media .reply-quote{padding-left:2px;margin-bottom:0}
 .reply-line{left:-13px;top:-5px;width:11px;height:16px;border-left-width:1.5px;border-bottom-width:1.5px;border-color:color-mix(in srgb,var(--accent) 48%,transparent);border-bottom-left-radius:8px}
@@ -545,8 +528,8 @@ body.dark .tag-chip.selected{background:color-mix(in srgb,var(--tag-bg) 32%,var(
 .tag-chip.tag-all.selected{background:var(--ink);color:var(--bg)}
 
 /* v35: 답글 배경은 모든 테마에서 회색 고정, 인용 아이콘은 이모지 대신 SVG */
-.entry-row.is-reply .bubble,.home.design-card .entry-row.is-reply .bubble,.home.design-bigcard .entry-row.is-reply .bubble{background:#e6e6e8}
-body.dark .entry-row.is-reply .bubble,body.dark .home.design-card .entry-row.is-reply .bubble,body.dark .home.design-bigcard .entry-row.is-reply .bubble{background:#45474d}
+.entry-row.is-reply .bubble,.home.design-card .entry-row.is-reply .bubble,.home.design-timeline .entry-row.is-reply .bubble{background:#e6e6e8}
+body.dark .entry-row.is-reply .bubble,body.dark .home.design-card .entry-row.is-reply .bubble,body.dark .home.design-timeline .entry-row.is-reply .bubble{background:#45474d}
 .reply-quote::before{content:""}
 .bubble .reply-quote,.reply-media .reply-quote{display:flex;align-items:center;gap:4px}
 .reply-quote svg{width:13px;height:13px;flex:none}
@@ -571,9 +554,7 @@ body.dark .entry-row.is-reply .bubble,body.dark .home.design-card .entry-row.is-
 .entry-stack .bubble{max-width:82%}
 .entry-stack .reply-quote{display:flex;align-items:center;gap:4px;border:0;background:none;box-shadow:none;border-radius:0;padding:0 0 0 2px;margin:0;font-size:11.5px;line-height:1.4;font-weight:600;color:color-mix(in srgb,var(--accent) 76%,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 body.dark .entry-stack .reply-quote{color:color-mix(in srgb,var(--accent) 78%,var(--bg))}
-/* 큰 카드형: 시간(절대 위치)이 콜라주 위에 겹치지 않게 자리 확보, 말풍선 위 여백은 보통대로 */
-.home.design-bigcard .entry-stack{padding-top:20px}
-.home.design-bigcard .entry-stack .bubble{max-width:100%;padding-top:13px}
+
 
 
 /* v41: 태그 색상 지정 */
@@ -587,8 +568,38 @@ body.dark .entry-stack .reply-quote{color:color-mix(in srgb,var(--accent) 78%,va
 .tag-color-dot{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-weight:400;flex:none}
 
 /* v45: 답글 배경 밝은 회색 확정 — 테마별 규칙보다 우선 */
-body[data-theme] .entry-row.is-reply .bubble,body[data-theme] .home.design-card .entry-row.is-reply .bubble,body[data-theme] .home.design-bigcard .entry-row.is-reply .bubble{background:#e6e6e8}
-body.dark[data-theme] .entry-row.is-reply .bubble,body.dark[data-theme] .home.design-card .entry-row.is-reply .bubble,body.dark[data-theme] .home.design-bigcard .entry-row.is-reply .bubble{background:#45474d}
+body[data-theme] .entry-row.is-reply .bubble,body[data-theme] .home.design-card .entry-row.is-reply .bubble,body[data-theme] .home.design-timeline .entry-row.is-reply .bubble{background:#e6e6e8}
+body.dark[data-theme] .entry-row.is-reply .bubble,body.dark[data-theme] .home.design-card .entry-row.is-reply .bubble,body.dark[data-theme] .home.design-timeline .entry-row.is-reply .bubble{background:#45474d}
 
 /* v48: 태그 글씨는 얇게 */
 .tag-pill,.tag-chip,.tag-chip.selected,.tag-chip.tag-all,.tag-chip.tag-all.selected{font-weight:400}
+
+/* v49: 사진+글 시간은 글 말풍선 바로 옆 아래에 */
+.stack-bubble-row{display:flex;align-items:flex-end;gap:6px;max-width:100%}
+.stack-bubble-row .bubble{max-width:82%}
+
+/* v51: 큰 카드 제거, 새 홈 디자인 '타임라인' — 중앙 날짜 알약 + 왼쪽 시간 열 + 세로선, 말풍선 없이 글만 흐름 */
+.home.design-timeline{gap:0}
+.home.design-timeline .day-sep{margin:16px 0 8px}
+.home.design-timeline .entry-row{--indent-step:18px;align-items:flex-start;padding:9px 2px 11px 56px;border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+.home.design-timeline .entry-row::before{content:"";position:absolute;left:48px;top:0;bottom:-1px;width:1px;background:color-mix(in srgb,var(--line) 80%,transparent)}
+.home.design-timeline .entry-row::after{content:"";position:absolute;left:45px;top:15px;width:7px;height:7px;border-radius:50%;background:var(--bg);border:1.5px solid color-mix(in srgb,var(--muted) 65%,transparent)}
+.home.design-timeline .time{position:absolute;left:0;top:12px;width:38px;text-align:right;padding:0;font-size:11px}
+.home.design-timeline .bubble{background:transparent;box-shadow:none;border-radius:0;padding:1px 0;max-width:100%;flex:1;min-width:0}
+.home.design-timeline .entry-row.is-reply .bubble{background:#e6e6e8;border-radius:14px;padding:8px 12px;max-width:100%}
+body.dark .home.design-timeline .entry-row.is-reply .bubble{background:#45474d}
+.home.design-timeline .entry-stack{flex:1;min-width:0}
+.home.design-timeline .stack-bubble-row{max-width:100%}
+.home.design-timeline .stack-bubble-row .bubble{max-width:100%}
+.home.design-timeline .collage{width:min(250px,62vw)}
+.home.design-timeline .collage-1{width:132px}
+.home.design-timeline .collage-4{width:min(220px,58vw)}
+.home.design-timeline .entry-row.selecting{padding-left:92px}
+.home.design-timeline .entry-row.selecting .check{left:56px;top:9px;bottom:auto}
+.home.design-timeline .reply-line{left:39px}
+/* 타임라인 설정 미리보기 — 실제 화면과 같은 구조(중앙 알약·왼쪽 시간·세로선·점·말풍선 없는 글) */
+.pv-tl-row{position:relative;display:flex;align-items:flex-start;gap:8px;padding:7px 0 9px 40px;border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent);text-align:left}
+.pv-tl-row::before{content:"";position:absolute;left:34px;top:0;bottom:-1px;width:1px;background:color-mix(in srgb,var(--line) 80%,transparent)}
+.pv-tl-time{position:absolute;left:0;top:9px;width:27px;text-align:right;color:var(--muted);font-size:9px}
+.pv-tl-dot{position:absolute;left:31.5px;top:11px;width:6px;height:6px;border-radius:50%;background:var(--bg);border:1.5px solid color-mix(in srgb,var(--muted) 65%,transparent)}
+.pv-tl-text{font-size:11px;line-height:1.45}
