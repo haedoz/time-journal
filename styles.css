@@ -1234,3 +1234,10 @@ body.kb-open .compose-body{padding-bottom:12px;scroll-padding-bottom:16px}
    사이 빈 공간 제거. :has() 판정에만 의존하지 않고 has-media 클래스로 확정. */
 .compose-body.has-media #composeInput{min-height:0!important;height:auto!important}
 .compose-body.has-media .compose-media{margin-top:10px;padding-bottom:14px}
+
+/* v128: 에디터 최소높이 완전 제거 — 글 바로 아래 태그, 그 아래 사진.
+   탭 영역은 본문(.compose-body) 클릭으로 대체한다(JS). */
+.compose-body #composeInput,
+.compose-body:not(:has(.compose-media>*)) #composeInput,
+.compose-body.has-media #composeInput{min-height:0!important;height:auto!important;flex:none!important}
+.compose-body .compose-media{margin-top:10px}

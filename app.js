@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v127";
+const APP_VERSION="v128";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1007,6 +1007,10 @@ function normalizeComposeText(text){
     out[out.length-1]=out[out.length-1].trim().replace(/(#[^\s#]+)[ \t]+(?=#)/g,"$1 ");
     if(out[out.length-2]==="")out.splice(out.length-2,1);
   }
+  /* v128: 태그만 있는 줄 앞 빈 줄은 위치와 무관하게 전부 제거 */
+  for(let i=out.length-1;i>0;i--){
+    if(out[i-1]===""&&/^(#[^\s#]+[ \t]*)+$/.test(out[i].trim()))out.splice(i-1,1);
+  }
   t=out.join("\n");
   t=t.replace(/(#[^\s#]+)[ \t]{2,}(?=#)/g,"$1 ");
   return t.trim();
@@ -1080,7 +1084,14 @@ function openCompose(opts={}){
   $("#composeMic").onclick=e=>startDictation(input,e.currentTarget,updateComposeSend);
   $("#composeSend").onclick=submitCompose;
   const cbody=$(".compose-body");
-  if(cbody){cbody.ontouchmove=cancelComposePin;cbody.onwheel=cancelComposePin}
+  if(cbody){cbody.ontouchmove=cancelComposePin;cbody.onwheel=cancelComposePin;
+    /* v128: 에디터 최소높이 제거 대신 본문 빈 곳 클릭 시 입력 포커스 */
+    cbody.addEventListener("click",e=>{
+      if(e.target.closest("#composeInput,.compose-media,button,a"))return;
+      input.focus();
+      try{const r=document.createRange();r.selectNodeContents(input);r.collapse(false);
+        const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}catch(err){}
+    });}
   setTimeout(()=>{input.focus();
     /* 커서를 글 맨 뒤로 — 열자마자 입력해도 위치가 튀지 않게 */
     try{const r=document.createRange();r.selectNodeContents(input);r.collapse(false);
