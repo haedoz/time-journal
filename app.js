@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v118";
+const APP_VERSION="v119";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1018,6 +1018,7 @@ function openCompose(opts={}){
       </div>
     </div>`;
   el.classList.remove("hidden");
+  document.body.classList.add("compose-open");
   const input=$("#composeInput");
   setEditor(input,opts.entry?(opts.entry.text||""):"");bindTagEditor(input,updateComposeSend);
   updateComposePills();renderComposeMedia();updateComposeSend();
@@ -1036,6 +1037,7 @@ function closeCompose(){
   closeComposePop();
   composeState=null;
   $("#composePage")?.classList.add("hidden");
+  document.body.classList.remove("compose-open");
   if(replyTo){replyTo=null;renderReplyBar()}
 }
 function updateComposePills(){
@@ -1184,6 +1186,7 @@ function submitCompose(){
   closeComposePop();
   composeState=null;
   $("#composePage")?.classList.add("hidden");
+  document.body.classList.remove("compose-open");
 }
 function closeComposePop(){
   $("#composePop")?.classList.add("hidden");

@@ -1149,3 +1149,14 @@ body.dark .stats-inner .stat-card,body.dark .stats-card{box-shadow:0 6px 20px rg
   .stats-card{padding:18px}
   .heat-card{padding:16px 16px 13px}
 }
+
+/* v119: 작성 시트 배경 비침 수정 — 키보드 열릴 때 레이아웃 뷰포트가
+   줄어 fixed inset:0/100dvh 시트가 짧아져 아래로 홈이 비쳤다.
+   시트를 큰 뷰포트 높이(100lvh)로 고정하고 배경을 불투명하게 하며,
+   시트가 열린 동안 뒤 홈/입력창을 숨긴다. */
+.compose-page{height:100vh;height:100lvh;background:#ececee;overflow:hidden}
+body.dark .compose-page{background:#202327}
+.compose-inner{height:100%;min-height:100%;background:#ececee}
+body.dark .compose-inner{background:#202327}
+body.compose-open{overflow:hidden}
+body.compose-open #app,body.compose-open #composer,body.compose-open #fab{visibility:hidden}
