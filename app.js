@@ -1,4 +1,5 @@
 "use strict";
+const APP_VERSION="v14";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -107,7 +108,7 @@ function applySettings(){
 
 function mediaHTML(m){
   const src=m.dataUrl||mediaURLCache.get(m.id)||"";
-  if(!src){if(m.path)fetchMedia(m);return `<div class="bubble media-bubble"><div style="width:190px;height:190px;display:grid;place-items:center;background:var(--pill);border-radius:18px;color:var(--muted)">불러오는 중…</div></div>`}
+  if(!src){if(m.path)fetchMedia(m);return `<div class="bubble media-bubble"><div class="media-loading">불러오는 중…</div></div>`}
   return m.type==="video"?`<div class="bubble media-bubble"><video src="${src}" controls playsinline></video></div>`:`<div class="bubble media-bubble"><img src="${src}" alt="일기 사진"></div>`;
 }
 function entryHTML(e,{showDate=false,prevId=null,lineAbove=false}={}){
@@ -116,8 +117,8 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false}={}){
   const line=parent&&settings().replyLine&&(lineAbove||prevId===parent.id)?`<div class="reply-line"></div>`:"";
   let body;
   if(e.secret)body=`<div class="bubble secret-bubble">${ICONS.lock}<span>비밀 일기 · 눌러서 보기</span></div>`;
-  else if(e.media&&e.media.length&&!e.text)body=e.media.map(mediaHTML).join("");
-  else body=`<div class="bubble">${quote}${esc(e.text)}${e.media&&e.media.length?e.media.map(m=>`<div style="margin-top:10px">${mediaHTML(m)}</div>`).join(""):""}${e.tags&&e.tags.length?`<div class="tags">${e.tags.map(t=>"#"+esc(t)).join(" ")}</div>`:""}</div>`;
+  else if(e.media&&e.media.length&&!e.text)body=`<div class="media-grid">${e.media.map(mediaHTML).join("")}</div>`;
+  else body=`<div class="bubble">${quote}${esc(e.text)}${e.media&&e.media.length?`<div class="media-grid in-bubble">${e.media.map(mediaHTML).join("")}</div>`:""}${e.tags&&e.tags.length?`<div class="tags">${e.tags.map(t=>"#"+esc(t)).join(" ")}</div>`:""}</div>`;
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
   return `<div class="entry-row ${selecting?"selecting":""}" data-id="${e.id}">${line}${check}${body}<span class="time">${fmtTime(e.createdAt)}</span></div>`;
 }
@@ -155,6 +156,13 @@ function renderHome(scrollBottom=true){
   bindEntryRows(home);
   if(scrollBottom&&s.sortAsc)requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight));
 }
+function openLightbox(src){
+  document.querySelector(".lightbox")?.remove();
+  const box=document.createElement("div");box.className="lightbox";
+  box.innerHTML=`<img src="${src}" alt="일기 사진 크게 보기">`;
+  box.onclick=()=>box.remove();
+  document.body.appendChild(box);
+}
 function bindEntryRows(root){
   root.querySelectorAll(".entry-row").forEach(row=>{
     const id=row.dataset.id;let timer=null,long=false;
@@ -164,6 +172,8 @@ function bindEntryRows(root){
     row.addEventListener("click",e=>{
       if(e.target.closest("[data-check]")||selecting){toggleSelect(id);return}
       const entry=entryById(id);
+      const img=e.target.closest(".media-bubble img");
+      if(img&&!long){openLightbox(img.src);return}
       if(entry&&entry.secret)revealSecret(entry);
     });
   });
@@ -309,14 +319,14 @@ function renderCalendar(){
   for(let i=0;i<startOffset;i++)cells+=`<div class="cal-day dim"></div>`;
   for(let d=1;d<=daysInMonth;d++){
     const k=`${y}-${pad(m+1)}-${pad(d)}`;const dow=new Date(y,m,d).getDay();
-    const cls=["cal-day",dow===0?"sun":"",dow===6?"sat":"",hasDay.has(k)?"has":"",k===dateKey(new Date())?"today":""].join(" ");
+    const cls=["cal-day",dow===0?"sun":"",dow===6?"sat":"",hasDay.has(k)?"has":"",k===dateKey(new Date())?"today":"",k===calSelected?"selected":""].join(" ");
     const dot=settings().ghostDots?`<div class="dot" style="width:16px;height:16px;background:none">${mascotSVG()}</div>`:`<div class="dot"></div>`;
     cells+=`<button class="${cls}" data-day="${k}"><span>${d}</span>${dot}</button>`;
   }
   const dayEntries=sortedEntries().filter(e=>dateKey(e.createdAt)===calSelected);
   page.innerHTML=`<div class="page-inner">
-    <div class="page-head"><button class="back-btn" data-back>‹</button>
-      <div style="display:flex;gap:8px;align-items:center">
+    <div class="page-head cal-head"><button class="back-btn" data-back>‹</button>
+      <div style="display:flex;gap:6px;align-items:center">
         <button class="back-btn" id="calPrev">‹</button>
         <span class="month-pill">${y}년 ${m+1}월</span>
         <button class="back-btn" id="calNext">›</button>
@@ -541,6 +551,7 @@ function renderSettings(){
       </div>
     </div>
     <p class="note">동영상은 추가할 때 압축해서 저장해요.</p>
+    <p class="note" style="text-align:center;margin-top:18px">쉿일기 ${APP_VERSION}</p>
   </div>`;
   bindBack(page);showPage("settingsPage");
   const upd=(fn)=>{fn();markDirty();applySettings();renderSettings()};
@@ -748,7 +759,16 @@ function init(){
   document.addEventListener("click",e=>{if(!e.target.closest("#plusMenu")&&!e.target.closest("#plusBtn"))$("#plusMenu").classList.add("hidden")});
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",applySettings);
   if(isConfigured())pullRemote(true);
-  if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+  if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
-if("serviceWorker"in navigator){let reloaded=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded||!window.__shhReady)return;reloaded=true;location.reload()})}
+if("serviceWorker"in navigator){
+  // 이미 옛 서비스워커가 제어 중이었다면 새 버전 활성화 시 1회 자동 새로고침.
+  // 첫 설치(제어자 없음) 때는 새로고침하지 않음.
+  const hadController=!!navigator.serviceWorker.controller;
+  let reloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    if(reloaded||!hadController)return;
+    reloaded=true;location.reload();
+  });
+}
