@@ -1,8 +1,8 @@
 "use strict";
-const APP_VERSION="v84";
+const APP_VERSION="v86";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
-const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
+const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const DAYS=["일","월","화","수","목","금","토"];
@@ -20,7 +20,7 @@ const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,
     if(e.touches.length>1&&!inLightbox(e))e.preventDefault();
   },{passive:false});
 })();
-const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=84";
+const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=85";
 const mascotSVG=()=>`<img class="mascot-img" src="${mascotSrc()}" alt="프로필">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
@@ -32,6 +32,7 @@ const ICONS={
  camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
  reply:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 7 4 12l5 5M4 12h9a7 7 0 0 1 7 7v1"/></svg>',
  edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+ faceid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 10v1.5M15 10v1.5M12 9v4h-1M9.5 16.5a4 4 0 0 0 5 0"/></svg>',
  lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></svg>',
  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
@@ -68,7 +69,7 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(st.design==="thread")st.design="timeline";if(!["chat","card","timeline"].includes(st.design))st.design="chat";st.dark={off:"light",device:"system",always:"dark"}[st.dark]||st.dark;if(!["light","dark","system"].includes(st.dark))st.dark="light";return st})()}}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;delete st.bioEnabled;delete st.bioCredId;delete st.credId;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(st.design==="thread")st.design="timeline";if(!["chat","card","timeline"].includes(st.design))st.design="chat";st.dark={off:"light",device:"system",always:"dark"}[st.dark]||st.dark;if(!["light","dark","system"].includes(st.dark))st.dark="light";return st})()}}
 function saveLocal(){try{store.set(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}store.set(LS.dirty,dirty?"1":"0");if(remoteSha)store.set(LS.sha,remoteSha)}
 function saveConfig(){store.set(LS.config,JSON.stringify(config))}
 function markDirty(){dataRev++;dirty=true;if(syncState!=="syncing")syncState="pending";saveLocal();schedulePush();updateSyncStatusUI()}
@@ -1067,8 +1068,7 @@ function bindBack(root,onBack=closePages){
   const b=root.querySelector("[data-back]");
   if(b)b.onclick=onBack;
 }
-/* 페이지 슬라이드 전환: 손가락을 따라 화면이 밀리고, 임계를 넘거나 빠르게 튕기면
-   부드럽게 넘어가고 아니면 되돌아온다. transform만 써서 레이아웃 비용이 없다. */
+/* 페이지 전환: 스와이프 제스처만 유지하고, 화면은 밀리지 않으며 손을 떼면 즉시 전환한다. */
 let swipeAnimating=false;
 const swipeReducedMotion=()=>!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 function swipeSetX(el,x){if(el)el.style.transform=x?`translate3d(${Math.round(x*10)/10}px,0,0)`:""}
@@ -1102,7 +1102,7 @@ function changeCalendarMonth(delta){
    달력 격자(.cal-grid) 안에서만 좌우 스와이프로 이전/다음 달 넘기기.
    검색은 왼쪽 가장자리에서 오른쪽으로 밀면 홈, 통계는 같은 스와이프로 설정으로 돌아간다.
    세로 스크롤과 충돌하지 않게 가로 움직임이 확실히 우세할 때만 동작한다.
-   가로로 확정되면 현재 화면과 다음 화면이 손가락을 따라 함께 밀린다. */
+   가로로 확정돼도 화면은 밀리지 않고, 손을 떼면 즉시 전환된다. */
 function bindSwipeGestures(){
   let start=null,suppressClickUntil=0,rafId=0;
   const overlayOpen=()=>
@@ -1189,7 +1189,7 @@ function bindSwipeGestures(){
       if(Math.abs(dy)>16&&Math.abs(dy)>=Math.abs(dx)){start=null;return} /* 세로 스크롤 우선 */
       if(Math.abs(dx)>16&&Math.abs(dx)>Math.abs(dy)*1.5){
         start.horizontal=true;
-        if(!swipeReducedMotion())beginAnim(start,dx);
+        /* v86: 슬라이드 없이, 손을 떼면 즉시 전환 */
       }
     }
     if(start.horizontal){
@@ -1741,6 +1741,67 @@ function renderStats(period=statsPeriod,show=true){
   if(!show)page.scrollTop=scrollTop;
 }
 
+
+/* Face ID / Touch ID (WebAuthn 패스키, 플랫폼 인증기)
+   자격증명 ID와 사용 여부는 이 기기 localStorage에만 저장한다.
+   data/settings에 넣지 않으므로 GitHub 동기화·백업 파일에 포함되지 않는다. */
+const BIO_OK="__bio_ok__";
+let bioState=(()=>{const b=loadJSON(LS.bio,null);return{enabled:!!(b&&b.enabled&&b.credId),credId:(b&&typeof b.credId==="string")?b.credId:""}})();
+let bioSupport=null; /* null=확인 중, true/false */
+function saveBio(){store.set(LS.bio,JSON.stringify(bioState))}
+const bioLabel=()=>/Macintosh|Mac OS/.test(navigator.userAgent)?"Touch ID":/iPhone|iPad|iPod/.test(navigator.userAgent)?"Face ID":"생체 인증";
+const bioUsable=()=>!!(bioState.enabled&&bioState.credId&&settings().pinEnabled&&settings().pinHash);
+async function checkBioSupport(){
+  if(bioSupport!==null)return bioSupport;
+  try{
+    bioSupport=!!(window.isSecureContext&&window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.create&&navigator.credentials.get
+      &&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+  }catch{bioSupport=false}
+  return bioSupport;
+}
+const b64urlEncode=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+function b64urlDecode(str){
+  const b64=str.replace(/-/g,"+").replace(/_/g,"/");
+  const bin=atob(b64+"=".repeat((4-b64.length%4)%4));
+  return Uint8Array.from(bin,c=>c.charCodeAt(0));
+}
+async function registerBio(){
+  if(!(await checkBioSupport()))return false;
+  let cred;
+  try{cred=await navigator.credentials.create({publicKey:{
+    challenge:crypto.getRandomValues(new Uint8Array(32)),
+    rp:{name:"일기",id:location.hostname},
+    user:{id:crypto.getRandomValues(new Uint8Array(16)),name:"diary",displayName:"일기"},
+    pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"preferred"},
+    timeout:60000,
+    attestation:"none",
+    excludeCredentials:bioState.credId?[{type:"public-key",id:b64urlDecode(bioState.credId)}]:[]
+  }})}catch(e){
+    /* 이미 이 기기에 등록된 자격증명이면 그대로 사용한다. */
+    if(e&&e.name==="InvalidStateError"&&bioState.credId){bioState.enabled=true;saveBio();return true}
+    throw e;
+  }
+  if(!cred||!cred.rawId)return false;
+  bioState={enabled:true,credId:b64urlEncode(cred.rawId)};
+  saveBio();
+  return true;
+}
+async function authenticateBio(signal){
+  if(!bioState.credId||!(await checkBioSupport()))return false;
+  const cred=await navigator.credentials.get({
+    signal,
+    publicKey:{
+      challenge:crypto.getRandomValues(new Uint8Array(32)),
+      rpId:location.hostname,
+      allowCredentials:[{type:"public-key",id:b64urlDecode(bioState.credId)}],
+      userVerification:"required",
+      timeout:60000
+    }
+  });
+  return !!(cred&&cred.rawId&&b64urlEncode(cred.rawId)===bioState.credId);
+}
+
 /* PIN 잠금 (SHA-256 해시만 저장) */
 async function hashPin(pin){
   try{
@@ -1768,6 +1829,8 @@ function hideLock(){
   document.documentElement.classList.remove("boot-locked","boot-dark");
   const cancel=document.getElementById("pinCancel");
   if(cancel)cancel.remove();
+  const bioBtn=document.getElementById("bioBtn");
+  if(bioBtn)bioBtn.classList.add("hidden");
   if(!wasLocked||(!afterUnlockWork&&!syncDeferred))return;
   const work=afterUnlockWork,shouldSync=syncDeferred;
   afterUnlockWork=null;syncDeferred=false;
@@ -1791,7 +1854,7 @@ async function verifyPin(pin){
   return (await hashPromise)===settings().pinHash;
 }
 /* PIN 4자리 입력. 완료하면 잠금 화면을 그대로 둔 채 resolve(호출 쪽이 닫음), 취소하면 닫고 null. */
-function pinEntry(title,{cancelable=false}={}){
+function pinEntry(title,{cancelable=false,bio=false}={}){
   return new Promise(resolve=>{
     appLocked=true;
     const lock=$("#lock");
@@ -1805,7 +1868,7 @@ function pinEntry(title,{cancelable=false}={}){
     if(!pad.querySelector("[data-pin]"))pad.innerHTML=pinPadHTML();
     while(dots.children.length<4)dots.appendChild(document.createElement("span"));
     const dotEls=[...dots.children].slice(0,4);
-    let pin="",done=false,completing=false;
+    let pin="",done=false,completing=false,bioBusy=false,bioAbort=null;
     const draw=()=>dotEls.forEach((dot,i)=>dot.classList.toggle("fill",i<pin.length));
     draw();
     lock.classList.remove("hidden");
@@ -1819,6 +1882,28 @@ function pinEntry(title,{cancelable=false}={}){
       }
       cancelBtn.onclick=()=>{if(!completing)finish(null)};
     }else if(cancelBtn)cancelBtn.remove();
+    const bioBtn=document.getElementById("bioBtn");
+    const tryBio=async()=>{
+      if(done||completing||bioBusy)return;
+      bioBusy=true;
+      bioAbort=new AbortController();
+      try{
+        if(await authenticateBio(bioAbort.signal)&&!done){completing=true;finish(BIO_OK)}
+      }catch{/* 취소·실패하면 PIN 입력으로 폴백 (버튼으로 다시 시도 가능) */}
+      bioBusy=false;
+    };
+    if(bioBtn){
+      if(bio&&bioUsable()){
+        bioBtn.innerHTML=`${ICONS.faceid}<span>${bioLabel()}로 열기</span>`;
+        bioBtn.classList.remove("hidden");
+        bioBtn.onclick=tryBio;
+        /* 잠금 화면이 그려진 직후 자동으로 한 번 호출한다. */
+        setTimeout(()=>{if(!done&&!pin)tryBio()},350);
+      }else{
+        bioBtn.classList.add("hidden");
+        bioBtn.onclick=null;
+      }
+    }
     const clearPressed=()=>pad.querySelectorAll(".pin-pressed").forEach(b=>b.classList.remove("pin-pressed"));
     function finish(value){
       if(done)return;
@@ -1829,6 +1914,9 @@ function pinEntry(title,{cancelable=false}={}){
       window.removeEventListener("pointerup",clearPressed);
       window.removeEventListener("pointercancel",clearPressed);
       clearPressed();
+      if(bioAbort)bioAbort.abort();
+      const bb=document.getElementById("bioBtn");
+      if(bb){bb.classList.add("hidden");bb.onclick=null}
       if(value===null)hideLock();
       resolve(value);
     }
@@ -1884,16 +1972,16 @@ function shakeLock(){
 async function setupLock(){
   if(!(settings().pinEnabled&&settings().pinHash))return;
   while(true){
-    const pin=await pinEntry("비밀번호를 입력해줘");
-    if(pin!==null&&await verifyPin(pin))break;
+    const pin=await pinEntry("비밀번호를 입력해줘",{bio:true});
+    if(pin===BIO_OK||(pin!==null&&await verifyPin(pin)))break;
     shakeLock();
   }
   hideLock();
 }
 async function askPin(title="비밀번호를 입력해줘"){
-  const pin=await pinEntry(title,{cancelable:true});
+  const pin=await pinEntry(title,{cancelable:true,bio:true});
   if(pin===null)return false;
-  const ok=await verifyPin(pin);
+  const ok=pin===BIO_OK||await verifyPin(pin);
   hideLock();
   if(!ok)toast("비밀번호가 달라.");
   return ok;
@@ -2081,6 +2169,7 @@ async function pullRemote(silent=false){
 }
 function syncPayload(stripMediaData=false){
   const payload=JSON.parse(JSON.stringify(data));
+  if(payload.settings){delete payload.settings.bioEnabled;delete payload.settings.bioCredId;delete payload.settings.credId}
   payload.entries.forEach(e=>{
     delete e._revealed;
     (e.media||[]).forEach(m=>{delete m._fetching;if(m.path||stripMediaData)delete m.dataUrl});
@@ -2347,6 +2436,7 @@ function homeDesignPreview(kind){
 }
 function renderSettings(show=true){
   const page=show?showPage("settingsPage"):$("#settingsPage");
+  if(bioSupport===null)checkBioSupport().then(()=>{if(!$("#settingsPage").classList.contains("hidden"))refreshSettings()});
   const s=settings();
   const usage=storageUsage();
   const toggle=(id,on)=>`<button class="toggle${on?" on":""}" id="${id}" type="button" role="switch" aria-checked="${on}"></button>`;
@@ -2480,6 +2570,11 @@ function renderSettings(show=true){
         <span class="grow">암호 잠금<span class="sub">숫자 4자리 PIN</span></span>
         ${toggle("setPinEnabled",s.pinEnabled)}
       </div>
+      <div class="row">
+        <span class="row-ic">${ICONS.faceid}</span>
+        <span class="grow">${bioLabel()}로 열기<span class="sub">${bioSupport===false?"이 기기에서는 사용할 수 없어":s.pinEnabled?"이 기기에서만 등록돼":"암호 잠금을 먼저 켜줘"}</span></span>
+        ${toggle("setBioEnabled",bioUsable())}
+      </div>
       <button class="row" type="button" id="setPinChange">
         <span class="row-ic">${ICONS.key}</span>
         <span class="grow">암호 변경</span>
@@ -2560,6 +2655,7 @@ function renderSettings(show=true){
   $("#setPinEnabled",page).onclick=async()=>{
     if(settings().pinEnabled){
       if(await askPin("비밀번호를 입력해줘")){
+        if(bioState.enabled){bioState.enabled=false;saveBio()}
         updateSettings({pinEnabled:false});
         toast("암호 잠금을 껐어.");
       }
@@ -2573,6 +2669,27 @@ function renderSettings(show=true){
         toast("암호 잠금을 켰어.");
       }
     }
+  };
+  $("#setBioEnabled",page).onclick=async()=>{
+    if(bioState.enabled){
+      bioState.enabled=false;saveBio();refreshSettings();
+      toast(`${bioLabel()}를 껐어.`);
+      return;
+    }
+    if(!(settings().pinEnabled&&settings().pinHash)){toast("암호 잠금을 먼저 켜줘.");return}
+    if(!(await checkBioSupport())){toast(`이 기기에서는 ${bioLabel()}를 사용할 수 없어.`);refreshSettings();return}
+    if(!(await askPin("비밀번호를 입력해줘")))return;
+    try{
+      /* 이미 등록된 자격증명이 있으면 인증 테스트로 재사용하고, 안 되면 새로 등록한다. */
+      let ok=false;
+      if(bioState.credId){try{ok=await authenticateBio()}catch{ok=false}}
+      if(ok){bioState.enabled=true;saveBio()}
+      else ok=await registerBio();
+      if(ok)toast(`${bioLabel()}를 켰어.`);
+    }catch{
+      toast(`${bioLabel()} 등록을 마치지 못했어.`);
+    }
+    refreshSettings();
   };
   $("#setPinChange",page).onclick=async()=>{
     if(settings().pinHash&&!(await askPin("지금 비밀번호를 입력해줘")))return;

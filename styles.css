@@ -699,109 +699,6 @@ body.dark .pv-tl-reply{background:#45474d}
 .cal-entries .cal-home{flex:none;padding:0}
 .cal-entries .cal-home .card-day{margin-top:2px}
 
-/* v82: 버튼 전부 글라스(유리) 디자인 — 반투명 그라데이션 + 얇은 테두리 링 + 상단 하이라이트.
-   블러는 뒤 내용이 비치는 떠 있는 요소에만 약하게(12~16px) 걸어 번짐·버벅임을 막는다. */
-:root{
-  --glass:linear-gradient(180deg,rgba(255,255,255,.66),rgba(255,255,255,.38));
-  --glass-strong:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.58));
-  --glass-soft:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.20));
-  --glass-ring:rgba(255,255,255,.70);
-  --glass-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 0 0 1px var(--glass-ring),0 4px 16px rgba(60,55,45,.10);
-  --glass-shadow-sm:inset 0 1px 0 rgba(255,255,255,.85),inset 0 0 0 1px var(--glass-ring),0 2px 8px rgba(60,55,45,.08);
-  --glass-accent:linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,.06)),linear-gradient(color-mix(in srgb,var(--btn) 88%,transparent),color-mix(in srgb,var(--btn) 88%,transparent));
-  --glass-danger:linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,.06)),linear-gradient(color-mix(in srgb,var(--red) 88%,transparent),color-mix(in srgb,var(--red) 88%,transparent));
-}
-body.dark{
-  --glass:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.08));
-  --glass-strong:linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,.11));
-  --glass-soft:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.05));
-  --glass-ring:rgba(255,255,255,.18);
-  --glass-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px var(--glass-ring),0 4px 16px rgba(0,0,0,.32);
-  --glass-shadow-sm:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px var(--glass-ring),0 2px 8px rgba(0,0,0,.28);
-}
-/* 중립 글라스 버튼: 홈 상단·뒤로·오늘·달력·검색·작성·설정·팝업·PIN 등 전부 */
-.date-pill,.topbar .date-pill,.circle-btn,.topbar .circle-btn,.back-btn,.today-btn,.month-pill,
-.search-pill,.text-input,.compose-x,.compose-pill,.tool-btn,.ghost-btn,.confirm-actions .ghost-btn,
-.pop-cal-nav button,.heat-year button,.ym-head button,.ym-month,.tag-chip,.pin-pad button,
-.tag-color-opt,.day-sep,.check,.radio{
-  background:var(--glass);border-color:transparent;box-shadow:var(--glass-shadow-sm);
-}
-.date-pill:active,.circle-btn:active,.back-btn:active,.today-btn:active,.compose-x:active,
-.compose-pill:active,.tool-btn:active,.ghost-btn:active,.ym-month:active,.tag-chip:active,
-.pin-pad button:active,.pin-pad button.pin-pressed{background:var(--glass-strong)}
-/* 입력 바: 바깥 알약은 진한 글라스+약한 블러, 안쪽 입력칸은 연한 글라스, +·마이크는 글라스 원 */
-.composer-row{background:var(--glass-strong);border-color:transparent;box-shadow:var(--glass-shadow);
-  backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
-.input-pill{background:var(--glass-soft);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 0 0 1px var(--glass-ring)}
-body.dark .input-pill{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px var(--glass-ring)}
-.plus-btn,.mic-btn{border-radius:50%;background:var(--glass);box-shadow:var(--glass-shadow-sm)}
-.plus-btn:active,.mic-btn:active{background:var(--glass-strong)}
-/* 떠 있는 메뉴·팝업·시트·선택 바·답글 배너: 글라스 + 약한 블러 */
-.plus-menu,.ctx-card,.compose-pop,.select-bar,.reply-bar{
-  background:var(--glass-strong);border-color:transparent;box-shadow:var(--glass-shadow);
-  backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3)}
-.sheet{background:linear-gradient(180deg,color-mix(in srgb,var(--card) 86%,transparent),color-mix(in srgb,var(--card) 78%,transparent));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 -8px 32px rgba(50,45,38,.14);
-  backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25)}
-body.dark .sheet{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 -8px 32px rgba(0,0,0,.4)}
-.sheet.center.confirm-sheet,.sheet.center.ym-sheet{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 18px 44px rgba(30,28,25,.18)}
-body.dark .sheet.center.confirm-sheet,body.dark .sheet.center.ym-sheet{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 18px 44px rgba(0,0,0,.45)}
-.plus-menu button:active,.ctx-card button:active{background:var(--glass-soft)}
-.reply-bar-x{border-radius:50%;background:var(--glass);box-shadow:var(--glass-shadow-sm)}
-.toast{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.08)),linear-gradient(rgba(43,42,39,.82),rgba(43,42,39,.82));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 1px rgba(255,255,255,.18),0 8px 24px rgba(0,0,0,.25);
-  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-/* 강조(테마색) 글라스 버튼: FAB·보내기·주 버튼·선택 상태 */
-.fab,.send-btn,.compose-send.ready,.primary-btn,.check.on,.check-badge,
-.cal-day.today>span,.cal-day.selected>span,.pop-day.selected,.ym-month.selected,
-.tag-chip.tag-all.selected,.toggle.on{
-  background:var(--glass-accent);border-color:transparent;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 1px rgba(255,255,255,.28),0 6px 18px rgba(60,55,45,.16)}
-.fab{backdrop-filter:blur(10px) saturate(1.3);-webkit-backdrop-filter:blur(10px) saturate(1.3)}
-.compose-send{background:var(--glass);color:var(--muted);box-shadow:var(--glass-shadow-sm)}
-.confirm-actions .danger-btn,.select-bar .del{
-  background:var(--glass-danger);border-color:transparent;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 1px rgba(255,255,255,.28),0 4px 14px rgba(60,55,45,.14)}
-.select-bar button{border-radius:999px}
-.select-bar button:not(.del){background:var(--glass);box-shadow:var(--glass-shadow-sm)}
-/* 달력 날짜·작성 날짜 선택: 연한 글라스 원, 선택은 위 강조 글라스 */
-.cal-day>span,.pop-day{background:var(--glass-soft);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 0 0 1px var(--glass-ring)}
-body.dark .cal-day>span,body.dark .pop-day{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px var(--glass-ring)}
-.cal-day.dim>span{background:transparent;box-shadow:none}
-.month-pill button{border-radius:50%;background:var(--glass-soft);box-shadow:inset 0 0 0 1px var(--glass-ring);width:26px;height:26px;display:grid;place-items:center}
-.month-pill .month-title{background:none;box-shadow:none;width:auto;height:auto;border-radius:999px}
-/* 세그먼트·통계 토글·태그 선택 */
-.seg{background:var(--glass-soft);box-shadow:inset 0 0 0 1px var(--glass-ring)}
-.seg button.sel{background:var(--glass-strong);box-shadow:var(--glass-shadow-sm)}
-.stats-metric{gap:6px}
-.stats-metric button{padding:5px 11px;border-radius:999px;background:var(--glass-soft);box-shadow:inset 0 0 0 1px var(--glass-ring)}
-.stats-metric button.sel{background:var(--glass-strong);box-shadow:var(--glass-shadow-sm)}
-.tag-chip.selected,body.dark .tag-chip.selected{
-  background:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,.12)),linear-gradient(color-mix(in srgb,var(--tag-bg) 72%,transparent),color-mix(in srgb,var(--tag-bg) 72%,transparent));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 0 1px var(--glass-ring),0 2px 8px rgba(60,55,45,.08)}
-body.dark .tag-chip.selected{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05)),linear-gradient(color-mix(in srgb,var(--tag-bg) 38%,transparent),color-mix(in srgb,var(--tag-bg) 38%,transparent))}
-/* 설정: 그룹 카드 글라스, 행 눌림 글라스, 토글 글라스, 미리보기 글라스 */
-.group{background:var(--glass-soft);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 0 0 1px var(--glass-ring)}
-body.dark .group{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px var(--glass-ring)}
-.row:active,.recent-item:active,.memorable-row:active{background:var(--glass-soft)}
-.toggle{background:var(--glass-soft);box-shadow:inset 0 0 0 1px var(--glass-ring),inset 0 1px 3px rgba(60,55,45,.12)}
-.toggle::after{background:linear-gradient(180deg,#ffffff,#f1f1f3);box-shadow:inset 0 1px 0 #fff,0 1px 4px rgba(0,0,0,.22)}
-.toggle.on::after{background:linear-gradient(180deg,#ffffff,#ececee)}
-.choice .preview{background:var(--glass-soft);border-color:transparent;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 0 0 1px var(--glass-ring)}
-body.dark .choice .preview{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px var(--glass-ring)}
-.choice.sel .preview{border-color:var(--ink)}
-.mini-fab{background:var(--glass-accent);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 1px rgba(255,255,255,.28)}
-.pv-input{background:var(--glass-strong);box-shadow:var(--glass-shadow-sm)}
-.wheel-band{background:var(--glass);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 0 1px var(--glass-ring)}
-/* 라이트박스·사진 위 버튼: 어두운 배경 위 밝은 글라스 */
-.lightbox-btn,.lightbox-nav{
-  background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.12));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(255,255,255,.24),0 4px 14px rgba(0,0,0,.35);
-  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-.thumb-del,.play-badge{
-  background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.10)),linear-gradient(rgba(20,20,20,.45),rgba(20,20,20,.45));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(255,255,255,.25)}
-
 /* v83: 글라스는 떠 있는 버튼만(+·상단 바·입력 바·떠 있는 메뉴). 나머지는 원래대로 또렷하게 */
 .cal-day>span,.pop-day{background:none;box-shadow:none}
 .cal-day.today>span,.cal-day.selected>span{background:var(--accent);color:var(--bg);box-shadow:none}
@@ -859,9 +756,14 @@ body.dark[data-theme] .home.design-timeline .entry-row.is-reply .bubble{backgrou
 .home.design-timeline .entry-row.is-reply .bubble .reply-quote,
 .home.design-timeline .entry-stack .reply-quote,.home.design-timeline .reply-media .reply-quote{border-left:0;padding-left:0;margin-left:0}
 
-/* v84: 페이지 넘김 차분하게 — 위 페이지 하나만 슬라이드, 아래 화면은 불투명하게 가려짐 */
-#app{background:var(--bg)}
-#app.swipe-surface,.page.swipe-surface{background:var(--bg)}
-.page.swipe-surface{box-shadow:none}
-.page.swipe-mover{box-shadow:-12px 0 28px rgba(30,28,25,.10),12px 0 28px rgba(30,28,25,.10)}
-body.dark .page.swipe-mover{box-shadow:-12px 0 28px rgba(0,0,0,.35),12px 0 28px rgba(0,0,0,.35)}
+.bio-btn{display:flex;align-items:center;gap:8px;margin-top:30px;padding:12px 22px;border-radius:999px;background:var(--card);color:var(--ink);font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.bio-btn svg{width:22px;height:22px}
+.bio-btn:active{background:var(--pill)}
+
+/* v86: 글라스 전부 제거 — 원래 단색 버튼/카드로, 블러 없음 */
+.plus-menu,.ctx-card,.reply-bar{background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none}
+.play-badge{backdrop-filter:none;-webkit-backdrop-filter:none}
+/* v86: 달력 날짜 동그라미 테두리 제거 (다크모드 포함, 선택/오늘만 원) */
+.cal-day>span,body.dark .cal-day>span,.pop-day,body.dark .pop-day{background:none;box-shadow:none;border:0}
+.cal-day.today>span,body.dark .cal-day.today>span,.cal-day.selected>span,body.dark .cal-day.selected>span{background:var(--accent);color:var(--bg);box-shadow:none}
+.pop-day.selected,body.dark .pop-day.selected{background:var(--btn);color:var(--bg);box-shadow:none}
