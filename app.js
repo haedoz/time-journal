@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v128";
+const APP_VERSION="v129";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -3507,9 +3507,26 @@ function visualBottomInRectCoords(vv){
    입력/커서 이동 때마다 커서 위치를 재서 본문 보이는 영역
    (툴바 위) 밖이면 그만큼 본문을 스크롤한다. 사용자가 직접
    스크롤해 사진을 보는 동안에는 커서가 안 움직여 건드리지 않는다. */
-let composeCaretRaf=0;
+let composeCaretRaf=0,composeInputPinUntil=0;
+/* v129: 사진이 있을 때 입력/줄바꿈하면 본문을 맨 아래까지 스크롤해
+   사진 전체와 커서가 툴바 위에 보이게 한다. 커서만 보이게 하면
+   커서 아래 사진이 툴바 뒤로 밀려 잘렸다. */
+function scrollComposeBodyToBottom(){
+  const page=$("#composePage");
+  if(!page||page.classList.contains("hidden"))return;
+  const body=$(".compose-body",page);
+  if(body)body.scrollTop=body.scrollHeight;
+}
+function pinComposeBottomOnInput(){
+  if(!composeState||!composeState.media.length)return;
+  composeInputPinUntil=Date.now()+700;
+  scrollComposeBodyToBottom();
+  requestAnimationFrame(scrollComposeBodyToBottom);
+  [60,180,350].forEach(ms=>setTimeout(scrollComposeBodyToBottom,ms));
+}
 function scrollComposeCaretIntoView(){
   composeCaretRaf=0;
+  if(Date.now()<composeInputPinUntil){scrollComposeBodyToBottom();return}
   if(Date.now()<composePinBottomUntil&&!composePinCancelled)return;
   const page=$("#composePage"),input=$("#composeInput");
   if(!page||page.classList.contains("hidden")||!input)return;
@@ -3543,8 +3560,8 @@ function scheduleComposeCaretScroll(){
   [60,180].forEach(ms=>setTimeout(scrollComposeCaretIntoView,ms));
 }
 function bindComposeCaretScroll(input){
-  input.addEventListener("input",scheduleComposeCaretScroll);
-  input.addEventListener("keyup",scheduleComposeCaretScroll);
+  input.addEventListener("input",()=>{pinComposeBottomOnInput();scheduleComposeCaretScroll()});
+  input.addEventListener("keyup",e=>{if(e.key==="Enter")pinComposeBottomOnInput();scheduleComposeCaretScroll()});
   input.addEventListener("click",scheduleComposeCaretScroll);
   input.addEventListener("focus",scheduleComposeCaretScroll);
   input.addEventListener("compositionend",scheduleComposeCaretScroll);
@@ -3583,7 +3600,10 @@ function composeWatchLoop(){
   const vv=window.visualViewport,page=$("#composePage");
   if(!page||page.classList.contains("hidden"))return;
   syncComposeSheetToViewport();
-  if(Date.now()<composePinBottomUntil&&!composePinCancelled){
+  if(Date.now()<composeInputPinUntil){
+    const b=$(".compose-body",page);
+    if(b&&b.scrollTop<b.scrollHeight-b.clientHeight-1)b.scrollTop=b.scrollHeight;
+  }else if(Date.now()<composePinBottomUntil&&!composePinCancelled){
     const b=$(".compose-body",page);
     if(b&&b.scrollTop<b.scrollHeight-b.clientHeight-1)b.scrollTop=b.scrollHeight;
   }else if(vv&&Math.max(0,kbInsetNow(vv))>80)scrollComposeCaretIntoView();
