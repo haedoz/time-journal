@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v133";
+const APP_VERSION="v134";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -3643,7 +3643,19 @@ function init(){
   $("#searchBtn").onclick=()=>renderSearch();
   $("#settingsBtn").onclick=()=>renderSettings();
   $("#plusBtn").onclick=openPlusMenu;
-  $("#sendBtn").onclick=submitInput;
+  /* v134: 전송 버튼 탭 시 입력창 포커스를 유지해 한 번에 저장.
+     기존에는 탭 순간 blur로 키보드가 내려가며 버튼 위치가 밀려 클릭이 씹혔고,
+     두 번째 탭에야 저장됐다. pointerdown에서 기본 동작(포커스 이동)을 막고
+     그 자리에서 바로 저장한다. 저장 후 텍스트가 비워지므로 뒤이은 click은 무해. */
+  const sendBtn=$("#sendBtn");
+  sendBtn.addEventListener("pointerdown",e=>{
+    e.preventDefault();
+    const inputEl=$("#input");
+    const wasFocused=document.activeElement===inputEl;
+    submitInput();
+    if(wasFocused&&document.activeElement!==inputEl)inputEl.focus({preventScroll:true});
+  });
+  sendBtn.onclick=submitInput;
   const input=$("#input");
   bindTagEditor(input,autoGrow);setEditor(input,"");
   /* v132: 입력창을 누르면 최근 글이 입력창 바로 위에 오게 목록을 맨 아래로.
