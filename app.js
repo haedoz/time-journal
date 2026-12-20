@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v74";
+const APP_VERSION="v75";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -20,7 +20,7 @@ const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,
     if(e.touches.length>1&&!inLightbox(e))e.preventDefault();
   },{passive:false});
 })();
-const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=74";
+const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=75";
 const mascotSVG=()=>`<img class="mascot-img" src="${mascotSrc()}" alt="프로필">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
@@ -1090,28 +1090,10 @@ function swipeAnimate(pairs,dur,done){
     },dur+40);
   }));
 }
-/* 달력 달 넘기기 슬라이드: 격자와 월 표시가 함께 밀려 나가고 새 달이 반대쪽에서 들어온다 */
-function slideCalendarMonth(delta){
-  if(swipeAnimating)return;
-  const page=$("#calendarPage");
-  const grid=page&&!page.classList.contains("hidden")?$(".cal-grid",page):null;
-  if(!grid||swipeReducedMotion()){
-    calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+delta,1);
-    renderCalendar(false);
-    return;
-  }
-  const W=window.innerWidth,dir=delta>0?-1:1; /* 다음 달: 왼쪽으로 나가고 오른쪽에서 들어옴 */
-  const pill=$(".month-pill",page);
-  const out=[[grid,dir*W]];if(pill)out.push([pill,dir*W*0.4]);
-  swipeAnimate(out,230,()=>{
-    calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+delta,1);
-    renderCalendar(false);
-    const g2=$(".cal-grid",page),p2=$(".month-pill",page);
-    if(g2){g2.classList.add("swipe-surface");swipeSetX(g2,-dir*W)}
-    if(p2){p2.classList.add("swipe-surface");swipeSetX(p2,-dir*W*0.4)}
-    const inn=[];if(g2)inn.push([g2,0]);if(p2)inn.push([p2,0]);
-    swipeAnimate(inn,270,()=>{swipeClear(g2);swipeClear(p2)});
-  });
+/* 달력 달 넘기기: 스와이프와 버튼 모두 애니메이션 없이 즉시 전환한다. */
+function changeCalendarMonth(delta){
+  calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+delta,1);
+  renderCalendar(false);
 }
 /* 스와이프 제스처 (혜린 지정):
    홈 오른쪽→왼쪽: 설정 / 설정 왼쪽→오른쪽: 홈
@@ -1142,8 +1124,7 @@ function bindSwipeGestures(){
              prepare:()=>{if(dir<0)renderSettings();else renderCalendar()}};
     }
     if(s.pageId==="calendarPage"&&s.inCalGrid){
-      const page=$("#calendarPage");
-      return{kind:"month",dir,grid:$(".cal-grid",page),pill:$(".month-pill",page)};
+      return{kind:"month",dir};
     }
     if(s.pageId==="calendarPage"&&dir<0)
       return{kind:"page",dir,cur:$("#calendarPage"),tgt:app,targetId:"home"};
@@ -1156,7 +1137,7 @@ function bindSwipeGestures(){
              prepare:()=>renderSettings(false)};
     return null;
   };
-  const animEls=a=>a.kind==="month"?[a.grid,a.pill]:[a.cur,a.tgt];
+  const animEls=a=>a.kind==="month"?[]:[a.cur,a.tgt];
   const applyDrag=s=>{
     const a=s.anim;if(!a)return;
     const W=window.innerWidth;
@@ -1164,10 +1145,7 @@ function bindSwipeGestures(){
     if(dx&&Math.sign(dx)!==a.dir)dx*=0.18; /* 반대쪽으로 되밀면 고무줄처럼 살짝만 */
     dx=Math.max(-W,Math.min(W,dx));
     s.shownDx=dx;
-    if(a.kind==="month"){
-      swipeSetX(a.grid,dx);
-      if(a.pill)swipeSetX(a.pill,dx*0.4);
-    }else{
+    if(a.kind!=="month"){
       swipeSetX(a.cur,dx);
       swipeSetX(a.tgt,dx-a.dir*W); /* 다음 화면이 옆에 붙어 함께 밀림 */
     }
@@ -1228,7 +1206,7 @@ function bindSwipeGestures(){
       const a=planFor(s,s.dx);
       if(!a||cancelled||overlayOpen())return;
       if(Math.abs(s.dx)<56||Math.abs(s.dx)<=Math.abs(s.dy)*1.5)return;
-      if(a.kind==="month")slideCalendarMonth(a.dir<0?1:-1);
+      if(a.kind==="month")changeCalendarMonth(a.dir<0?1:-1);
       else if(a.targetId==="home")closePages();
       else if(a.targetId==="settingsPage")renderSettings();
       else renderCalendar();
@@ -1239,11 +1217,7 @@ function bindSwipeGestures(){
     const commit=!cancelled&&!overlayOpen()&&Math.sign(s.dx)===dir&&
       vel*dir>-0.42&&(Math.abs(s.dx)>=Math.max(64,W*0.18)||flick);
     if(a.kind==="month"){
-      if(commit)slideCalendarMonth(dir<0?1:-1); /* 지금 밀린 위치에서 이어서 나감 */
-      else{
-        const pairs=[[a.grid,0]];if(a.pill)pairs.push([a.pill,0]);
-        swipeAnimate(pairs,210,()=>animEls(a).forEach(swipeClear));
-      }
+      if(commit)changeCalendarMonth(dir<0?1:-1);
       return;
     }
     if(commit){
@@ -1320,8 +1294,8 @@ function renderCalendar(show=true){
     </div>
   </div>`;
   bindBack(page);
-  $("#calPrev",page).onclick=()=>slideCalendarMonth(-1);
-  $("#calNext",page).onclick=()=>slideCalendarMonth(1);
+  $("#calPrev",page).onclick=()=>changeCalendarMonth(-1);
+  $("#calNext",page).onclick=()=>changeCalendarMonth(1);
   $("#calToday",page).onclick=()=>{
     const n=new Date();
     calCursor=new Date(n.getFullYear(),n.getMonth(),1);
