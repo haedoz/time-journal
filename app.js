@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v94";
+const APP_VERSION="v104";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -87,15 +87,19 @@ function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.i
 function localDataPayload(){
   const st=data.settings||{};
   const fonts=Array.isArray(st.customFonts)?st.customFonts:[];
-  if(!fonts.some(f=>f&&f.dataUrl)&&!(st.customFont&&st.customFont.dataUrl))return data;
-  /* 큰 폰트 dataUrl을 localStorage에 넣으면 일기 저장까지 quota에 막힐 수 있다.
-     폰트 본문은 IndexedDB/동기화 레포에 두고, 여기에는 메타데이터만 남긴다. */
+  /* 사진·영상·폰트 본문(dataUrl)을 localStorage에 넣으면 5MB 한도에 걸려
+     일기 저장 자체가 막힌다. 본문은 IndexedDB/동기화 레포에 두고
+     여기에는 메타데이터만 남긴다. */
   const strip=f=>f?{...f,dataUrl:""}:f;
-  return{...data,settings:{...st,customFonts:fonts.map(strip),customFont:strip(st.customFont)}};
+  const entries=(data.entries||[]).map(e=>({...e,media:(e.media||[]).map(m=>{
+    const{dataUrl,poster,_fetching,_hydrating,...meta}=m;
+    return meta;
+  })}));
+  return{...data,entries,settings:{...st,customFonts:fonts.map(strip),customFont:strip(st.customFont)}};
 }
 function saveLocal(){
   const ok=store.set(LS.data,JSON.stringify(localDataPayload()));
-  if(!ok)toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.");
+  if(!ok)toast("기기 저장 공간이 부족해.");
   store.set(LS.dirty,dirty?"1":"0");
   if(remoteSha)store.set(LS.sha,remoteSha);
 }
@@ -173,10 +177,74 @@ function openTagColorsSheet(){
 function tagChipHTML(tag,removable=false){const[bg,fg]=tagColor(tag);return `<span class="tag-pill" data-tag="${esc(tag)}" contenteditable="false" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(tag)}${removable?'<button type="button" class="tag-x" aria-label="태그 삭제">×</button>':""}</span>`}
 /* 본문 속 #태그를 칩으로 한 번만 표시 (아래 태그 줄 중복 제거) */
 function richTextHTML(text,removable=false){
-  return String(text||"").split(/(#[^\s#]+)/g).map(part=>{
+  const renderTags=t=>String(t||"").split(/(#[^\s#]+)/g).map(part=>{
     const m=part.match(/^#([^\s#]+)$/);
     return m?tagChipHTML(m[1],removable):esc(part);
   }).join("");
+  if(removable)return renderTags(text);
+  /* 링크는 본문에서 빼고 아래 미리보기 카드로 보여준다(원본 앱 방식). */
+  const urls=extractUrls(text);
+  if(!urls.length)return renderTags(text);
+  let body=String(text||"");
+  urls.forEach(u=>{body=body.split(u).join("")});
+  body=body.replace(/\n{3,}/g,"\n\n").trim();
+  const cards=urls.slice(0,3).map(linkCardHTML).join("");
+  setTimeout(hydrateLinkCards,0);
+  return (body?renderTags(body):"")+cards;
+}
+const URL_RE=/https?:\/\/[^\s<>"']+/g;
+function extractUrls(text){
+  const found=String(text||"").match(URL_RE)||[];
+  const clean=found.map(u=>u.replace(/[)\]}>.,!?;:'"」』]+$/,"")).filter(Boolean);
+  return [...new Set(clean)];
+}
+function youtubeId(url){
+  try{
+    const u=new URL(url),h=u.hostname.replace(/^(www\.|m\.)/,"");
+    if(h==="youtu.be")return u.pathname.slice(1).split("/")[0]||null;
+    if(h==="youtube.com"||h==="music.youtube.com"||h==="youtube-nocookie.com"){
+      if(u.pathname==="/watch")return u.searchParams.get("v");
+      const m=u.pathname.match(/^\/(shorts|live|embed|v)\/([^/?#]+)/);
+      if(m)return m[2];
+    }
+  }catch{}
+  return null;
+}
+function linkCardHTML(url){
+  const yt=youtubeId(url);
+  if(yt){
+    const title=ytTitleCache[yt]||"";
+    return `<a class="link-card" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-yt="${esc(yt)}">
+      <img class="link-thumb" src="https://i.ytimg.com/vi/${encodeURIComponent(yt)}/hqdefault.jpg" alt="" loading="lazy">
+      <span class="link-meta"><span class="link-title">${esc(title||"YouTube 영상")}</span><span class="link-domain">YouTube</span></span></a>`;
+  }
+  let host=url,path="";
+  try{const u=new URL(url);host=u.hostname.replace(/^www\./,"");path=(u.pathname!=="/"||u.search)?decodeURIComponent(u.pathname+u.search):""}catch{}
+  return `<a class="link-card" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
+    <span class="link-favicon"><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64" alt="" loading="lazy"></span>
+    <span class="link-meta"><span class="link-title">${esc(host)}</span><span class="link-domain">${esc(path||host)}</span></span></a>`;
+}
+/* 유튜브 제목은 oEmbed로 받아 기기에 캐시한다. 실패하면 'YouTube 영상'으로 둔다. */
+let ytTitleCache={};
+try{ytTitleCache=JSON.parse(localStorage.getItem("shhDiary.ytTitles.v1")||"{}")}catch{}
+const ytFetching=new Set();
+function hydrateLinkCards(){
+  document.querySelectorAll(".link-card[data-yt]").forEach(card=>{
+    const id=card.dataset.yt,titleEl=card.querySelector(".link-title");
+    if(!id||!titleEl)return;
+    if(ytTitleCache[id]){titleEl.textContent=ytTitleCache[id];return}
+    if(ytFetching.has(id))return;
+    ytFetching.add(id);
+    fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent("https://www.youtube.com/watch?v="+id)}&format=json`)
+      .then(r=>r.ok?r.json():null)
+      .then(j=>{
+        if(j&&j.title){
+          ytTitleCache[id]=j.title;
+          try{localStorage.setItem("shhDiary.ytTitles.v1",JSON.stringify(ytTitleCache))}catch{}
+          document.querySelectorAll(`.link-card[data-yt="${CSS.escape(id)}"] .link-title`).forEach(el=>el.textContent=j.title);
+        }
+      }).catch(()=>{}).finally(()=>ytFetching.delete(id));
+  });
 }
 /* contenteditable 에디터 ↔ 순수 텍스트 (#태그 형태 유지해 저장) */
 function editorText(el){
@@ -441,10 +509,147 @@ function applySettings(){
   const vars={...(dark?BASE_VARS.dark:BASE_VARS.light),...(dark?theme.dark:theme.light)};
   Object.entries(vars).forEach(([k,v])=>document.documentElement.style.setProperty(k,v));
   document.body.dataset.theme=s.theme in THEMES?s.theme:"mono";
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",vars["--bg"]);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",document.querySelector(".lightbox")?"#0b0b0c":vars["--bg"]);
   const hm=$("#homeMascot");if(hm)hm.innerHTML=mascotSVG();
   $("#composer").classList.toggle("hidden",s.writeMode!=="inline");
   $("#fab").classList.toggle("hidden",s.writeMode!=="fab");
+}
+
+
+/* 사진·영상 본문은 IndexedDB에 저장한다(localStorage 5MB 한도 회피).
+   일기 JSON에는 메타데이터(id/type/mime/name/path/size)만 남고,
+   화면 표시는 오브젝트 URL 캐시로 한다. */
+function mediaDbOpen(){
+  return new Promise((resolve,reject)=>{
+    if(!("indexedDB"in window)){reject(new Error("IndexedDB unsupported"));return}
+    const req=indexedDB.open("shhDiary.media.v1",1);
+    req.onupgradeneeded=()=>{
+      if(!req.result.objectStoreNames.contains("media"))req.result.createObjectStore("media");
+    };
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+async function mediaDbGet(id){
+  const db=await mediaDbOpen();
+  try{return await idbRequest(db.transaction("media","readonly").objectStore("media").get(id))}
+  finally{db.close()}
+}
+async function mediaDbPut(id,record){
+  const db=await mediaDbOpen();
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction("media","readwrite");
+      tx.objectStore("media").put(record,id);
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>reject(tx.error);
+      tx.onabort=()=>reject(tx.error);
+    });
+    return true;
+  }finally{db.close()}
+}
+async function mediaDbDelete(id){
+  const db=await mediaDbOpen();
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction("media","readwrite");
+      tx.objectStore("media").delete(id);
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>reject(tx.error);
+      tx.onabort=()=>reject(tx.error);
+    });
+    return true;
+  }finally{db.close()}
+}
+const dataUrlToBlob=async u=>(await fetch(u)).blob();
+function blobToDataUrl(blob){
+  return new Promise(resolve=>{
+    const r=new FileReader();
+    r.onload=()=>resolve(r.result);
+    r.onerror=()=>resolve("");
+    r.readAsDataURL(blob);
+  });
+}
+function cacheMediaBlob(m,blob){
+  const old=mediaURLCache.get(m.id);
+  if(old)URL.revokeObjectURL(old);
+  const url=URL.createObjectURL(blob);
+  mediaURLCache.set(m.id,url);
+  return url;
+}
+/* dataUrl/Blob 본문을 IndexedDB로 옮기고 메모리에서는 비운다. */
+async function storeMediaBody(m,blob=null){
+  if(!m||!m.id)return false;
+  try{
+    if(!blob&&m.dataUrl)blob=await dataUrlToBlob(m.dataUrl);
+    if(blob){
+      m.size=blob.size;
+      if(!m.mime)m.mime=blob.type;
+      await mediaDbPut(m.id,{blob,mime:m.mime||blob.type,name:m.name||"",type:m.type||"",poster:m.poster||"",size:blob.size});
+      cacheMediaBlob(m,blob);
+      delete m.dataUrl;
+      return true;
+    }
+    if(m.poster){
+      const rec=await mediaDbGet(m.id).catch(()=>null);
+      if(rec&&rec.blob){rec.poster=m.poster;await mediaDbPut(m.id,rec);return true}
+    }
+  }catch(err){console.warn(err)}
+  return false;
+}
+async function mediaBlob(m){
+  if(!m)return null;
+  if(m.dataUrl){try{return await dataUrlToBlob(m.dataUrl)}catch{return null}}
+  const rec=await mediaDbGet(m.id).catch(()=>null);
+  return rec&&rec.blob?rec.blob:null;
+}
+/* IndexedDB에서 본문을 불러와 오브젝트 URL 캐시에 올린다. */
+function hydrateMedia(m){
+  if(!m||!m.id)return Promise.resolve("");
+  const cached=mediaURLCache.get(m.id);
+  if(cached)return Promise.resolve(cached);
+  if(m._hydrating)return m._hydrating;
+  m._hydrating=(async()=>{
+    try{
+      if(m.dataUrl){await storeMediaBody(m);return mediaURLCache.get(m.id)||""}
+      const rec=await mediaDbGet(m.id).catch(()=>null);
+      if(rec&&rec.blob){
+        if(rec.poster&&!m.poster)m.poster=rec.poster;
+        if(rec.size)m.size=rec.size;
+        return cacheMediaBlob(m,rec.blob);
+      }
+      return "";
+    }finally{delete m._hydrating}
+  })();
+  return m._hydrating;
+}
+const mediaHydrateTried=new Set();
+function ensureMediaLoaded(m){
+  if(!m||mediaSrc(m)||mediaHydrateTried.has(m.id))return;
+  mediaHydrateTried.add(m.id);
+  hydrateMedia(m).then(url=>{
+    if(url&&!appLocked){renderHome(false);refreshOpenPages();if(composeState)renderComposeMedia()}
+    else if(m.path)fetchMedia(m);
+  }).catch(()=>{});
+}
+/* 기존 localStorage에 들어 있던 사진·영상 본문을 IndexedDB로 이전한다. */
+let mediaMigrationDone=false;
+async function migrateAndHydrateMedia(){
+  const all=[];
+  const seen=new Set();
+  (data.entries||[]).forEach(e=>(e.media||[]).forEach(m=>{
+    if(m&&m.id&&!seen.has(m.id)){seen.add(m.id);all.push(m)}
+  }));
+  let migrated=false;
+  for(let i=0;i<all.length;i+=8){
+    await Promise.all(all.slice(i,i+8).map(async m=>{
+      if(m.dataUrl){if(await storeMediaBody(m))migrated=true}
+      else await hydrateMedia(m);
+    }));
+  }
+  mediaMigrationDone=true;
+  if(migrated)saveLocal(); /* 본문을 뺀 JSON으로 다시 저장해 공간을 비운다 */
+  if(!appLocked){renderHome(false);refreshOpenPages()}
 }
 
 function mediaSrc(m){return m.dataUrl||mediaURLCache.get(m.id)||""}
@@ -490,6 +695,7 @@ function ensureVideoPoster(m){
   extractVideoPoster(src).then(poster=>{
     if(!poster||m.poster)return;
     m.poster=poster;
+    storeMediaBody(m).catch(()=>{});
     markDirty();
     if(!appLocked){renderHome(false);refreshOpenPages()}
   }).catch(()=>{});
@@ -498,10 +704,10 @@ function collageCellHTML(m,i,extra){
   const src=mediaSrc(m);
   let inner;
   if(m.type==="video"&&m.poster){
-    if(!src&&m.path)fetchMedia(m);
+    if(!src)ensureMediaLoaded(m);
     inner=`<img src="${m.poster}" alt="동영상 미리보기" loading="lazy"><span class="play-badge" aria-hidden="true">▶</span>`;
   }
-  else if(!src){if(m.path)fetchMedia(m);inner=`<div class="media-loading">불러오는 중…</div>`}
+  else if(!src){ensureMediaLoaded(m);inner=`<div class="media-loading">불러오는 중…</div>`}
   else if(m.type==="video"){ensureVideoPoster(m);inner=`<video src="${src}#t=0.1" muted playsinline preload="metadata"></video><span class="play-badge" aria-hidden="true">▶</span>`}
   else inner=`<img src="${src}" alt="일기 사진" loading="lazy">`;
   const more=extra?`<span class="collage-more">${extra}개 더</span>`:"";
@@ -541,7 +747,7 @@ function renderHome(scrollBottom=true){
   home.className="home"+(s.design!=="chat"?" design-"+s.design:"");
   const threaded=threadedEntries();
   $("#datePill").innerHTML=`${ICONS.cal}<span>${fmtDayLabel(dateKey(new Date())).replace("오늘 · ","")}</span>`;
-  if(!threaded.length){home.innerHTML=`<div class="empty"><div class="mascot-wrap">${mascotSVG()}</div>아직 일기가 없어.<br>아래 칸에 오늘 일을 적어봐.</div>`;return}
+  if(!threaded.length){home.innerHTML="";return}
   /* 날짜 구분은 원글 기준. 답글은 다른 날 썼어도 원글 날짜 아래에 붙는다.
      카드형은 미리보기처럼 왼쪽 날짜 열+세로선, 오른쪽 카드 열로 묶는다. */
   const sections=[];let cur=null;
@@ -560,7 +766,7 @@ function renderHome(scrollBottom=true){
     if(s.design==="card"){
       html+=`<div class="card-day"><div class="card-date-col"><b>${d}</b><small>${dow}요일</small></div><div class="card-col">${sec.rows.join("")}</div></div>`;
     }else{
-      html+=`<div class="day-sep">${fmtDayLabel(sec.key)}</div>`+sec.rows.join("");
+      html+=`<div class="day-sep"><span>${fmtDayLabel(sec.key)}</span></div>`+sec.rows.join("");
     }
   });
   home.innerHTML=html;
@@ -586,10 +792,12 @@ function openLightbox(entry,startIndex=0){
         <button class="lightbox-btn lightbox-close" type="button" aria-label="닫기">✕</button>
       </span>
     </div>
-    <button class="lightbox-nav lightbox-prev" type="button" aria-label="이전">‹</button>
+    <button class="lightbox-nav lightbox-prev" type="button" aria-label="이전"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
     <div class="lightbox-stage"></div>
-    <button class="lightbox-nav lightbox-next" type="button" aria-label="다음">›</button>`;
+    <button class="lightbox-nav lightbox-next" type="button" aria-label="다음"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button>`;
   document.body.appendChild(box);
+  document.documentElement.classList.add("lightbox-open");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content","#0b0b0c");
   const stage=$(".lightbox-stage",box),count=$(".lightbox-count",box),dl=$(".lightbox-download",box);
   const prev=$(".lightbox-prev",box),next=$(".lightbox-next",box);
   let zoom=1,tx=0,ty=0;
@@ -600,7 +808,7 @@ function openLightbox(entry,startIndex=0){
     img.style.transform=`translate(${tx}px,${ty}px) scale(${zoom})`;
   }
   function resetZoom(){zoom=1;tx=0;ty=0;applyZoom(false)}
-  function close(){box.remove();document.removeEventListener("keydown",onKey)}
+  function close(){box.remove();document.removeEventListener("keydown",onKey);document.documentElement.classList.remove("lightbox-open");const bg=getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();document.querySelector('meta[name="theme-color"]')?.setAttribute("content",bg||"#ececee")}
   function show(i){
     idx=(i+items.length)%items.length;
     zoom=1;tx=0;ty=0;
@@ -610,7 +818,7 @@ function openLightbox(entry,startIndex=0){
     next.classList.toggle("hidden",items.length<2);
     if(src){dl.href=src;dl.setAttribute("download",mediaFileName(m));dl.classList.remove("hidden")}
     else dl.classList.add("hidden");
-    if(!src){if(m.path)fetchMedia(m);stage.innerHTML=`<div class="lightbox-loading">불러오는 중…</div>`;return}
+    if(!src){hydrateMedia(m).then(u=>{if(u&&box.isConnected)show(idx);else if(m.path)fetchMedia(m).then(()=>{if(box.isConnected)show(idx)})});stage.innerHTML=`<div class="lightbox-loading">불러오는 중…</div>`;return}
     stage.innerHTML=m.type==="video"
       ?`<video src="${src}"${m.poster?` poster="${m.poster}"`:""} controls autoplay playsinline></video>`
       :`<img src="${src}" alt="일기 사진 크게 보기" draggable="false">`;
@@ -671,17 +879,28 @@ function openLightbox(entry,startIndex=0){
 }
 function bindEntryRows(root){
   root.querySelectorAll(".entry-row").forEach(row=>{
+    if(row.dataset.bound)return;row.dataset.bound="1";
     const id=row.dataset.id;let timer=null,long=false,downX=0,downY=0;
     row.addEventListener("pointerdown",e=>{long=false;downX=e.clientX;downY=e.clientY;timer=setTimeout(()=>{long=true;if(!selecting)openContextMenu(id,row)},480)});
     row.addEventListener("pointermove",e=>{if(Math.hypot(e.clientX-downX,e.clientY-downY)>10)clearTimeout(timer)}); /* 스와이프 중 길게 누르기 메뉴 방지 */
     ["pointerup","pointerleave","pointercancel"].forEach(ev=>row.addEventListener(ev,()=>clearTimeout(timer)));
     row.addEventListener("contextmenu",e=>{e.preventDefault();if(!selecting)openContextMenu(id,row)});
     row.addEventListener("click",e=>{
+      if(long)return; /* 길게 누르기 메뉴가 열린 뒤의 클릭은 무시 */
       if(e.target.closest("[data-check]")||selecting){toggleSelect(id);return}
-      const entry=entryById(id);
+      const entry=entryById(id);if(!entry)return;
       const cell=e.target.closest(".collage-cell");
-      if(cell&&!long&&entry){openLightbox(entry,Number(cell.dataset.mediaIndex)||0);return}
-      if(entry&&entry.secret)revealSecret(entry);
+      if(cell){openLightbox(entry,Number(cell.dataset.mediaIndex)||0);return}
+      if(e.target.closest("a"))return; /* 링크 카드·링크는 그쪽으로 */
+      if(entry.secret&&!entry._revealed){revealSecret(entry);return}
+      /* 게시물 클릭 = 바로 편집 */
+      closePages();
+      if(settings().writeMode==="fab")openCompose({entry});
+      else{
+        editingId=entry.id;
+        const input=$("#input");setEditor(input,entry.text||"");autoGrow();input.focus();
+        toast("수정하고 보내기를 눌러줘.");
+      }
     });
   });
 }
@@ -756,6 +975,7 @@ async function attachFiles(files){
   toast("첨부하는 중…");
   const media=[];for(const f of list){try{media.push(await fileToMedia(f))}catch{}}
   if(!media.length)return;
+  for(const m of media)await storeMediaBody(m);
   if(composeState){composeState.media.push(...media);renderComposeMedia();updateComposeSend()}
   else{addEntry("",media);toast("추가했어.")}
 }
@@ -832,14 +1052,123 @@ function updateComposeSend(){
 }
 function renderComposeMedia(){
   const box=$("#composeMedia");if(!box||!composeState)return;
+  const sortable=composeState.media.length>1;
   box.innerHTML=composeState.media.map((m,i)=>{
     const src=mediaSrc(m);
-    const inner=m.type==="video"?(m.poster?`<img src="${m.poster}" alt="동영상 미리보기"><span class="play-badge">▶</span>`:`<video src="${src}#t=0.1" muted playsinline preload="metadata"></video><span class="play-badge">▶</span>`):`<img src="${src}" alt="첨부 사진">`;
-    return `<div class="compose-thumb">${inner}<button class="thumb-del" data-del-media="${i}" type="button" aria-label="첨부 삭제">✕</button></div>`;
+    const inner=m.type==="video"?(m.poster?`<img src="${m.poster}" alt="동영상 미리보기" draggable="false"><span class="play-badge">▶</span>`:`<video src="${src}#t=0.1" muted playsinline preload="metadata"></video><span class="play-badge">▶</span>`):`<img src="${src}" alt="첨부 사진" draggable="false">`;
+    return `<div class="compose-thumb${sortable?" sortable":""}" data-media-index="${i}" ${sortable?`tabindex="0" role="button" aria-label="${i+1}번째 첨부, 끌어당겨 순서 바꾸기" title="끌어당겨 순서 바꾸기"`:""}>${inner}${sortable?`<span class="thumb-order">${i+1}</span>`:""}<button class="thumb-del" data-del-media="${i}" type="button" aria-label="첨부 삭제">✕</button></div>`;
   }).join("");
-  box.querySelectorAll("[data-del-media]").forEach(b=>b.onclick=()=>{
-    composeState.media.splice(Number(b.dataset.delMedia),1);
-    renderComposeMedia();updateComposeSend();
+  box.querySelectorAll("[data-del-media]").forEach(b=>{
+    b.addEventListener("pointerdown",e=>e.stopPropagation());
+    b.onclick=()=>{
+      composeState.media.splice(Number(b.dataset.delMedia),1);
+      renderComposeMedia();updateComposeSend();
+    };
+  });
+  if(sortable)bindComposeMediaDrag(box);
+}
+/* 입력창 첨부 순서 바꾸기: 마우스는 바로 끌고, 터치는 잠깐 눌렀다 끌기 */
+function bindComposeMediaDrag(box){
+  box.querySelectorAll(".compose-thumb").forEach(thumb=>{
+    thumb.addEventListener("keydown",e=>{
+      if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
+      e.preventDefault();
+      const from=Number(thumb.dataset.mediaIndex);
+      const to=from+(e.key==="ArrowLeft"?-1:1);
+      if(to<0||to>=composeState.media.length)return;
+      const[moved]=composeState.media.splice(from,1);
+      composeState.media.splice(to,0,moved);
+      renderComposeMedia();updateComposeSend();
+      box.querySelector(`[data-media-index="${to}"]`)?.focus();
+    });
+    thumb.addEventListener("pointerdown",e=>{
+      if(e.button!==undefined&&e.button!==0)return;
+      if(e.target.closest(".thumb-del"))return;
+      const pointerId=e.pointerId,startX=e.clientX,startY=e.clientY;
+      const rect=thumb.getBoundingClientRect();
+      const offsetX=startX-rect.left,offsetY=startY-rect.top;
+      let active=false,clone=null,lastX=startX,lastY=startY,holdTimer=null,scrollTimer=null;
+      const body=box.closest(".compose-body");
+      const moveClone=()=>{
+        if(!clone)return;
+        clone.style.left=`${lastX-offsetX}px`;
+        clone.style.top=`${lastY-offsetY}px`;
+      };
+      const reorderAtPoint=()=>{
+        const others=[...box.querySelectorAll(".compose-thumb:not(.drag-source)")];
+        if(!others.length)return;
+        /* 포인터와 가장 가까운 썸네일 앞/뒤로 자리 이동 */
+        let best=null,bestDist=Infinity;
+        for(const el of others){
+          const r=el.getBoundingClientRect();
+          const dx=lastX-(r.left+r.width/2),dy=lastY-(r.top+r.height/2);
+          const dist=dx*dx+dy*dy;
+          if(dist<bestDist){bestDist=dist;best={el,r}}
+        }
+        if(!best)return;
+        const before=lastY<best.r.top+best.r.height/2&&(lastY<best.r.top||lastX<best.r.left+best.r.width/2);
+        const ref=before?best.el:best.el.nextSibling;
+        if(ref!==thumb&&thumb.nextSibling!==ref)box.insertBefore(thumb,ref);
+      };
+      const autoScroll=()=>{
+        if(!active||!body)return;
+        const r=body.getBoundingClientRect(),edge=56;
+        let dy=0;
+        if(lastY<r.top+edge)dy=-10;
+        else if(lastY>r.bottom-edge)dy=10;
+        if(dy){body.scrollTop+=dy;reorderAtPoint()}
+      };
+      const activate=()=>{
+        if(active)return;
+        active=true;
+        thumb.classList.add("drag-source");
+        clone=thumb.cloneNode(true);
+        clone.classList.remove("drag-source");
+        clone.classList.add("drag-clone");
+        clone.querySelector(".thumb-del")?.remove();
+        clone.style.width=`${rect.width}px`;
+        clone.style.height=`${rect.height}px`;
+        document.body.appendChild(clone);
+        document.body.classList.add("media-dragging");
+        moveClone();
+        scrollTimer=setInterval(autoScroll,30);
+      };
+      const cleanup=commit=>{
+        clearTimeout(holdTimer);clearInterval(scrollTimer);
+        thumb.removeEventListener("pointermove",onMove);
+        thumb.removeEventListener("pointerup",onUp);
+        thumb.removeEventListener("pointercancel",onCancel);
+        document.removeEventListener("keydown",onKey);
+        clone?.remove();
+        document.body.classList.remove("media-dragging");
+        if(active&&commit){
+          const order=[...box.querySelectorAll(".compose-thumb")].map(el=>composeState.media[Number(el.dataset.mediaIndex)]);
+          if(order.length===composeState.media.length)composeState.media=order;
+        }
+        if(active){renderComposeMedia();updateComposeSend()}
+      };
+      const onMove=ev=>{
+        if(ev.pointerId!==pointerId)return;
+        lastX=ev.clientX;lastY=ev.clientY;
+        if(!active){
+          const dist=Math.hypot(lastX-startX,lastY-startY);
+          if(ev.pointerType==="mouse"&&dist>6)activate();
+          else if(dist>14){clearTimeout(holdTimer);cleanup(false);return}
+          else return;
+        }
+        ev.preventDefault();
+        moveClone();reorderAtPoint();
+      };
+      const onUp=ev=>{if(ev.pointerId===pointerId)cleanup(true)};
+      const onCancel=ev=>{if(ev.pointerId===pointerId)cleanup(false)};
+      const onKey=ev=>{if(ev.key==="Escape")cleanup(false)};
+      try{thumb.setPointerCapture(pointerId)}catch{}
+      thumb.addEventListener("pointermove",onMove);
+      thumb.addEventListener("pointerup",onUp);
+      thumb.addEventListener("pointercancel",onCancel);
+      document.addEventListener("keydown",onKey);
+      if(e.pointerType!=="mouse")holdTimer=setTimeout(activate,220);
+    });
   });
 }
 function submitCompose(){
@@ -1889,16 +2218,20 @@ function renderStats(period=statsPeriod,show=true){
 const BIO_OK="__bio_ok__";
 let bioState=(()=>{const b=loadJSON(LS.bio,null);return{enabled:!!(b&&b.enabled&&b.credId),credId:(b&&typeof b.credId==="string")?b.credId:""}})();
 let bioSupport=null; /* null=확인 중, true/false */
+let bioSupportPromise=null;
 function saveBio(){store.set(LS.bio,JSON.stringify(bioState))}
-const bioLabel=()=>/Macintosh|Mac OS/.test(navigator.userAgent)?"Touch ID":/iPhone|iPad|iPod/.test(navigator.userAgent)?"Face ID":"생체 인증";
+const bioLabel=()=>{const ua=navigator.userAgent||"";if(/iPhone|iPad|iPod/.test(ua))return"Face ID";if(/Macintosh|Mac OS/.test(ua))return navigator.maxTouchPoints>1?"Face ID":"Touch ID";return"생체 인증"};
 const bioUsable=()=>!!(bioState.enabled&&bioState.credId&&settings().pinEnabled&&settings().pinHash);
-async function checkBioSupport(){
-  if(bioSupport!==null)return bioSupport;
-  try{
-    bioSupport=!!(window.isSecureContext&&window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.create&&navigator.credentials.get
-      &&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
-  }catch{bioSupport=false}
-  return bioSupport;
+function checkBioSupport(){
+  if(bioSupport!==null)return Promise.resolve(bioSupport);
+  if(!bioSupportPromise)bioSupportPromise=(async()=>{
+    try{
+      bioSupport=!!(window.isSecureContext&&window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.create&&navigator.credentials.get
+        &&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+    }catch{bioSupport=false}
+    return bioSupport;
+  })();
+  return bioSupportPromise;
 }
 const b64urlEncode=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 function b64urlDecode(str){
@@ -1929,7 +2262,9 @@ async function registerBio(){
   return true;
 }
 async function authenticateBio(signal){
-  if(!bioState.credId||!(await checkBioSupport()))return false;
+  /* 등록된 자격증명이 있으면 지원 확인을 기다리지 않고 바로 호출한다(실행 즉시 자동 호출).
+     미지원·실패·취소는 호출 쪽에서 PIN 입력으로 폴백한다. */
+  if(!bioState.credId||!window.PublicKeyCredential||!navigator.credentials||!navigator.credentials.get)return false;
   const cred=await navigator.credentials.get({
     signal,
     publicKey:{
@@ -2029,17 +2364,19 @@ function pinEntry(title,{cancelable=false,bio=false}={}){
       bioBusy=true;
       bioAbort=new AbortController();
       try{
-        if(await authenticateBio(bioAbort.signal)&&!done){completing=true;finish(BIO_OK)}
+        if(await authenticateBio(bioAbort.signal)&&!done&&!pin){completing=true;finish(BIO_OK)}
       }catch{/* 취소·실패하면 PIN 입력으로 폴백 (버튼으로 다시 시도 가능) */}
-      bioBusy=false;
+      finally{bioBusy=false}
     };
     if(bioBtn){
       if(bio&&bioUsable()){
         bioBtn.innerHTML=`${ICONS.faceid}<span>${bioLabel()}로 열기</span>`;
         bioBtn.classList.remove("hidden");
         bioBtn.onclick=tryBio;
-        /* 잠금 화면이 그려진 직후 자동으로 한 번 호출한다. */
-        setTimeout(()=>{if(!done&&!pin)tryBio()},350);
+        /* 실행 즉시 자동으로 한 번 호출한다. 이미 PIN을 누르기 시작했다면
+           방해하지 않고 PIN 입력으로 폴백한다. 실패·취소 시에도 PIN 패드는
+           그대로 남아 있고 버튼으로 다시 시도할 수 있다. */
+        if(!pin&&!(window.__shhEarlyPin&&window.__shhEarlyPin.keys.length))tryBio();
       }else{
         bioBtn.classList.add("hidden");
         bioBtn.onclick=null;
@@ -2063,6 +2400,7 @@ function pinEntry(title,{cancelable=false,bio=false}={}){
     }
     function press(key){
       if(done||completing)return;
+      if(bioAbort)bioAbort.abort();
       if(key==="del")pin=pin.slice(0,-1);
       else if(pin.length<4)pin+=key;
       draw();
@@ -2215,15 +2553,17 @@ async function fetchRemoteData(){
   return null;
 }
 function fetchMedia(m){
-  if(!m||mediaSrc(m)||!m.path||!isConfigured())return Promise.resolve(mediaSrc(m));
+  if(!m||mediaSrc(m))return Promise.resolve(mediaSrc(m));
+  if(!m.path||!isConfigured())return hydrateMedia(m);
   if(m._fetching)return m._fetching;
   m._fetching=(async()=>{
     try{
       const res=await githubRequest(m.path);
       if(!res||(!res.content&&!res.sha))throw new Error("media not found");
       const bytes=res.content?b64ToBytes(res.content):await githubBlobBytes(res.sha);
-      const url=URL.createObjectURL(new Blob([bytes],{type:m.mime||"application/octet-stream"}));
-      mediaURLCache.set(m.id,url);
+      const blob=new Blob([bytes],{type:m.mime||"application/octet-stream"});
+      await storeMediaBody(m,blob);
+      const url=mediaURLCache.get(m.id)||cacheMediaBlob(m,blob);
       if(appLocked)deferAfterUnlock(()=>{renderHome(false);refreshOpenPages()});
       else{renderHome(false);refreshOpenPages()}
       return url;
@@ -2237,21 +2577,19 @@ function fetchMedia(m){
   return m._fetching;
 }
 async function uploadMedia(m){
-  if(!m.dataUrl)return m.path||"";
+  const blob=await mediaBlob(m);
+  if(!blob)return m.path||"";
   const path=mediaPath(m);
   const existing=await githubRequest(path).catch(()=>null);
+  const dataUrl=await blobToDataUrl(blob);
   const body={
     message:`일기 미디어 ${m.id}`,
-    content:m.dataUrl.split(",")[1]||"",
+    content:String(dataUrl).split(",")[1]||"",
     branch:config.branch
   };
   if(existing&&existing.sha)body.sha=existing.sha;
   await githubRequest(path,{method:"PUT",body});
-  /* 로컬 저장 공간을 아끼려고 dataUrl은 오브젝트 URL 캐시로 바꾸고 비운다 */
-  try{
-    const blob=await(await fetch(m.dataUrl)).blob();
-    mediaURLCache.set(m.id,URL.createObjectURL(blob));
-  }catch{}
+  await storeMediaBody(m,blob);
   m.path=path;
   delete m.dataUrl;
   return path;
@@ -2293,6 +2631,7 @@ async function pullRemote(silent=false){
       remoteSha=remote.sha;
       data=mergeData(data,remote.data);
       applySettings();renderHome(false);refreshOpenPages();saveLocal();
+      migrateAndHydrateMedia().catch(()=>{});
       if(!silent)toast("동기화했어.");
     }else if(!silent)toast("원격에 아직 데이터가 없어.");
     lastSyncAt=new Date().toISOString();
@@ -2317,7 +2656,7 @@ function syncPayload(stripMediaData=false){
   }
   payload.entries.forEach(e=>{
     delete e._revealed;
-    (e.media||[]).forEach(m=>{delete m._fetching;if(m.path||stripMediaData)delete m.dataUrl});
+    (e.media||[]).forEach(m=>{delete m._fetching;delete m._hydrating;if(m.path||stripMediaData)delete m.dataUrl});
   });
   return payload;
 }
@@ -2334,7 +2673,7 @@ async function pushRemote(){
       let mediaFailed=false;
       for(const e of data.entries)
         for(const m of e.media||[])
-          if(m.dataUrl){try{await uploadMedia(m)}catch(err){mediaFailed=true;console.warn(err)}}
+          if(!m.path&&(m.dataUrl||mediaURLCache.has(m.id)||m.size)){try{await uploadMedia(m)}catch(err){mediaFailed=true;console.warn(err)}}
       data.updatedAt=new Date().toISOString();
       const body={
         message:`일기 동기화 ${dateKey(new Date())} ${fmtTime(new Date())}`,
@@ -2430,6 +2769,13 @@ function syncOnResume(){
 /* 백업 / 저장 공간 */
 async function exportBackup(){
   const payload=syncPayload();
+  for(const e of payload.entries||[]){
+    for(const m of e.media||[]){
+      if(m.dataUrl)continue;
+      const blob=await mediaBlob(m);
+      if(blob){const u=await blobToDataUrl(blob);if(u)m.dataUrl=u}
+    }
+  }
   const fonts=(payload.settings&&payload.settings.customFonts)||[];
   for(const cf of fonts){
     if(cf.dataUrl)continue;
@@ -2465,7 +2811,9 @@ async function restoreBackup(file){
   try{
     const parsed=JSON.parse(await file.text());
     const backup=normalizeData(parsed);
-    confirmSheet(`백업 일기 ${backup.entries.length}개를 지금 일기와 합쳐서 복원할까?`,()=>{
+    confirmSheet(`백업 일기 ${backup.entries.length}개를 지금 일기와 합쳐서 복원할까?`,async()=>{
+      for(const e of backup.entries||[])
+        for(const m of e.media||[])if(m.dataUrl)await storeMediaBody(m);
       data=mergeData(data,backup);
       applySettings();markDirty();renderHome(false);refreshOpenPages();
       toast("복원했어.");
@@ -2482,7 +2830,7 @@ function fmtBytes(n){
 function storageUsage(){
   let photo=0,video=0;
   data.entries.forEach(e=>(e.media||[]).forEach(m=>{
-    const bytes=m.dataUrl?Math.round(m.dataUrl.length*3/4):0;
+    const bytes=m.size||(m.dataUrl?Math.round(m.dataUrl.length*3/4):0);
     if(m.type==="video")video+=bytes;else photo+=bytes;
   }));
   const payload=syncPayload();
@@ -3059,6 +3407,7 @@ function init(){
     if(window.__shhEarlyPin){window.__shhEarlyPin.stop();window.__shhEarlyPin=null}
   }
   const startApp=()=>{
+    migrateAndHydrateMedia().catch(()=>{});
     renderHome();
     renderReplyBar();
     autoGrow();
