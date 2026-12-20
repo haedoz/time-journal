@@ -1185,3 +1185,10 @@ body.compose-open #app,body.compose-open #composer,body.compose-open #fab{visibi
 #composeInput{flex:0 0 auto;height:auto;min-height:52px}
 .compose-body:not(:has(.compose-media>*)) #composeInput{min-height:min(42vh,360px)}
 .compose-media{margin-top:14px;padding-bottom:10px}
+
+/* v123: 키보드 열렸을 때 본문 아래 여유를 둬 마지막 줄/커서를
+   툴바 위까지 확실히 스크롤해 올릴 수 있게 한다(내용이 짧아도).
+   태그 사이 간격은 좁게. */
+body.kb-open .compose-body{padding-bottom:42vh;scroll-padding-bottom:24px}
+#composeInput .tag-pill{margin:0}
+#composeInput .tag-pill .tag-x{padding:0}

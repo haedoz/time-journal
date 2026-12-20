@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v122";
+const APP_VERSION="v123";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -987,6 +987,25 @@ function composeDateLabel(d){
   if(k===yest)return "어제";
   return `${d.getMonth()+1}월 ${d.getDate()}일`;
 }
+/* v123: 편집 열 때 글과 태그 사이 큰 빈 줄/태그 사이 넓은 간격 정리.
+   공백만 있는 줄까지 포함해 빈 줄 연속을 한 줄로 줄이고,
+   마지막 태그 줄 앞의 빈 줄은 없애 글 바로 아래 붙인다. */
+function normalizeComposeText(text){
+  let t=String(text||"").replace(/\r\n?/g,"\n");
+  t=t.replace(/[ \t]+\n/g,"\n").replace(/\n[ \t]+/g,"\n");
+  t=t.replace(/\n{3,}/g,"\n\n");
+  t=t.replace(/(#[^\s#]+)[ \t]+(?=#)/g,"$1 ");
+  const lines=t.split("\n");
+  let i=lines.length-1;
+  while(i>=0&&!lines[i].trim())i--;
+  if(i>0&&/^(#[^\s#]+[ \t]*)+$/.test(lines[i].trim())){
+    let j=i-1;
+    while(j>=0&&!lines[j].trim())j--;
+    if(j>=0&&j<i-1)lines.splice(j+1,i-j-1);
+    t=lines.join("\n");
+  }
+  return t.replace(/^\n+/,"").replace(/\n+$/,"");
+}
 function openCompose(opts={}){
   const base=opts.entry?new Date(opts.entry.createdAt):new Date();
   composeState={date:new Date(base),media:opts.entry?[...(opts.entry.media||[])]:[],editId:opts.entry?opts.entry.id:null,calCursor:new Date(base.getFullYear(),base.getMonth(),1)};
@@ -1020,7 +1039,7 @@ function openCompose(opts={}){
   el.classList.remove("hidden");
   document.body.classList.add("compose-open");
   const input=$("#composeInput");
-  setEditor(input,opts.entry?(opts.entry.text||"").replace(/\n{3,}/g,"\n\n"):"");bindTagEditor(input,updateComposeSend);bindComposeCaretScroll(input);
+  setEditor(input,opts.entry?normalizeComposeText(opts.entry.text||""):"");bindTagEditor(input,updateComposeSend);bindComposeCaretScroll(input);
   updateComposePills();renderComposeMedia();updateComposeSend();
   
   $("#composeClose").onclick=closeCompose;
@@ -3465,19 +3484,26 @@ function scrollComposeCaretIntoView(){
   if(!rect.height&&!rect.top)return;
   const bodyRect=body.getBoundingClientRect();
   const visibleTop=bodyRect.top+8;
-  let visibleBottom=bodyRect.bottom-12;
-  if(toolbar)visibleBottom=Math.min(visibleBottom,toolbar.getBoundingClientRect().top-12);
+  let visibleBottom=bodyRect.bottom-16;
+  if(toolbar)visibleBottom=Math.min(visibleBottom,toolbar.getBoundingClientRect().top-16);
+  const vv=window.visualViewport;
+  if(vv)visibleBottom=Math.min(visibleBottom,visualBottomInRectCoords(vv)-16);
   const caretBottom=rect.bottom||rect.top+20;
   if(caretBottom>visibleBottom)body.scrollTop+=caretBottom-visibleBottom;
   else if(rect.top<visibleTop)body.scrollTop-=visibleTop-rect.top;
 }
 function scheduleComposeCaretScroll(){
   if(!composeCaretRaf)composeCaretRaf=requestAnimationFrame(scrollComposeCaretIntoView);
+  /* iOS는 입력 직후 레이아웃/키보드 위치가 늦게 잡혀 한 번만 재면
+     커서가 툴바·액세서리 바 뒤에 남을 수 있어 짧게 재확인한다. */
+  [60,180].forEach(ms=>setTimeout(scrollComposeCaretIntoView,ms));
 }
 function bindComposeCaretScroll(input){
   input.addEventListener("input",scheduleComposeCaretScroll);
   input.addEventListener("keyup",scheduleComposeCaretScroll);
   input.addEventListener("click",scheduleComposeCaretScroll);
+  input.addEventListener("focus",scheduleComposeCaretScroll);
+  input.addEventListener("compositionend",scheduleComposeCaretScroll);
   if(!document.__composeCaretBound){
     document.__composeCaretBound=true;
     document.addEventListener("selectionchange",()=>{
@@ -3519,6 +3545,7 @@ function composeWatchLoop(){
   if(!vv||!page||page.classList.contains("hidden"))return;
   if(Math.max(0,kbInsetNow(vv))<=80){alignComposeToolbar();return}
   alignComposeToolbar();
+  scrollComposeCaretIntoView();
   composeWatchRaf=requestAnimationFrame(composeWatchLoop);
 }
 function startComposeWatch(){
