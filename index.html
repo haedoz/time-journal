@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>쉿일기</title>
+<meta name="theme-color" content="#eceae5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="lock" class="lock hidden">
+  <div class="lock-ghost" id="lockGhost"></div>
+  <p class="lock-title">비밀번호를 입력해줘</p>
+  <div class="pin-dots" id="pinDots"><span></span><span></span><span></span><span></span></div>
+  <div class="pin-pad" id="pinPad"></div>
+</div>
+
+<div id="app">
+  <header class="topbar">
+    <button id="datePill" class="date-pill" type="button"></button>
+    <div class="ghost-wrap" id="homeGhost" title="쉿일기"></div>
+    <div class="top-actions">
+      <button id="searchBtn" class="circle-btn" type="button" aria-label="검색"></button>
+      <button id="settingsBtn" class="circle-btn" type="button" aria-label="설정"></button>
+    </div>
+  </header>
+
+  <main id="home" class="home"></main>
+
+  <button id="fab" class="fab hidden" type="button" aria-label="일기 쓰기">+</button>
+
+  <div id="composer" class="composer">
+    <div id="replyBar" class="reply-bar hidden"></div>
+    <div class="composer-row">
+      <button id="plusBtn" class="plus-btn" type="button" aria-label="추가">+</button>
+      <div class="input-pill">
+        <textarea id="input" rows="1" placeholder="일기 입력"></textarea>
+        <button id="micBtn" class="mic-btn" type="button" aria-label="음성 입력"></button>
+        <button id="sendBtn" class="send-btn hidden" type="button" aria-label="보내기">↑</button>
+      </div>
+    </div>
+    <div id="plusMenu" class="plus-menu hidden"></div>
+  </div>
+</div>
+
+<section id="calendarPage" class="page hidden"></section>
+<section id="searchPage" class="page hidden"></section>
+<section id="statsPage" class="page hidden"></section>
+<section id="settingsPage" class="page hidden"></section>
+
+<div id="sheet" class="sheet-backdrop hidden"><div id="sheetBody" class="sheet"></div></div>
+<div id="toast" class="toast hidden"></div>
+<input type="file" id="filePicker" class="hidden" accept="image/*,video/*" multiple>
+<input type="file" id="cameraPicker" class="hidden" accept="image/*" capture="environment">
+<input type="file" id="videoPicker" class="hidden" accept="video/*">
+<input type="file" id="backupPicker" class="hidden" accept="application/json,.json">
+<script src="app.js"></script>
+</body>
+</html>
