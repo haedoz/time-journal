@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v24";
+const APP_VERSION="v30";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -53,10 +53,12 @@ const ICONS={
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>'
 };
 
-const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,ghostDots:false,dark:"off",theme:"plain",fontFamily:"default",customFont:null,profileImage:"",pinEnabled:false,pinHash:""};
+const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"off",theme:"plain",fontFamily:"default",customFont:null,profileImage:"",pinEnabled:false,pinHash:""};
 let data=loadData();
-let config=loadJSON(LS.config,{name:"",token:"",repoFullName:"",branch:"main",folder:"shh-diary"});
-["name","token","repoFullName","branch","folder"].forEach(k=>{if(typeof config[k]!=="string")config[k]=k==="branch"?"main":k==="folder"?"shh-diary":""});
+const SYNC_REPO="haedoz/diary-data";
+let config=loadJSON(LS.config,{name:"",token:"",repoFullName:SYNC_REPO,branch:"main",folder:"shh-diary"});
+["name","token","branch","folder"].forEach(k=>{if(typeof config[k]!=="string")config[k]=k==="branch"?"main":k==="folder"?"shh-diary":""});
+config.repoFullName=SYNC_REPO; /* 동기화 레포는 내부 기본값으로 고정하고 화면에는 노출하지 않는다. */
 let remoteSha=store.get(LS.sha)||"";
 let dirty=store.get(LS.dirty)==="1";
 let replyTo=null, editingId=null, selecting=false, selected=new Set(), syncing=false, lastSyncAt="";
@@ -64,7 +66,7 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;if(typeof st.theme!=="string")st.theme="plain";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;if(!st.designResetV11){st.design="chat";st.designResetV11=true}return st})()}}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(typeof st.theme!=="string")st.theme="plain";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;if(!st.designResetV11){st.design="chat";st.designResetV11=true}return st})()}}
 function saveLocal(){try{store.set(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}store.set(LS.dirty,dirty?"1":"0");if(remoteSha)store.set(LS.sha,remoteSha)}
 function saveConfig(){store.set(LS.config,JSON.stringify(config))}
 function markDirty(){dirty=true;saveLocal();schedulePush()}
@@ -94,31 +96,113 @@ function threadedEntries(){
 }
 const entryById=id=>data.entries.find(e=>e.id===id);
 const extractTags=text=>[...new Set([...String(text).matchAll(/#([^\s#]+)/g)].map(m=>m[1]))];
+/* 태그 칩: 같은 태그는 항상 같은 색(해시), 태그마다 차분한 다른 색 */
+const TAG_PALETTE=[["#f6e3e0","#9a5a52"],["#f3ead9","#8a6d3b"],["#e4efdf","#5c7a52"],["#dde9f2","#52748f"],["#e6e1f2","#6d5f96"],["#f2e2ec","#96587a"],["#dff0ee","#4f7d78"],["#ece7dd","#77694f"]];
+function tagColor(tag){let h=0;for(const c of String(tag))h=(h*31+c.codePointAt(0))>>>0;return TAG_PALETTE[h%TAG_PALETTE.length]}
+function tagChipHTML(tag,removable=false){const[bg,fg]=tagColor(tag);return `<span class="tag-pill" data-tag="${esc(tag)}" contenteditable="false" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(tag)}${removable?'<button type="button" class="tag-x" aria-label="태그 삭제">×</button>':""}</span>`}
+/* 본문 속 #태그를 칩으로 한 번만 표시 (아래 태그 줄 중복 제거) */
+function richTextHTML(text,removable=false){
+  return String(text||"").split(/(#[^\s#]+)/g).map(part=>{
+    const m=part.match(/^#([^\s#]+)$/);
+    return m?tagChipHTML(m[1],removable):esc(part);
+  }).join("");
+}
+/* contenteditable 에디터 ↔ 순수 텍스트 (#태그 형태 유지해 저장) */
+function editorText(el){
+  let out="";
+  const walk=n=>{
+    if(n.nodeType===3){out+=n.textContent;return}
+    if(n.nodeType!==1)return;
+    if(n.classList.contains("tag-pill")){out+="#"+n.dataset.tag+" ";return}
+    if(n.tagName==="BR"){out+="\n";return}
+    const block=/^(DIV|P)$/.test(n.tagName);
+    if(block&&out&&!out.endsWith("\n"))out+="\n";
+    n.childNodes.forEach(walk);
+    if(block&&out&&!out.endsWith("\n"))out+="\n";
+  };
+  el.childNodes.forEach(walk);
+  return out.replace(/\u00a0/g," ");
+}
+function setEditor(el,text){el.innerHTML=richTextHTML(text||"",true);el.classList.toggle("is-empty",!editorText(el).trim())}
+function placeCaretAfter(node){
+  const sel=getSelection(),r=document.createRange();
+  r.setStartAfter(node);r.collapse(true);sel.removeAllRanges();sel.addRange(r);
+}
+function insertAtCursor(el,text){
+  el.focus();
+  const sel=getSelection();
+  if(!sel.rangeCount||!el.contains(sel.anchorNode)){
+    const r=document.createRange();r.selectNodeContents(el);r.collapse(false);
+    sel.removeAllRanges();sel.addRange(r);
+  }
+  document.execCommand("insertText",false,text);
+  el.dispatchEvent(new Event("input",{bubbles:true}));
+}
+function bindTagEditor(el,onChange){
+  el.addEventListener("keydown",e=>{
+    if(e.key!==" "||e.isComposing)return;
+    const sel=getSelection();
+    if(!sel.rangeCount||!sel.isCollapsed)return;
+    const node=sel.anchorNode;
+    if(node.nodeType!==3||!el.contains(node))return;
+    const before=node.textContent.slice(0,sel.anchorOffset);
+    const m=before.match(/#([^\s#]+)$/);
+    if(!m)return;
+    e.preventDefault();
+    const start=sel.anchorOffset-m[0].length;
+    const after=node.splitText(sel.anchorOffset);
+    node.textContent=node.textContent.slice(0,start);
+    const tmp=document.createElement("span");tmp.innerHTML=tagChipHTML(m[1],true);
+    const chip=tmp.firstChild;
+    el.insertBefore(chip,after);
+    const space=document.createTextNode(" ");
+    el.insertBefore(space,after);
+    placeCaretAfter(space);
+    el.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+  el.addEventListener("click",e=>{
+    const x=e.target.closest(".tag-x");
+    if(x){x.closest(".tag-pill").remove();el.focus();el.dispatchEvent(new Event("input",{bubbles:true}))}
+  });
+  el.addEventListener("paste",e=>{
+    e.preventDefault();
+    document.execCommand("insertText",false,(e.clipboardData||window.clipboardData).getData("text"));
+  });
+  el.addEventListener("input",()=>{
+    el.classList.toggle("is-empty",!editorText(el).trim());
+    if(onChange)onChange();
+  });
+}
 
-/* 꾸미기 테마 색상: 라이트/다크 각각 전체 색 변수로 적용된다.
-   다크는 순검정이 아닌 회색(#202327 계열) 배경 + 연회색 글자. */
+
+/* 꾸미기 테마: 배경·카드·글자 색은 기본(연회색/다크 회색)으로 모든 테마 공통 고정.
+   테마 선택은 말풍선(--bubble)·버튼(--btn)·포인트(--accent) 색만 바꾼다. */
+const BASE_VARS={
+  light:{"--bg":"#e9e8e4","--card":"#ffffff","--pill":"#f7f6f3","--ink":"#1a1a1a","--muted":"#8e8c88","--line":"#dedbd5"},
+  dark:{"--bg":"#202327","--card":"#2a2d33","--pill":"#2e3138","--ink":"#e8e6e1","--muted":"#a7a49d","--line":"#3a3d44"}
+};
 const THEMES={
   plain:{label:"무지 · 기본",
-    light:{"--bg":"#e9e8e4","--card":"#ffffff","--pill":"#f7f6f3","--ink":"#1a1a1a","--muted":"#8e8c88","--line":"#dedbd5","--accent":"#191919","--bubble":"#ffffff","--btn":"#191919"},
-    dark:{"--bg":"#202327","--card":"#2a2d33","--pill":"#2e3138","--ink":"#e8e6e1","--muted":"#a7a49d","--line":"#3a3d44","--accent":"#e8e6e1","--bubble":"#2e3138","--btn":"#e8e6e1"}},
+    light:{"--accent":"#191919","--bubble":"#ffffff","--btn":"#191919"},
+    dark:{"--accent":"#e8e6e1","--bubble":"#2e3138","--btn":"#e8e6e1"}},
   cream:{label:"크림",
-    light:{"--bg":"#efe9df","--card":"#fffdf8","--pill":"#f6f1e7","--ink":"#38322a","--muted":"#9a9182","--line":"#e2d9ca","--accent":"#97835f","--bubble":"#fffaf0","--btn":"#8a7554"},
-    dark:{"--bg":"#26231f","--card":"#322e28","--pill":"#38332c","--ink":"#efe7d8","--muted":"#b3a892","--line":"#45403a","--accent":"#c9b995","--bubble":"#38332c","--btn":"#c9b995"}},
+    light:{"--accent":"#a98a56","--bubble":"#f7ead2","--btn":"#9c7d4c"},
+    dark:{"--accent":"#d8bd84","--bubble":"#4a3f2d","--btn":"#d8bd84"}},
   sage:{label:"세이지",
-    light:{"--bg":"#e7eae2","--card":"#fcfdfa","--pill":"#f0f2ec","--ink":"#2c332a","--muted":"#8b9284","--line":"#d9ded2","--accent":"#77826c","--bubble":"#f7faf2","--btn":"#6d7c60"},
-    dark:{"--bg":"#20261f","--card":"#2b332a","--pill":"#313a30","--ink":"#e6ecdf","--muted":"#a9b39e","--line":"#3d473c","--accent":"#b3bfa9","--bubble":"#313a30","--btn":"#b3bfa9"}},
+    light:{"--accent":"#718c63","--bubble":"#e3eedb","--btn":"#648257"},
+    dark:{"--accent":"#aec99e","--bubble":"#35452f","--btn":"#aec99e"}},
   sky:{label:"하늘",
-    light:{"--bg":"#e6ebef","--card":"#fcfdfe","--pill":"#eef2f5","--ink":"#2b343c","--muted":"#8b98a3","--line":"#d5dde3","--accent":"#71879a","--bubble":"#f4f8fb","--btn":"#647e94"},
-    dark:{"--bg":"#1f252c","--card":"#29313a","--pill":"#2f3842","--ink":"#e3ebf2","--muted":"#a2b2c2","--line":"#3b4652","--accent":"#aec0cf","--bubble":"#2f3842","--btn":"#aec0cf"}},
+    light:{"--accent":"#6488a8","--bubble":"#ddebf7","--btn":"#587d9e"},
+    dark:{"--accent":"#9fc3e2","--bubble":"#2e4254","--btn":"#9fc3e2"}},
   lavender:{label:"라벤더",
-    light:{"--bg":"#eae8ef","--card":"#fdfcfe","--pill":"#f1eff5","--ink":"#33303e","--muted":"#9792a4","--line":"#dbd7e4","--accent":"#857d9c","--bubble":"#f8f6fc","--btn":"#7a7194"},
-    dark:{"--bg":"#24222e","--card":"#302d3d","--pill":"#363345","--ink":"#eae6f5","--muted":"#aca5c4","--line":"#43405a","--accent":"#bdb6cd","--bubble":"#363345","--btn":"#bdb6cd"}},
+    light:{"--accent":"#8674ad","--bubble":"#e7def5","--btn":"#7967a0"},
+    dark:{"--accent":"#c2aede","--bubble":"#403653","--btn":"#c2aede"}},
   peach:{label:"복숭아",
-    light:{"--bg":"#f0e9e2","--card":"#fffdfa","--pill":"#f6efe8","--ink":"#3a322c","--muted":"#a2988c","--line":"#e4d9cd","--accent":"#a37f66","--bubble":"#fdf6ef","--btn":"#98755c"},
-    dark:{"--bg":"#2a2320","--card":"#362d28","--pill":"#3d332d","--ink":"#f3e7db","--muted":"#bda894","--line":"#4c4038","--accent":"#cfb096","--bubble":"#3d332d","--btn":"#cfb096"}},
+    light:{"--accent":"#c47d78","--bubble":"#f9dfdc","--btn":"#b96f6a"},
+    dark:{"--accent":"#e2aaa5","--bubble":"#4d3436","--btn":"#e2aaa5"}},
   mono:{label:"모노",
-    light:{"--bg":"#ececec","--card":"#ffffff","--pill":"#f6f6f6","--ink":"#141414","--muted":"#8b8b8b","--line":"#dcdcdc","--accent":"#141414","--bubble":"#ffffff","--btn":"#141414"},
-    dark:{"--bg":"#202327","--card":"#2a2d33","--pill":"#2e3138","--ink":"#ececec","--muted":"#a8a8a8","--line":"#3a3d44","--accent":"#ececec","--bubble":"#2e3138","--btn":"#ececec"}}
+    light:{"--accent":"#141414","--bubble":"#ffffff","--btn":"#141414"},
+    dark:{"--accent":"#ececec","--bubble":"#2e3138","--btn":"#ececec"}}
 };
 /* 폰트: 시스템 폰트 스택 + 커스텀 폰트 파일 업로드(설정에 저장돼 동기화됨) */
 const FONTS={
@@ -153,7 +237,7 @@ function applySettings(){
   const dark=s.dark==="always"||(s.dark==="device"&&matchMedia("(prefers-color-scheme: dark)").matches);
   document.body.classList.toggle("dark",dark);
   const theme=THEMES[s.theme]||THEMES.plain;
-  const vars=dark?theme.dark:theme.light;
+  const vars={...(dark?BASE_VARS.dark:BASE_VARS.light),...(dark?theme.dark:theme.light)};
   Object.entries(vars).forEach(([k,v])=>document.documentElement.style.setProperty(k,v));
   document.body.dataset.theme=s.theme in THEMES?s.theme:"plain";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content",vars["--bg"]);
@@ -190,7 +274,7 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null}={})
   let body;
   if(e.secret)body=`<div class="bubble secret-bubble">${ICONS.lock}<span>비밀 일기 · 눌러서 보기</span></div>`;
   else if(e.media&&e.media.length&&!e.text)body=quote?`<div class="reply-media">${quote}${mediaCollageHTML(e.media)}</div>`:mediaCollageHTML(e.media);
-  else body=`<div class="bubble">${quote}${esc(e.text)}${e.media&&e.media.length?mediaCollageHTML(e.media,true):""}${e.tags&&e.tags.length?`<div class="tags">${e.tags.map(t=>"#"+esc(t)).join(" ")}</div>`:""}</div>`;
+  else body=`<div class="bubble">${quote}${richTextHTML(e.text)}${e.media&&e.media.length?mediaCollageHTML(e.media,true):""}</div>`;
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
   return `<div class="entry-row ${selecting?"selecting":""}${d>0?" is-reply":""}" data-id="${e.id}" data-depth="${d}" style="--depth:${indent}">${line}${check}${body}<span class="time">${fmtTime(e.createdAt)}</span></div>`;
 }
@@ -364,7 +448,7 @@ function renderSelectBar(){
 function exitSelect(){selecting=false;selected.clear();renderSelectBar();renderHome(false)}
 
 /* composer */
-function autoGrow(){const t=$("#input");t.style.height="auto";t.style.height=Math.min(t.scrollHeight,110)+"px";$("#sendBtn").classList.toggle("hidden",!t.value.trim());$("#micBtn").classList.toggle("hidden",!!t.value.trim())}
+function autoGrow(){const t=$("#input");const has=!!editorText(t).trim();$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has)}
 function addEntry(text,media=[],opts={}){
   const now=new Date().toISOString();
   const e={id:uid(),text:text.trim(),media,tags:extractTags(text),secret:false,replyTo:replyTo?replyTo.id:null,createdAt:opts.createdAt||now,updatedAt:now};
@@ -381,10 +465,10 @@ function renderReplyBar(){
   $("#replyCancel").onclick=()=>{replyTo=null;renderReplyBar()};
 }
 function submitInput(){
-  const t=$("#input");const text=t.value.trim();if(!text)return;
+  const t=$("#input");const text=editorText(t).trim();if(!text)return;
   if(editingId){const e=entryById(editingId);if(e){e.text=text;e.tags=extractTags(text);e.updatedAt=new Date().toISOString()}editingId=null;markDirty();renderHome(false);toast("수정했어.")}
   else addEntry(text);
-  t.value="";autoGrow();
+  setEditor(t,"");autoGrow();
 }
 function fileToMedia(file){
   return new Promise((resolve,reject)=>{
@@ -431,7 +515,7 @@ function openCompose(opts={}){
       <div class="compose-pop hidden" id="composePop"></div>
       <div class="compose-body">
         ${replyTo?`<div class="reply-quote compose-reply"><span class="compose-reply-label">답글 다는 중</span>${esc((replyTo.secret?"비밀 일기":(replyTo.text||"사진")).slice(0,80))}</div>`:""}
-        <textarea id="composeInput" placeholder=""></textarea>
+        <div id="composeInput" contenteditable="true" role="textbox" aria-multiline="true"></div>
         <div id="composeMedia" class="compose-media"></div>
       </div>
       <div class="compose-toolbar">
@@ -446,16 +530,16 @@ function openCompose(opts={}){
     </div>`;
   el.classList.remove("hidden");
   const input=$("#composeInput");
-  input.value=opts.entry?(opts.entry.text||""):"";
+  setEditor(input,opts.entry?(opts.entry.text||""):"");bindTagEditor(input,updateComposeSend);
   updateComposePills();renderComposeMedia();updateComposeSend();
-  input.addEventListener("input",updateComposeSend);
+  
   $("#composeClose").onclick=closeCompose;
   $("#composeDatePill").onclick=()=>toggleComposePop("date");
   $("#composeTimePill").onclick=()=>toggleComposePop("time");
   $("#composeCamera").onclick=()=>$("#cameraPicker").click();
   $("#composeLibrary").onclick=()=>$("#filePicker").click();
   $("#composeVlog").onclick=()=>$("#videoPicker").click();
-  $("#composeTag").onclick=()=>{input.value=(input.value?input.value+" ":"")+"#";updateComposeSend();input.focus()};
+  $("#composeTag").onclick=()=>insertAtCursor(input,"#");
   $("#composeMic").onclick=e=>startDictation(input,e.currentTarget,updateComposeSend);
   $("#composeSend").onclick=submitCompose;
   setTimeout(()=>input.focus(),60);
@@ -473,7 +557,7 @@ function updateComposePills(){
 }
 function updateComposeSend(){
   const btn=$("#composeSend");if(!btn||!composeState)return;
-  const has=!!($("#composeInput").value.trim()||composeState.media.length);
+  const has=!!(editorText($("#composeInput")).trim()||composeState.media.length);
   btn.classList.toggle("ready",has);
 }
 function renderComposeMedia(){
@@ -490,7 +574,7 @@ function renderComposeMedia(){
 }
 function submitCompose(){
   if(!composeState)return;
-  const text=$("#composeInput").value.trim();
+  const text=editorText($("#composeInput")).trim();
   if(!text&&!composeState.media.length)return;
   const createdAt=composeState.date.toISOString();
   if(composeState.editId){
@@ -583,7 +667,7 @@ function startDictation(target,btn,onDone){
   if(recognition){try{recognition.stop()}catch{}return}
   const rec=new SR();recognition=rec;
   rec.lang="ko-KR";rec.interimResults=true;rec.continuous=true;
-  const base=target.value?target.value.replace(/\s+$/,"")+" ":"";
+  const cur=target.isContentEditable?editorText(target):target.value;const base=cur?cur.replace(/\s+$/,"")+" ":"";
   let finalText="";
   if(btn)btn.classList.add("listening");
   rec.onresult=e=>{
@@ -592,7 +676,7 @@ function startDictation(target,btn,onDone){
       const r=e.results[i];
       if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript;
     }
-    target.value=base+finalText+interim;
+    if(target.isContentEditable)setEditor(target,base+finalText+interim);else target.value=base+finalText+interim;
     if(onDone)onDone();
   };
   const done=()=>{if(btn)btn.classList.remove("listening");if(recognition===rec)recognition=null;if(onDone)onDone()};
@@ -700,7 +784,7 @@ function openContextMenu(id,anchor){
       if(settings().writeMode==="fab")openCompose({entry:e});
       else{
         editingId=e.id;
-        const input=$("#input");input.value=e.text||"";autoGrow();input.focus();
+        const input=$("#input");setEditor(input,e.text||"");autoGrow();input.focus();
         toast("수정하고 보내기를 눌러줘.");
       }
     }else if(act==="image"){
@@ -828,8 +912,7 @@ function openPlusMenu(){
     const act=b.dataset.plus;
     if(act==="tag"){
       const input=$("#input");
-      input.value=(input.value?input.value.replace(/\s+$/,"")+" ":"")+"#";
-      autoGrow();input.focus();
+      insertAtCursor(input,"#");autoGrow();
     }else if(act==="vlog")$("#videoPicker").click();
     else if(act==="library")$("#filePicker").click();
     else if(act==="camera")$("#cameraPicker").click();
@@ -881,8 +964,7 @@ function renderCalendar(show=true){
     const k=dateKey(d),dow=d.getDay();
     const cls=["cal-day",d.getMonth()!==m?"dim":"",k===todayKey?"today":"",k===calSelected?"selected":"",
                hasDay.has(k)?"has":"",dow===0?"sun":dow===6?"sat":""].join(" ");
-    const dot=hasDay.has(k)&&settings().ghostDots?mascotSVG():"";
-    cells+=`<button class="${cls}" data-cal-day="${k}" type="button"><span>${d.getDate()}</span><i class="dot">${dot}</i></button>`;
+    cells+=`<button class="${cls}" data-cal-day="${k}" type="button"><span>${d.getDate()}</span><i class="dot"></i></button>`;
   }
   /* 선택 날짜의 원글 + 그 답글 묶음 */
   const threaded=threadedEntries();
@@ -936,28 +1018,40 @@ function saveRecentSearch(q){
   const list=[q,...recentSearches().filter(x=>x!==q)].slice(0,10);
   store.set(LS.recent,JSON.stringify(list));
 }
+let selectedSearchTags=new Set();
 function renderSearch(query="",show=true){
   const page=show?showPage("searchPage"):$("#searchPage");
   page.innerHTML=`<div class="page-inner">
-    <div class="search-row">
-      <button class="back-btn" data-back type="button" aria-label="뒤로">‹</button>
-      <div class="search-pill">${ICONS.search}<input id="searchInput" type="search" placeholder="일기 검색" value="${esc(query)}" autocomplete="off"></div>
+    <div class="search-sticky">
+      <div class="search-row">
+        <button class="back-btn" data-back type="button" aria-label="뒤로">‹</button>
+        <div class="search-pill">${ICONS.search}<input id="searchInput" type="search" placeholder="일기 검색" value="${esc(query)}" autocomplete="off"></div>
+      </div>
+      <div id="searchTags"></div>
     </div>
     <div id="searchBody"></div>
   </div>`;
   bindBack(page);
   const input=$("#searchInput",page);
   const run=q=>{
-    const body=$("#searchBody",page);
+    const body=$("#searchBody",page),tagsBox=$("#searchTags",page);
     q=q.trim();
-    if(!q){
-      const tagCount=new Map();
-      data.entries.forEach(e=>(e.tags||[]).forEach(t=>tagCount.set(t,(tagCount.get(t)||0)+1)));
-      const tags=[...tagCount.entries()].sort((a,b)=>b[1]-a[1]).map(([t])=>t);
+    /* 태그 칩은 검색 중에도 상단에 고정 */
+    const tagCount=new Map();
+    data.entries.forEach(e=>(e.tags||[]).forEach(t=>tagCount.set(t,(tagCount.get(t)||0)+1)));
+    selectedSearchTags=new Set([...selectedSearchTags].filter(t=>tagCount.has(t)));
+    const tags=[...tagCount.entries()].sort((a,b)=>b[1]-a[1]).map(([t])=>t);
+    tagsBox.innerHTML=tags.length?`<div class="section-label search-tag-label">태그</div>
+      <div class="tag-chips">${tags.map(t=>{const[bg,fg]=tagColor(t);const on=selectedSearchTags.has(t);return `<button class="tag-chip${on?" selected":""}" type="button" data-tag="${esc(t)}" aria-pressed="${on}" style="--tag-bg:${bg};--tag-fg:${fg}">${on?"✓ ":""}#${esc(t)}</button>`}).join("")}</div>`:"";
+    tagsBox.querySelectorAll("[data-tag]").forEach(b=>b.onclick=()=>{
+      const t=b.dataset.tag;
+      if(selectedSearchTags.has(t))selectedSearchTags.delete(t);
+      else{selectedSearchTags.add(t);saveRecentSearch("#"+t)}
+      run(input.value);
+    });
+    if(!q&&!selectedSearchTags.size){
       const recent=recentSearches();
       body.innerHTML=`
-        ${tags.length?`<div class="section-label">태그</div>
-        <div class="tag-chips">${tags.map(t=>`<button class="tag-chip" type="button" data-tag="${esc(t)}">#${esc(t)}</button>`).join("")}</div>`:""}
         ${recent.length?`<div class="section-label">최근 검색</div>
         ${recent.map(r=>`<div class="recent-item"><button type="button" data-recent="${esc(r)}" style="flex:1;text-align:left;padding:0">${esc(r)}</button><button type="button" data-del-recent="${esc(r)}" aria-label="최근 검색 삭제" style="color:var(--muted);padding:0 4px">✕</button></div>`).join("")}`:""}
         ${!tags.length&&!recent.length?'<div class="empty">글 내용이나 #태그로 검색할 수 있어.</div>':""}`;
@@ -965,8 +1059,11 @@ function renderSearch(query="",show=true){
       const isTag=q.startsWith("#");
       const needle=(isTag?q.slice(1):q).toLowerCase();
       const hits=sortedEntries().slice().reverse().filter(e=>{
-        if(isTag)return (e.tags||[]).some(t=>t.toLowerCase().includes(needle));
-        return (e.text||"").toLowerCase().includes(needle)||(e.tags||[]).some(t=>t.toLowerCase().includes(needle));
+        const et=(e.tags||[]).map(t=>t.toLowerCase());
+        if(![...selectedSearchTags].every(t=>et.includes(t.toLowerCase())))return false; /* 여러 태그 AND */
+        if(!q)return true;
+        if(isTag)return et.some(t=>t.includes(needle));
+        return (e.text||"").toLowerCase().includes(needle)||et.some(t=>t.includes(needle));
       });
       let html="",lastKey="";
       hits.forEach(e=>{
@@ -976,9 +1073,6 @@ function renderSearch(query="",show=true){
       });
       body.innerHTML=`<div class="search-results">${hits.length?html:'<div class="empty">검색 결과가 없어.</div>'}</div>`;
     }
-    body.querySelectorAll("[data-tag]").forEach(b=>b.onclick=()=>{
-      input.value="#"+b.dataset.tag;saveRecentSearch(input.value);run(input.value);
-    });
     body.querySelectorAll("[data-recent]").forEach(b=>b.onclick=()=>{
       input.value=b.dataset.recent;run(input.value);
     });
@@ -996,72 +1090,260 @@ function renderSearch(query="",show=true){
   run(query);
   if(show)setTimeout(()=>input.focus(),60);
 }
-
-/* 통계: 이번 달/올해/전체, 잔디, 월별 막대 */
-let statsPeriod="month";
-function renderStats(period="month",show=true){
+function renderStats(period=statsPeriod,show=true){
   statsPeriod=period;
   const page=show?showPage("statsPage"):$("#statsPage");
+  const scrollTop=show?0:page.scrollTop;
   const now=new Date();
+  const todayKey=dateKey(now);
+  const dayNum=d=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5;
+  const keyDayNum=k=>{const[y,m,d]=k.split("-").map(Number);return Date.UTC(y,m-1,d)/864e5};
   const inPeriod=e=>{
     const d=new Date(e.createdAt);
+    if(Number.isNaN(d.getTime()))return false;
     if(period==="month")return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth();
     if(period==="year")return d.getFullYear()===now.getFullYear();
     return true;
   };
-  const list=data.entries.filter(inPeriod);
+  const list=data.entries.filter(inPeriod).slice().sort(byCreatedAsc);
   const days=new Set(list.map(e=>dateKey(e.createdAt)));
   const chars=list.reduce((sum,e)=>sum+(e.text||"").length,0);
-  /* 연속 기록: 오늘(없으면 어제)부터 거꾸로 이어진 날 수 */
-  const allDays=new Set(data.entries.map(e=>dateKey(e.createdAt)));
-  let streak=0;
-  const cursor=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-  if(!allDays.has(dateKey(cursor)))cursor.setDate(cursor.getDate()-1);
-  while(allDays.has(dateKey(cursor))){streak++;cursor.setDate(cursor.getDate()-1)}
-  /* 잔디: 최근 17주, 주 시작 요일에 맞춤 */
-  const countByDay=new Map();
-  data.entries.forEach(e=>{const k=dateKey(e.createdAt);countByDay.set(k,(countByDay.get(k)||0)+1)});
-  const grassEnd=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-  const grassStart=new Date(grassEnd);grassStart.setDate(grassStart.getDate()-118);
-  grassStart.setDate(grassStart.getDate()-((grassStart.getDay()-settings().weekStart+7)%7));
-  let grass="";
-  for(let d=new Date(grassStart);d<=grassEnd;d.setDate(d.getDate()+1)){
-    const k=dateKey(d),n=countByDay.get(k)||0;
-    const level=n===0?"":n===1?"l1":n===2?"l2":n===3?"l3":"l4";
-    grass+=`<i class="${level}" title="${k} · ${n}개"></i>`;
-  }
-  /* 월별 막대: 최근 6개월 */
-  const months=[...Array(6)].map((_,i)=>{
-    const d=new Date(now.getFullYear(),now.getMonth()-(5-i),1);
-    const n=data.entries.filter(e=>{
-      const x=new Date(e.createdAt);
-      return x.getFullYear()===d.getFullYear()&&x.getMonth()===d.getMonth();
-    }).length;
-    return{label:`${d.getMonth()+1}월`,n,cur:i===5};
+
+  /* 연속 기록은 선택한 기간 안의 쓴 날만으로 계산한다. */
+  const sortedDays=[...days].sort();
+  let longestStreak=0,run=0,prevDay=null;
+  sortedDays.forEach(k=>{
+    const n=keyDayNum(k);
+    run=(prevDay!==null&&n===prevDay+1)?run+1:1;
+    longestStreak=Math.max(longestStreak,run);
+    prevDay=n;
   });
-  const maxMonth=Math.max(1,...months.map(x=>x.n));
-  const seg=[["month","이번 달"],["year","올해"],["all","전체"]]
+  let currentStreak=0;
+  const streakCursor=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  if(!days.has(dateKey(streakCursor)))streakCursor.setDate(streakCursor.getDate()-1);
+  while(days.has(dateKey(streakCursor))){
+    currentStreak++;
+    streakCursor.setDate(streakCursor.getDate()-1);
+  }
+
+  const countByDay=new Map();
+  list.forEach(e=>{
+    const k=dateKey(e.createdAt);
+    countByDay.set(k,(countByDay.get(k)||0)+1);
+  });
+
+  /* 잔디: 선택 기간의 기록을 연도 단위로 보여준다. 전체 기간에서는 연도 이동 가능. */
+  const allYears=data.entries.map(e=>new Date(e.createdAt).getFullYear()).filter(Number.isFinite);
+  const minYear=Math.min(now.getFullYear(),...allYears);
+  const maxYear=Math.max(now.getFullYear(),...allYears);
+  if(statsHeatYear===null)statsHeatYear=now.getFullYear();
+  statsHeatYear=Math.min(maxYear,Math.max(minYear,statsHeatYear));
+  const heatYear=period==="all"?statsHeatYear:now.getFullYear();
+  const weekStart=settings().weekStart;
+  const jan1=new Date(heatYear,0,1),dec31=new Date(heatYear,11,31);
+  const heatStart=new Date(heatYear,0,1-((jan1.getDay()-weekStart+7)%7));
+  const heatEnd=new Date(heatYear,11,31+(6-((dec31.getDay()-weekStart+7)%7)));
+  const heatWeeks=Math.round((dayNum(heatEnd)-dayNum(heatStart))/7)+1;
+  let monthLabels="";
+  for(let m=0;m<12;m++){
+    const first=new Date(heatYear,m,1);
+    const col=Math.floor((dayNum(first)-dayNum(heatStart))/7)+1;
+    monthLabels+=`<span style="grid-column:${col}">${m+1}월</span>`;
+  }
+  let heatCells="";
+  for(let d=new Date(heatStart);d<=heatEnd;d.setDate(d.getDate()+1)){
+    const k=dateKey(d),n=countByDay.get(k)||0;
+    const outside=d.getFullYear()!==heatYear;
+    const future=!outside&&k>todayKey;
+    const level=n===0?"":n===1?" l1":n===2?" l2":n===3?" l3":" l4";
+    heatCells+=`<i class="heat-cell${level}${outside?" outside":""}${future?" future":""}"${outside?"":` title="${k} · ${n}개"`}></i>`;
+  }
+  const heatYearControl=period==="all"
+    ?`<span class="heat-year"><button type="button" data-heat-year="-1" ${heatYear<=minYear?"disabled":""} aria-label="이전 연도">‹</button><b>${heatYear}</b><button type="button" data-heat-year="1" ${heatYear>=maxYear?"disabled":""} aria-label="다음 연도">›</button></span>`
+    :`<b class="stats-year">${heatYear}</b>`;
+
+  /* 이번 달은 일별, 올해/전체는 월별 막대. 전체는 모든 연도의 같은 달을 합산한다. */
+  const chartIsDaily=period==="month";
+  const chartData=[];
+  if(chartIsDaily){
+    const lastDay=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+    for(let d=1;d<=lastDay;d++){
+      const dayList=list.filter(e=>new Date(e.createdAt).getDate()===d);
+      chartData.push({
+        label:String(d),
+        showLabel:d===1||d%5===0||d===lastDay||d===now.getDate(),
+        value:statsMetric==="chars"?dayList.reduce((sum,e)=>sum+(e.text||"").length,0):dayList.length,
+        cur:d===now.getDate()
+      });
+    }
+  }else{
+    for(let m=0;m<12;m++){
+      const monthList=list.filter(e=>new Date(e.createdAt).getMonth()===m);
+      chartData.push({
+        label:`${m+1}월`,
+        showLabel:true,
+        value:statsMetric==="chars"?monthList.reduce((sum,e)=>sum+(e.text||"").length,0):monthList.length,
+        cur:m===now.getMonth()
+      });
+    }
+  }
+  const chartMax=Math.max(1,...chartData.map(x=>x.value));
+  const chartBars=chartData.map(x=>`
+    <div class="stats-bar-col${x.cur?" cur":""}">
+      <span class="stats-bar-value">${x.value?x.value.toLocaleString():""}</span>
+      <div class="stats-bar-track"><div class="stats-bar" style="height:${x.value?Math.max(5,Math.round(x.value/chartMax*118)):3}px"></div></div>
+      <span class="stats-bar-label">${x.showLabel?esc(x.label):""}</span>
+    </div>`).join("");
+
+  /* 기억에 남는 날 */
+  const fullDate=k=>{
+    const[y,m,d]=k.split("-").map(Number);
+    return `${y}년 ${m}월 ${d}일 (${DAYS[new Date(y,m-1,d).getDay()]})`;
+  };
+  const busiest=[...countByDay.entries()].sort((a,b)=>b[1]-a[1]||b[0].localeCompare(a[0]))[0];
+  const longestEntry=list.slice().sort((a,b)=>(b.text||"").length-(a.text||"").length||byCreatedAsc(b,a))[0];
+  const flameIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3c1 3-3 4.5-3 8a4.5 4.5 0 0 0 9 0c0-2-1-3.5-2-5-.3 1.2-1 2-2 2.5C14.5 6 13.5 4 12 3z"/><path d="M6.5 13.5A6 6 0 1 0 18 18"/></svg>';
+  const docIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg>';
+  const memorableHTML=list.length?`
+    <button class="memorable-row" type="button" data-stat-date="${busiest[0]}">
+      <span class="memorable-icon">${flameIcon}</span>
+      <span class="memorable-text"><small>가장 많이 쓴 날</small><b>${fullDate(busiest[0])} · ${busiest[1]}개</b></span>
+      <span class="stats-chev">›</span>
+    </button>
+    <button class="memorable-row" type="button" data-stat-date="${dateKey(longestEntry.createdAt)}">
+      <span class="memorable-icon">${docIcon}</span>
+      <span class="memorable-text"><small>가장 긴 일기</small><b>${fullDate(dateKey(longestEntry.createdAt))} · ${(longestEntry.text||"").length.toLocaleString()}자</b><span class="memorable-preview">${esc(longestEntry.secret?"비밀 일기":((longestEntry.text||"").trim()||"사진·동영상 기록"))}</span></span>
+      <span class="stats-chev">›</span>
+    </button>`:'<div class="stats-empty">아직 이 기간의 기록이 없어.</div>';
+
+  /* 자주 쓰는 태그 */
+  const tagCount=new Map();
+  list.forEach(e=>{
+    const tags=new Set([...(e.tags||[]),...extractTags(e.text||"")]);
+    tags.forEach(t=>tagCount.set(t,(tagCount.get(t)||0)+1));
+  });
+  const topTags=[...tagCount.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"ko")).slice(0,5);
+  const tagMax=Math.max(1,...topTags.map(([,n])=>n));
+  const tagsHTML=topTags.length?topTags.map(([tag,n])=>`
+    <div class="stats-hrow"><span class="stats-hlabel">${tagChipHTML(tag)}</span><span class="stats-htrack"><i style="width:${Math.round(n/tagMax*100)}%;background:${tagColor(tag)[1]}"></i></span><b>${n}</b></div>`).join("")
+    :'<div class="stats-empty">아직 쓴 태그가 없어.</div>';
+
+  /* 쓰는 시간대와 요일 */
+  const cloudIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.2 12 3.5 3.5 0 0 0 7 18z"/><path d="M8.5 5.5 7 4M12 4V2.5M15.5 5.5 17 4"/></svg>';
+  const starIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7l-5.4 2.9 1.1-6L3.2 9.4l6.1-.8z"/></svg>';
+  const timeBands=[
+    {label:"아침",icon:ICONS.sun,test:h=>h>=6&&h<12},
+    {label:"낮",icon:cloudIcon,test:h=>h>=12&&h<18},
+    {label:"밤",icon:ICONS.moon,test:h=>h>=18},
+    {label:"새벽",icon:starIcon,test:h=>h<6}
+  ].map(band=>({...band,n:list.filter(e=>band.test(new Date(e.createdAt).getHours())).length}));
+  const bandMax=Math.max(1,...timeBands.map(x=>x.n));
+  const weekdayCounts=[0,0,0,0,0,0,0];
+  list.forEach(e=>weekdayCounts[new Date(e.createdAt).getDay()]++);
+  const weekdayMax=Math.max(1,...weekdayCounts);
+  const weekdayBars=weekdayCounts.map((n,i)=>`
+    <div class="stats-bar-col weekday">
+      <span class="stats-bar-value">${n||""}</span>
+      <div class="stats-bar-track"><div class="stats-bar solid" style="height:${n?Math.max(5,Math.round(n/weekdayMax*82)):3}px"></div></div>
+      <span class="stats-bar-label">${DAYS[i]}</span>
+    </div>`).join("");
+
+  /* 남긴 방법: 한 일기를 대표 방법 하나로 분류해 도넛 합계가 일기 수와 맞게 한다. */
+  const methodOf=e=>{
+    const media=e.media||[];
+    if(media.some(m=>m.type==="audio"||m.type==="voice"||String(m.mime||"").startsWith("audio/")))return 3;
+    if(media.some(m=>m.type==="video"))return 2;
+    if(media.length)return 1;
+    return 0;
+  };
+  const methods=["글","사진","동영상","음성 메모"].map((label,i)=>({label,n:list.filter(e=>methodOf(e)===i).length}));
+  const donutR=52,donutC=2*Math.PI*donutR;
+  let donutOffset=0;
+  const donutSegments=list.length?methods.map((m,i)=>{
+    const len=m.n/list.length*donutC;
+    const seg=`<circle class="donut-seg method-${i}" cx="70" cy="70" r="${donutR}" stroke-dasharray="${Math.max(0,len-1.5)} ${donutC-Math.max(0,len-1.5)}" stroke-dashoffset="${-donutOffset}"></circle>`;
+    donutOffset+=len;
+    return seg;
+  }).join(""):`<circle class="donut-empty" cx="70" cy="70" r="${donutR}"></circle>`;
+
+  const seg=[["month","이번 달"],["year","올해"],["all","전체 기간"]]
     .map(([v,label])=>`<button type="button" data-period="${v}" class="${period===v?"sel":""}">${label}</button>`).join("");
-  page.innerHTML=`<div class="page-inner">
-    ${pageHead("돌아보기")}
-    <div class="seg">${seg}</div>
-    <div class="stat-grid">
-      <div class="stat-card"><b>${list.length}</b><span>일기 수</span></div>
-      <div class="stat-card"><b>${days.size}</b><span>쓴 날</span></div>
-      <div class="stat-card"><b>${chars.toLocaleString()}</b><span>글자 수</span></div>
-      <div class="stat-card"><b>${streak}일</b><span>연속 기록</span></div>
+  page.innerHTML=`<div class="page-inner stats-inner">
+    ${pageHead("통계")}
+    <div class="seg stats-seg">${seg}</div>
+    <div class="stat-grid stats-cards-main">
+      <div class="stat-card"><b>${list.length.toLocaleString()}</b><span>일기 수</span></div>
+      <div class="stat-card"><b>${days.size.toLocaleString()}</b><span>쓴 날</span></div>
     </div>
-    <div class="group-label">최근 기록</div>
-    <div class="grass-card"><div class="grass">${grass}</div></div>
-    <div class="group-label">월별 일기</div>
-    <div class="bar-card"><div class="bars">
-      ${months.map(x=>`<div class="bar-col${x.cur?" cur":""}"><span class="n">${x.n||""}</span><div class="bar" style="height:${Math.max(3,Math.round(x.n/maxMonth*112))}px"></div><span class="m">${x.label}</span></div>`).join("")}
-    </div></div>
+    <div class="stat-grid3 stats-cards-sub">
+      <div class="stat-card"><b>${chars.toLocaleString()}</b><span>쓴 글자 수</span></div>
+      <div class="stat-card"><b>${currentStreak.toLocaleString()}<small>일</small></b><span>지금 연속</span></div>
+      <div class="stat-card"><b>${longestStreak.toLocaleString()}<small>일</small></b><span>최장 연속</span></div>
+    </div>
+
+    <div class="stats-section-head"><span>쓴 날</span>${heatYearControl}</div>
+    <div class="stats-card heat-card">
+      <div class="heat-scroll" id="heatScroll">
+        <div class="heat-months" style="--weeks:${heatWeeks}">${monthLabels}</div>
+        <div class="heat-grid" style="--weeks:${heatWeeks}">${heatCells}</div>
+      </div>
+      <div class="heat-legend"><span>적음</span><i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>많음</span></div>
+    </div>
+
+    <div class="stats-section-head">
+      <span>${chartIsDaily?"일별 일기":"월별 일기"}</span>
+      <span class="stats-metric">
+        <button type="button" data-stats-metric="count" class="${statsMetric==="count"?"sel":""}">개수</button>
+        <button type="button" data-stats-metric="chars" class="${statsMetric==="chars"?"sel":""}">글자 수</button>
+      </span>
+    </div>
+    <div class="stats-card"><div class="stats-bars${chartIsDaily?" daily":""}">${chartBars}</div></div>
+
+    <div class="stats-section-head"><span>기억에 남는 날</span></div>
+    <div class="stats-card memorable-card">${memorableHTML}</div>
+
+    <div class="stats-section-head"><span>자주 쓰는 태그</span></div>
+    <div class="stats-card stats-hcard">${tagsHTML}</div>
+
+    <div class="stats-section-head"><span>쓰는 시간대</span></div>
+    <div class="stats-card stats-hcard">
+      ${timeBands.map(band=>`<div class="stats-hrow time"><span class="stats-hlabel"><span class="stats-hicon">${band.icon}</span>${band.label}</span><span class="stats-htrack"><i style="width:${Math.round(band.n/bandMax*100)}%"></i></span><b>${band.n}</b></div>`).join("")}
+      <div class="stats-weekday-label">요일</div>
+      <div class="stats-bars weekday-bars">${weekdayBars}</div>
+    </div>
+
+    <div class="stats-section-head"><span>남긴 방법</span></div>
+    <div class="stats-card donut-card">
+      <div class="donut-wrap">
+        <svg class="donut" viewBox="0 0 140 140" role="img" aria-label="남긴 방법 비율">
+          ${donutSegments}
+        </svg>
+        <div class="donut-center"><b>${list.length.toLocaleString()}</b><span>일기 수</span></div>
+      </div>
+      <div class="donut-legend">
+        ${methods.map((m,i)=>`<div><span class="donut-dot method-${i}"></span><span>${m.label}</span><b>${m.n.toLocaleString()}</b></div>`).join("")}
+      </div>
+    </div>
   </div>`;
   bindBack(page);
   page.querySelectorAll("[data-period]").forEach(b=>b.onclick=()=>renderStats(b.dataset.period,false));
-  const grassEl=page.querySelector(".grass");
-  if(grassEl)grassEl.scrollLeft=grassEl.scrollWidth;
+  page.querySelectorAll("[data-stats-metric]").forEach(b=>b.onclick=()=>{
+    statsMetric=b.dataset.statsMetric;
+    renderStats(period,false);
+  });
+  page.querySelectorAll("[data-heat-year]").forEach(b=>b.onclick=()=>{
+    statsHeatYear=heatYear+Number(b.dataset.heatYear);
+    renderStats(period,false);
+  });
+  page.querySelectorAll("[data-stat-date]").forEach(b=>b.onclick=()=>{
+    calSelected=b.dataset.statDate;
+    const[y,m]=calSelected.split("-").map(Number);
+    calCursor=new Date(y,m-1,1);
+    renderCalendar(true);
+  });
+  const heatScroll=$("#heatScroll",page);
+  if(heatScroll&&heatYear===now.getFullYear())heatScroll.scrollLeft=heatScroll.scrollWidth;
+  if(!show)page.scrollTop=scrollTop;
 }
 
 /* PIN 잠금 (SHA-256 해시만 저장) */
@@ -1162,7 +1444,7 @@ async function createPin(){
 }
 
 /* GitHub 동기화: {folder}/{name}/diary.json + {folder}/{name}/media/{id}.확장자 */
-const isConfigured=()=>!!(config.name&&config.token&&config.repoFullName);
+const isConfigured=()=>!!(config.name&&config.token);
 const dataPath=()=>`${config.folder}/${config.name}/diary.json`;
 function mediaExt(m){
   const fromName=(m.name||"").match(/\.([a-zA-Z0-9]+)$/);
@@ -1293,7 +1575,7 @@ async function pullRemote(silent=false){
     return true;
   }catch(err){
     console.warn(err);
-    if(!silent)toast("동기화에 실패했어. 이름·토큰·레포를 확인해줘.");
+    if(!silent)toast("동기화에 실패했어. 이름·토큰을 확인해줘.");
     return false;
   }finally{
     syncing=false;
@@ -1348,13 +1630,13 @@ async function pushRemote(){
   }
 }
 async function syncNow(){
-  if(!isConfigured()){toast("이름·토큰·레포를 먼저 입력해줘.");return false}
+  if(!isConfigured()){toast("이름·토큰을 먼저 입력해줘.");return false}
   if(syncing)return false;
   toast("동기화 중…");
   const pulled=await pullRemote(true);
   const pushed=await pushRemote();
   if(pulled||pushed)toast("동기화했어.");
-  else toast("동기화에 실패했어. 이름·토큰·레포를 확인해줘.");
+  else toast("동기화에 실패했어. 이름·토큰을 확인해줘.");
   return pulled||pushed;
 }
 let pushTimer=null;
@@ -1436,8 +1718,13 @@ function openChoiceSheet(title,options,current,onPick){
 }
 function themeSwatchesHTML(themeKey,big=false){
   const theme=THEMES[themeKey]||THEMES.plain;
-  const vars=document.body.classList.contains("dark")?theme.dark:theme.light;
-  const colors=[vars["--bg"],vars["--card"],vars["--bubble"],vars["--btn"]];
+  const dark=document.body.classList.contains("dark");
+  const vars=dark?theme.dark:theme.light;
+  const card=dark?BASE_VARS.dark["--card"]:BASE_VARS.light["--card"];
+  /* 스와치는 말풍선 · 답글 말풍선(실제 혼합 비율) · 버튼 색만 */
+  const replyPct=(themeKey==="plain"||themeKey==="mono")?(dark?24:21):(dark?32:34);
+  const reply=`color-mix(in srgb,${vars["--accent"]} ${replyPct}%,${card})`;
+  const colors=[vars["--bubble"],reply,vars["--btn"]];
   return`<span class="theme-swatches${big?" big":""}">${colors.map(c=>`<i style="background:${c}"></i>`).join("")}</span>`;
 }
 function openThemeSheet(){
@@ -1534,15 +1821,15 @@ function renderSettings(show=true){
       <span class="chev">›</span>
     </button>`;
   const syncStatus=isConfigured()
-    ?`연결됨 · ${esc(config.repoFullName)}${lastSyncAt?` · 마지막 동기화 ${fmtTime(lastSyncAt)}`:""}${dirty?" · 아직 올리지 않은 변경이 있어":""}`
-    :"이름·토큰·레포를 입력하면 기기끼리 같은 일기를 볼 수 있어. 토큰은 이 기기에만 저장돼.";
+    ?`연결됨${lastSyncAt?` · 마지막 동기화 ${fmtTime(lastSyncAt)}`:""}${dirty?" · 아직 올리지 않은 변경이 있어":""}`
+    :"이름·토큰을 입력하면 기기끼리 같은 일기를 볼 수 있어. 토큰은 이 기기에만 저장돼.";
   page.innerHTML=`<div class="page-inner">
     ${pageHead("설정")}
 
     <div class="group solo">
       <button class="row" type="button" id="setStats">
         <span class="row-ic">${ICONS.chart}</span>
-        <span class="grow">돌아보기<span class="sub">통계로 한눈에 보기</span></span>
+        <span class="grow">통계<span class="sub">기록을 한눈에 보기</span></span>
         <span class="chev">›</span>
       </button>
     </div>
@@ -1632,11 +1919,6 @@ function renderSettings(show=true){
         <span class="val">${s.weekStart===1?"월요일":"일요일"}</span>
         <span class="chev">›</span>
       </button>
-      <div class="row">
-        <span class="ghost-thumb">${mascotSVG()}</span>
-        <span class="grow">동그라미를 모몽가로<span class="sub">달력의 기록 점을 모몽가로 표시</span></span>
-        ${toggle("setGhostDots",s.ghostDots)}
-      </div>
     </div>
 
     <div class="group-label">개인정보 보호</div>
@@ -1659,8 +1941,6 @@ function renderSettings(show=true){
       <input class="text-input" id="syncName" type="text" placeholder="예: haedo" value="${esc(config.name)}" autocomplete="off">
       <label class="note" for="syncToken" style="margin:0 0 2px">GitHub 토큰</label>
       <input class="text-input" id="syncToken" type="password" placeholder="github_pat_…" value="${esc(config.token)}" autocomplete="off">
-      <label class="note" for="syncRepo" style="margin:0 0 2px">레포 (아이디/레포 이름)</label>
-      <input class="text-input" id="syncRepo" type="text" placeholder="예: haedoz/diary-data" value="${esc(config.repoFullName)}" autocomplete="off">
       <button class="primary-btn" id="syncSave" type="button">저장하고 동기화</button>
       <button class="ghost-btn" id="syncNowBtn" type="button">지금 동기화</button>
       <p class="note" style="margin-top:12px">${syncStatus}</p>
@@ -1724,7 +2004,6 @@ function renderSettings(show=true){
   $("#setWeekStart",page).onclick=()=>openChoiceSheet("캘린더 시작 요일",[
     {value:0,label:"일요일"},{value:1,label:"월요일"}
   ],settings().weekStart,v=>updateSettings({weekStart:Number(v)}));
-  $("#setGhostDots",page).onclick=()=>updateSettings({ghostDots:!settings().ghostDots});
   $("#setPinEnabled",page).onclick=async()=>{
     if(settings().pinEnabled){
       if(await askPin("비밀번호를 입력해줘")){
@@ -1753,8 +2032,7 @@ function renderSettings(show=true){
   const saveSyncConfig=()=>{
     config.name=$("#syncName",page).value.trim();
     config.token=$("#syncToken",page).value.trim();
-    config.repoFullName=$("#syncRepo",page).value.trim()
-      .replace(/^https?:\/\/github\.com\//,"").replace(/\.git$/,"").replace(/^\/+|\/+$/g,"");
+    config.repoFullName=SYNC_REPO;
     if(!config.branch)config.branch="main";
     if(!config.folder)config.folder="shh-diary";
     saveConfig();
@@ -1789,7 +2067,7 @@ function init(){
   $("#plusBtn").onclick=openPlusMenu;
   $("#sendBtn").onclick=submitInput;
   const input=$("#input");
-  input.addEventListener("input",autoGrow);
+  bindTagEditor(input,autoGrow);setEditor(input,"");
   input.addEventListener("keydown",e=>{
     if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();submitInput()}
   });
