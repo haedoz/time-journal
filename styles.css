@@ -804,3 +804,9 @@ img,video{max-width:100%}
 .font-upload-row[disabled]{opacity:.62;cursor:wait}
 .font-upload-row[disabled] .font-upload-pill{background:var(--muted)}
 .font-upload-note{color:var(--muted);font-size:calc(11.5px * var(--font-scale,1));line-height:1.55;margin:0;padding:10px 2px 13px;border-top:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
+
+/* v90: 폰트 목록 (여러 개) */
+.font-row-main{display:flex;align-items:center;gap:13px;flex:1;min-width:0;text-align:left;padding:0;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+.font-delete{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:none;border:0;color:var(--muted);cursor:pointer}
+.font-delete svg{width:19px;height:19px}
+.font-delete:active{background:color-mix(in srgb,var(--pill) 80%,transparent);color:#c0392b}

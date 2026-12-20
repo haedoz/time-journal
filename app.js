@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v88";
+const APP_VERSION="v90";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -20,7 +20,7 @@ const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,
     if(e.touches.length>1&&!inLightbox(e))e.preventDefault();
   },{passive:false});
 })();
-const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=88";
+const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=89";
 const mascotSVG=()=>`<img class="mascot-img" src="${mascotSrc()}" alt="프로필">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
@@ -54,7 +54,7 @@ const ICONS={
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>'
 };
 
-const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"light",theme:"mono",fontFamily:"default",customFont:null,profileImage:"",tagColors:{},pinEnabled:false,pinHash:""};
+const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"light",theme:"mono",fontFamily:"default",customFont:null,customFonts:[],profileImage:"",tagColors:{},pinEnabled:false,pinHash:""};
 let data=loadData();
 const SYNC_REPO="haedoz/diary-data";
 let config=loadJSON(LS.config,{name:"",token:"",repoFullName:SYNC_REPO,branch:"main",folder:"shh-diary"});
@@ -69,16 +69,29 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;st.fontSize=Math.min(19,Math.max(12,Number(st.fontSize)||14));delete st.ghostDots;delete st.bioEnabled;delete st.bioCredId;delete st.credId;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont==="object"){
-        const cf=st.customFont;
-        st.customFont=cf.name?{name:String(cf.name),size:Number(cf.size)||0,type:String(cf.type||""),path:String(cf.path||""),updatedAt:String(cf.updatedAt||""),...(typeof cf.dataUrl==="string"&&cf.dataUrl?{dataUrl:cf.dataUrl}:{})}:null;
-      }else st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(st.design==="thread")st.design="timeline";if(!["chat","card","timeline"].includes(st.design))st.design="chat";st.dark={off:"light",device:"system",always:"dark"}[st.dark]||st.dark;if(!["light","dark","system"].includes(st.dark))st.dark="light";return st})()}}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;st.fontSize=Math.min(19,Math.max(12,Number(st.fontSize)||14));delete st.ghostDots;delete st.bioEnabled;delete st.bioCredId;delete st.credId;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";{const normFont=cf=>(cf&&typeof cf==="object"&&cf.name)?{id:String(cf.id||""),name:String(cf.name),size:Number(cf.size)||0,type:String(cf.type||""),path:String(cf.path||""),updatedAt:String(cf.updatedAt||""),...(typeof cf.dataUrl==="string"&&cf.dataUrl?{dataUrl:cf.dataUrl}:{})}:null;
+      let fonts=(Array.isArray(st.customFonts)?st.customFonts:[]).map(normFont).filter(Boolean);
+      const legacy=normFont(st.customFont);
+      if(legacy&&!fonts.some(f=>(legacy.path&&f.path===legacy.path)||(f.name===legacy.name&&f.updatedAt===legacy.updatedAt&&f.size===legacy.size)))fonts.push(legacy);
+      const seenIds=new Set();
+      fonts=fonts.filter(f=>{
+        if(!f.id){let h=0;const seed=[f.name,f.size,f.updatedAt,f.path].join("|");for(const c of seed)h=((h*31)+c.codePointAt(0))>>>0;f.id="f"+h.toString(36)}
+        f.id=f.id.replace(/[^a-zA-Z0-9_-]/g,"")||"font";
+        if(seenIds.has(f.id))return false;
+        seenIds.add(f.id);return true;
+      });
+      st.customFonts=fonts;
+      if(st.fontFamily==="custom"){const sel=legacy?fonts.find(f=>(legacy.path&&f.path===legacy.path)||(f.name===legacy.name&&f.updatedAt===legacy.updatedAt)):fonts[0];st.fontFamily=sel?sel.id:"default"}
+      if(st.fontFamily!=="default"&&!fonts.some(f=>f.id===st.fontFamily))st.fontFamily="default";
+      st.customFont=fonts.find(f=>f.id===st.fontFamily)||null;}st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(st.design==="thread")st.design="timeline";if(!["chat","card","timeline"].includes(st.design))st.design="chat";st.dark={off:"light",device:"system",always:"dark"}[st.dark]||st.dark;if(!["light","dark","system"].includes(st.dark))st.dark="light";return st})()}}
 function localDataPayload(){
-  const cf=data.settings&&data.settings.customFont;
-  if(!cf||!cf.dataUrl)return data;
+  const st=data.settings||{};
+  const fonts=Array.isArray(st.customFonts)?st.customFonts:[];
+  if(!fonts.some(f=>f&&f.dataUrl)&&!(st.customFont&&st.customFont.dataUrl))return data;
   /* 큰 폰트 dataUrl을 localStorage에 넣으면 일기 저장까지 quota에 막힐 수 있다.
      폰트 본문은 IndexedDB/동기화 레포에 두고, 여기에는 메타데이터만 남긴다. */
-  return{...data,settings:{...data.settings,customFont:{...cf,dataUrl:""}}};
+  const strip=f=>f?{...f,dataUrl:""}:f;
+  return{...data,settings:{...st,customFonts:fonts.map(strip),customFont:strip(st.customFont)}};
 }
 function saveLocal(){
   const ok=store.set(LS.data,JSON.stringify(localDataPayload()));
@@ -282,13 +295,14 @@ const THEMES={
 };
 /* 폰트: 시스템 폰트 스택 + 커스텀 폰트 파일 업로드(기기 IndexedDB + 동기화 레포 별도 파일) */
 const FONTS={
-  default:{label:"기본",stack:'-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif'},
-  rounded:{label:"둥근",stack:'ui-rounded,"SF Pro Rounded","Apple SD Gothic Neo","Noto Sans KR",sans-serif'},
-  myeongjo:{label:"명조",stack:'Georgia,"Apple Myungjo","Noto Serif KR","Nanum Myeongjo",serif'},
-  gothic:{label:"고딕",stack:'"Noto Sans KR","Apple SD Gothic Neo",-apple-system,sans-serif'}
+  default:{label:"기본",stack:'-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif'}
 };
 const CUSTOM_FONT_MAX_BYTES=10*1024*1024;
-let customFontLoadedFor="",customFontLoadingFor="",customFontFace=null,customFontObjectUrl="",fontUploading=false;
+let fontUploading=false;
+const fontFaceCache=new Map(); /* id -> {key,face,url,loading} */
+const fontFamilyName=cf=>`ShhFont-${String(cf&&cf.id||"").replace(/[^a-zA-Z0-9_-]/g,"")}`;
+const customFonts=()=>Array.isArray(settings().customFonts)?settings().customFonts:[];
+const selectedCustomFont=()=>customFonts().find(f=>f.id===settings().fontFamily)||null;
 const customFontKey=cf=>cf?[cf.path||"",cf.name||"",cf.size||"",cf.updatedAt||""].join("|"):"";
 function fontMime(ext){
   return{woff2:"font/woff2",woff:"font/woff",ttf:"font/ttf",otf:"font/otf"}[ext]||"application/octet-stream";
@@ -310,17 +324,30 @@ function fontDbOpen(){
     req.onerror=()=>reject(req.error);
   });
 }
-async function fontDbGet(){
+async function fontDbGet(key="custom"){
   const db=await fontDbOpen();
-  try{return await idbRequest(db.transaction("fonts","readonly").objectStore("fonts").get("custom"))}
+  try{return await idbRequest(db.transaction("fonts","readonly").objectStore("fonts").get(key))}
   finally{db.close()}
 }
-async function fontDbPut(record){
+async function fontDbPut(record,key="custom"){
   const db=await fontDbOpen();
   try{
     await new Promise((resolve,reject)=>{
       const tx=db.transaction("fonts","readwrite");
-      tx.objectStore("fonts").put(record,"custom");
+      tx.objectStore("fonts").put(record,key);
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>reject(tx.error);
+      tx.onabort=()=>reject(tx.error);
+    });
+    return true;
+  }finally{db.close()}
+}
+async function fontDbDelete(key){
+  const db=await fontDbOpen();
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction("fonts","readwrite");
+      tx.objectStore("fonts").delete(key);
       tx.oncomplete=()=>resolve(true);
       tx.onerror=()=>reject(tx.error);
       tx.onabort=()=>reject(tx.error);
@@ -342,55 +369,62 @@ async function fetchCustomFontBlob(cf){
   const ext=(cf.name.match(/\.([a-zA-Z0-9]+)$/)||[])[1]?.toLowerCase()||"";
   return new Blob([bytes],{type:cf.type||fontMime(ext)});
 }
-async function loadCustomFontFace(source,key){
-  const face=new FontFace("ShhCustomFont",`url(${source})`);
-  await face.load();
-  if(customFontFace)document.fonts.delete(customFontFace);
-  document.fonts.add(face);
-  customFontFace=face;
-  customFontLoadedFor=key;
-  applySettings();
-}
-function applyCustomFont(){
-  const cf=settings().customFont;
-  if(!cf)return;
+function ensureFontFace(cf){
+  if(!cf||!cf.id)return Promise.resolve(false);
   const key=customFontKey(cf);
-  if(customFontLoadedFor===key||customFontLoadingFor===key)return;
-  customFontLoadingFor=key;
-  (async()=>{
+  const cached=fontFaceCache.get(cf.id);
+  if(cached&&cached.key===key&&(cached.face||cached.loading))return cached.loading||Promise.resolve(true);
+  const entry={key,face:null,url:"",loading:null};
+  fontFaceCache.set(cf.id,entry);
+  entry.loading=(async()=>{
     try{
       let blob=null;
-      const record=await fontDbGet().catch(()=>null);
+      let record=await fontDbGet(cf.id).catch(()=>null);
+      if(!fontRecordMatches(record,cf)){
+        /* 예전 단일 폰트는 "custom" 키에 저장돼 있다. */
+        const legacy=await fontDbGet("custom").catch(()=>null);
+        if(fontRecordMatches(legacy,cf)){record=legacy;fontDbPut(legacy,cf.id).catch(()=>{})}
+      }
       if(fontRecordMatches(record,cf))blob=record.blob;
       if(!blob&&cf.dataUrl){
         blob=await(await fetch(cf.dataUrl)).blob();
-        fontDbPut({name:cf.name,size:cf.size||blob.size,type:cf.type||blob.type,path:cf.path||"",updatedAt:cf.updatedAt||"",blob}).catch(()=>{});
+        fontDbPut({name:cf.name,size:cf.size||blob.size,type:cf.type||blob.type,path:cf.path||"",updatedAt:cf.updatedAt||"",blob},cf.id).catch(()=>{});
       }
       if(!blob&&cf.path){
         blob=await fetchCustomFontBlob(cf);
-        if(blob)await fontDbPut({name:cf.name,size:cf.size||blob.size,type:cf.type||blob.type,path:cf.path,updatedAt:cf.updatedAt||"",blob}).catch(()=>{});
+        if(blob)await fontDbPut({name:cf.name,size:cf.size||blob.size,type:cf.type||blob.type,path:cf.path,updatedAt:cf.updatedAt||"",blob},cf.id).catch(()=>{});
       }
-      if(!blob||customFontKey(settings().customFont)!==key)return;
+      if(!blob)return false;
       const url=URL.createObjectURL(blob);
       try{
-        await loadCustomFontFace(url,key);
-        if(customFontObjectUrl)URL.revokeObjectURL(customFontObjectUrl);
-        customFontObjectUrl=url;
+        const face=new FontFace(fontFamilyName(cf),`url(${url})`);
+        await face.load();
+        if(entry.face)document.fonts.delete(entry.face);
+        if(entry.url)URL.revokeObjectURL(entry.url);
+        document.fonts.add(face);
+        entry.face=face;entry.url=url;
+        return true;
       }catch(err){
         URL.revokeObjectURL(url);
         throw err;
       }
     }catch(err){
       console.warn(err);
+      return false;
     }finally{
-      if(customFontLoadingFor===key)customFontLoadingFor="";
+      entry.loading=null;
     }
   })();
+  return entry.loading;
+}
+function applyCustomFont(){
+  const cf=selectedCustomFont();
+  if(cf)ensureFontFace(cf);
 }
 function fontStack(){
-  const s=settings();
-  if(s.fontFamily==="custom"&&s.customFont)return `"ShhCustomFont",${FONTS.default.stack}`;
-  return (FONTS[s.fontFamily]||FONTS.default).stack;
+  const cf=selectedCustomFont();
+  if(cf)return `"${fontFamilyName(cf)}",${FONTS.default.stack}`;
+  return FONTS.default.stack;
 }
 function applySettings(){
   const s=settings();
@@ -2278,6 +2312,7 @@ function syncPayload(stripMediaData=false){
   const payload=JSON.parse(JSON.stringify(data));
   if(payload.settings){
     delete payload.settings.bioEnabled;delete payload.settings.bioCredId;delete payload.settings.credId;
+    (payload.settings.customFonts||[]).forEach(f=>{if(f&&f.path)delete f.dataUrl});
     if(payload.settings.customFont&&payload.settings.customFont.path)delete payload.settings.customFont.dataUrl;
   }
   payload.entries.forEach(e=>{
@@ -2395,9 +2430,14 @@ function syncOnResume(){
 /* 백업 / 저장 공간 */
 async function exportBackup(){
   const payload=syncPayload();
-  const cf=payload.settings&&payload.settings.customFont;
-  if(cf&&!cf.dataUrl){
-    const record=await fontDbGet().catch(()=>null);
+  const fonts=(payload.settings&&payload.settings.customFonts)||[];
+  for(const cf of fonts){
+    if(cf.dataUrl)continue;
+    let record=await fontDbGet(cf.id).catch(()=>null);
+    if(!fontRecordMatches(record,cf)){
+      const legacy=await fontDbGet("custom").catch(()=>null);
+      if(fontRecordMatches(legacy,cf))record=legacy;
+    }
     if(fontRecordMatches(record,cf)){
       cf.dataUrl=await new Promise(resolve=>{
         const reader=new FileReader();
@@ -2407,6 +2447,10 @@ async function exportBackup(){
       });
       if(!cf.dataUrl)delete cf.dataUrl;
     }
+  }
+  if(payload.settings){
+    const sel=fonts.find(f=>f.id===payload.settings.fontFamily);
+    payload.settings.customFont=sel||null;
   }
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
   const a=document.createElement("a");
@@ -2442,9 +2486,11 @@ function storageUsage(){
     if(m.type==="video")video+=bytes;else photo+=bytes;
   }));
   const payload=syncPayload();
-  const cf=settings().customFont;
-  const font=cf?(cf.size||(cf.dataUrl?Math.round(cf.dataUrl.length*3/4):0)):0;
-  if(payload.settings&&payload.settings.customFont)delete payload.settings.customFont.dataUrl;
+  const font=customFonts().reduce((sum,cf)=>sum+(cf.size||(cf.dataUrl?Math.round(cf.dataUrl.length*3/4):0)),0);
+  if(payload.settings){
+    (payload.settings.customFonts||[]).forEach(f=>delete f.dataUrl);
+    if(payload.settings.customFont)delete payload.settings.customFont.dataUrl;
+  }
   const diary=new Blob([JSON.stringify(payload)]).size;
   return{photo,video,font,diary,total:photo+video+font+diary};
 }
@@ -2539,8 +2585,8 @@ function readFileDataUrl(file){
     reader.readAsDataURL(file);
   });
 }
-async function uploadCustomFontFile(file,ext){
-  const path=`${config.folder}/${config.name}/fonts/custom-font.${ext}`;
+async function uploadCustomFontFile(file,ext,id){
+  const path=`${config.folder}/${config.name}/fonts/${id}.${ext}`;
   const dataUrl=await readFileDataUrl(file);
   const existing=await githubRequest(path).catch(()=>null);
   const body={
@@ -2552,55 +2598,74 @@ async function uploadCustomFontFile(file,ext){
   await githubRequest(path,{method:"PUT",body});
   return path;
 }
-async function handleFontUpload(file){
-  if(!file||fontUploading)return;
-  const ext=((file.name.match(/\.([a-zA-Z0-9]+)$/)||[])[1]||"").toLowerCase();
-  if(!["woff2","woff","ttf","otf"].includes(ext)){
-    toast("woff2·woff·ttf·otf 폰트만 올릴 수 있어.");
-    return;
-  }
-  if(file.size>CUSTOM_FONT_MAX_BYTES){
-    toast("폰트 파일은 10MB 이하만 올릴 수 있어.");
-    return;
-  }
-  const blob=new Blob([file],{type:fontMime(ext)});
+async function handleFontUpload(files){
+  const list=[...(files||[])].filter(Boolean);
+  if(!list.length||fontUploading)return;
   fontUploading=true;
   refreshSettings();
-  let path="",syncFailed=false;
+  let added=0,failed=0,syncFailed=false,lastId="";
   try{
-    const checkUrl=URL.createObjectURL(blob);
-    try{await new FontFace("ShhCustomFontCheck",`url(${checkUrl})`).load()}
-    finally{URL.revokeObjectURL(checkUrl)}
-    if(isConfigured()){
-      try{path=await uploadCustomFontFile(file,ext)}
-      catch(err){console.warn(err);syncFailed=true}
-    }
-    const meta={name:file.name,size:file.size,type:blob.type,path,updatedAt:new Date().toISOString()};
-    const cached=await fontDbPut({...meta,blob}).catch(()=>false);
-    customFontLoadedFor="";
-    customFontLoadingFor="";
-    updateSettings({customFont:meta,fontFamily:"custom"});
-    if(!cached){
-      const url=URL.createObjectURL(blob);
+    for(const file of list){
+      const ext=((file.name.match(/\.([a-zA-Z0-9]+)$/)||[])[1]||"").toLowerCase();
+      if(!["woff2","woff","ttf","otf"].includes(ext)||file.size>CUSTOM_FONT_MAX_BYTES){failed++;continue}
       try{
-        await loadCustomFontFace(url,customFontKey(meta));
-        if(customFontObjectUrl)URL.revokeObjectURL(customFontObjectUrl);
-        customFontObjectUrl=url;
+        const blob=new Blob([file],{type:fontMime(ext)});
+        const checkUrl=URL.createObjectURL(blob);
+        try{await new FontFace("ShhFontCheck"+Math.random().toString(36).slice(2,8),`url(${checkUrl})`).load()}
+        finally{URL.revokeObjectURL(checkUrl)}
+        const existing=customFonts().find(f=>f.name===file.name&&f.size===file.size);
+        const id=existing?existing.id:"f"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+        let path=existing&&existing.path?existing.path:"";
+        if(isConfigured()){
+          try{path=await uploadCustomFontFile(file,ext,id)}
+          catch(err){console.warn(err);syncFailed=true}
+        }
+        const meta={id,name:file.name,size:file.size,type:blob.type,path,updatedAt:new Date().toISOString()};
+        await fontDbPut({...meta,blob},id).catch(()=>false);
+        fontFaceCache.delete(id);
+        const fonts=existing?customFonts().map(f=>f.id===id?meta:f):[...customFonts(),meta];
+        settings().customFonts=fonts;
+        lastId=id;added++;
+        ensureFontFace(meta);
       }catch(err){
-        URL.revokeObjectURL(url);
-        throw err;
+        console.warn(err);failed++;
       }
     }
-    toast(syncFailed
-      ?"폰트는 이 기기에 적용했어. 동기화 업로드는 실패했어."
-      :cached?"내 폰트를 적용했어.":"폰트를 적용했지만 이 기기에 저장하지 못했어.");
-  }catch(err){
-    console.warn(err);
-    toast("폰트 파일을 읽지 못했어. 다른 파일로 다시 시도해줘.");
+    if(added){
+      const sel=customFonts().find(f=>f.id===lastId)||null;
+      updateSettings({customFonts:customFonts(),customFont:sel,fontFamily:lastId});
+    }
+    if(added&&!failed)toast(syncFailed?"폰트는 이 기기에 추가했어. 동기화 업로드는 실패했어.":added>1?`폰트 ${added}개를 목록에 추가했어.`:"폰트를 목록에 추가했어.");
+    else if(added)toast(`폰트 ${added}개 추가, ${failed}개는 올리지 못했어. (woff2·woff·ttf·otf · 최대 10MB)`);
+    else toast("폰트 파일을 읽지 못했어. woff2·woff·ttf·otf · 최대 10MB 파일로 다시 시도해줘.");
   }finally{
     fontUploading=false;
     refreshSettings();
   }
+}
+function deleteCustomFont(id){
+  const cf=customFonts().find(f=>f.id===id);
+  if(!cf)return;
+  confirmSheet(`'${cf.name}' 폰트를 목록에서 삭제할까?`,async()=>{
+    const fonts=customFonts().filter(f=>f.id!==id);
+    const fontFamily=settings().fontFamily===id?"default":settings().fontFamily;
+    const sel=fonts.find(f=>f.id===fontFamily)||null;
+    updateSettings({customFonts:fonts,customFont:sel,fontFamily});
+    const cached=fontFaceCache.get(id);
+    if(cached){
+      if(cached.face)document.fonts.delete(cached.face);
+      if(cached.url)URL.revokeObjectURL(cached.url);
+      fontFaceCache.delete(id);
+    }
+    fontDbDelete(id).catch(()=>{});
+    if(cf.path&&isConfigured()){
+      try{
+        const existing=await githubRequest(cf.path).catch(()=>null);
+        if(existing&&existing.sha)await githubRequest(cf.path,{method:"DELETE",body:{message:"일기 폰트 삭제",sha:existing.sha,branch:config.branch}});
+      }catch(err){console.warn(err)}
+    }
+    toast("폰트를 삭제했어.");
+  });
 }
 function homeDesignPreview(kind){
   const day=`<div class="pv-day">${new Date().getMonth()+1}월 ${new Date().getDate()}일 (${DAYS[new Date().getDay()]})</div>`;
@@ -2634,24 +2699,30 @@ function renderSettings(show=true){
     ["fab","+로 쓰기",`<div class="pv-bubble blank" style="width:72%"></div><div class="pv-bubble blank" style="width:55%"></div><div class="mini-fab">+</div>`],
     ["inline","아래 칸에 바로 쓰기",`<div class="pv-bubble blank" style="width:72%"></div><div class="pv-bubble blank" style="width:55%"></div><div class="pv-input"><span>+</span><i></i>${ICONS.mic}</div>`]
   ];
-  const customFontSub=s.customFont
-    ?[s.customFont.name,s.customFont.size?fmtBytes(s.customFont.size):"",s.customFont.path?"동기화됨":"이 기기에 저장"].filter(Boolean).join(" · ")
-    :"";
+  customFonts().forEach(cf=>ensureFontFace(cf)); /* 목록 미리보기용 */
   const fontRows=Object.entries(FONTS).map(([key,font])=>`
     <button class="row font-row${s.fontFamily===key?" sel":""}" type="button" data-font="${key}">
       <span class="font-sample" style="font-family:${font.stack}">가</span>
       <span class="grow"><span class="font-row-title">${esc(font.label)}</span><span class="font-preview-line" style="font-family:${font.stack}">오늘의 일기 Aa 123</span></span>${mark(s.fontFamily===key)}
     </button>`).join("")
-    +(s.customFont?`<button class="row font-row custom-font-row${s.fontFamily==="custom"?" sel":""}" type="button" data-font="custom">
-      <span class="font-sample" style="font-family:'ShhCustomFont',${FONTS.default.stack}">가</span>
-      <span class="grow"><span class="font-row-title">내 폰트</span><span class="sub">${esc(customFontSub)}</span><span class="font-preview-line" style="font-family:'ShhCustomFont',${FONTS.default.stack}">오늘의 일기 Aa 123</span></span>${mark(s.fontFamily==="custom")}
-    </button>`:"")
+    +customFonts().map(cf=>{
+      const sub=[cf.size?fmtBytes(cf.size):"",cf.path?"동기화됨":"이 기기에 저장"].filter(Boolean).join(" · ");
+      const fam=`'${fontFamilyName(cf)}',${FONTS.default.stack}`;
+      const title=cf.name.replace(/\.(woff2|woff|ttf|otf)$/i,"");
+      return`<div class="row font-row custom-font-row${s.fontFamily===cf.id?" sel":""}">
+      <button class="font-row-main" type="button" data-font="${esc(cf.id)}">
+        <span class="font-sample" style="font-family:${fam}">가</span>
+        <span class="grow"><span class="font-row-title">${esc(title)}</span><span class="sub">${esc(cf.name)}${sub?" · "+esc(sub):""}</span><span class="font-preview-line" style="font-family:${fam}">오늘의 일기 Aa 123</span></span>${mark(s.fontFamily===cf.id)}
+      </button>
+      <button class="font-delete" type="button" data-font-delete="${esc(cf.id)}" aria-label="${esc(cf.name)} 삭제">${ICONS.trash}</button>
+    </div>`;
+    }).join("")
     +`<button class="row font-upload-row" type="button" id="fontUpload"${fontUploading?" disabled":""}>
       <span class="font-upload-ic">${ICONS.upload}</span>
-      <span class="grow"><span class="font-row-title">${s.customFont?"다른 폰트로 바꾸기":"내 폰트 업로드"}</span><span class="sub">woff2 · woff · ttf · otf · 최대 10MB</span></span>
+      <span class="grow"><span class="font-row-title">폰트 추가</span><span class="sub">여러 개 선택 가능 · woff2 · woff · ttf · otf · 개당 최대 10MB</span></span>
       <span class="font-upload-pill">${fontUploading?"올리는 중":"파일 선택"}</span>
     </button>
-    <p class="font-upload-note">큰 폰트는 localStorage에 넣지 않고 이 기기 저장소에 따로 보관해. 동기화를 켜면 비공개 레포에도 올라가서 다른 기기에서 받아와.</p>`;
+    <p class="font-upload-note">추가한 폰트는 목록에 쌓이고, 눌러서 바꿀 수 있어. 큰 폰트는 localStorage에 넣지 않고 이 기기 저장소에 따로 보관해. 동기화를 켜면 비공개 레포에도 올라가서 다른 기기에서 받아와.</p>`;
   const syncStatus=syncStatusText();
   page.innerHTML=`<div class="page-inner">
     ${pageHead("설정")}
@@ -2838,7 +2909,11 @@ function renderSettings(show=true){
     applySettings();
   });
   range.addEventListener("change",()=>{markDirty();renderHome(false)});
-  page.querySelectorAll("[data-font]").forEach(b=>b.onclick=()=>updateSettings({fontFamily:b.dataset.font}));
+  page.querySelectorAll("[data-font]").forEach(b=>b.onclick=()=>{
+    const id=b.dataset.font;
+    updateSettings({fontFamily:id,customFont:customFonts().find(f=>f.id===id)||null});
+  });
+  page.querySelectorAll("[data-font-delete]").forEach(b=>b.onclick=()=>deleteCustomFont(b.dataset.fontDelete));
   $("#fontUpload",page).onclick=()=>$("#fontPicker").click();
   $("#setLanguage",page).onclick=()=>openChoiceSheet("언어",[
     {value:"device",label:"기기 설정과 같게"}
@@ -3022,7 +3097,7 @@ function init(){
   bindPicker("#filePicker",attachFiles);
   bindPicker("#cameraPicker",attachFiles);
   bindPicker("#profilePicker",files=>handleProfileImage(files[0]));
-  bindPicker("#fontPicker",files=>handleFontUpload(files[0]));
+  bindPicker("#fontPicker",files=>handleFontUpload(files));
   bindPicker("#backupPicker",files=>restoreBackup(files[0]));
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){$("#micBtn").classList.add("off");$("#micBtn").title="이 브라우저는 음성 입력을 지원하지 않아"}
