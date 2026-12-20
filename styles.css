@@ -526,17 +526,23 @@ body.dark .bubble .reply-quote,body.dark .reply-media .reply-quote{color:color-m
 #composeInput,.input-pill #input{font:inherit;font-size:16px;letter-spacing:normal;word-spacing:normal;text-align:left;white-space:pre-wrap;word-break:break-word}
 .input-pill #input{flex:1;outline:none;color:inherit;max-height:100px;overflow-y:auto;padding:6px 0;line-height:1.35;min-width:0}
 .input-pill #input.is-empty::before{content:attr(data-placeholder);color:var(--muted);pointer-events:none}
-.tag-pill{display:inline-flex;align-items:center;gap:2px;background:none;color:var(--tag-fg);padding:0;margin:0 1px;font-size:.85em;font-weight:600;line-height:inherit;vertical-align:baseline;white-space:nowrap;user-select:none;-webkit-user-select:none}
+.tag-pill{display:inline-flex;align-items:center;gap:2px;background:none;color:var(--tag-fg);padding:0;margin:0 1px;font-size:.85em;font-weight:400;line-height:inherit;vertical-align:baseline;white-space:nowrap;user-select:none;-webkit-user-select:none}
 body.dark .tag-pill{color:color-mix(in srgb,var(--tag-fg) 45%,#fff)}
 .tag-pill .tag-x{color:inherit;opacity:.55;font-size:11px;line-height:1;padding:0 0 0 1px;display:grid;place-items:center}
-.tag-chip{background:none;color:var(--tag-fg);border:0;font-weight:600;font-size:13px;padding:4px 2px}
+.tag-chip{background:none;color:var(--tag-fg);border:0;font-weight:400;font-size:13px;padding:4px 2px}
 body.dark .tag-chip{color:color-mix(in srgb,var(--tag-fg) 45%,#fff)}
 
 /* 검색 태그 고정 + 선택 표시 */
 .search-sticky{position:sticky;top:calc(env(safe-area-inset-top) * -1);z-index:5;background:var(--bg);padding:8px 0 10px;margin:-8px 0 0}
 .search-tag-label{margin:14px 4px 8px}
 .tag-chip{transition:background .15s,color .15s,box-shadow .15s}
-.tag-chip.selected{font-weight:800;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+/* v46: 선택 태그는 밑줄 대신 둥근 알약 배경, 전체 버튼 */
+.tag-chips{gap:6px 6px}
+.tag-chip{border-radius:999px;padding:6px 11px}
+.tag-chip.selected{background:var(--tag-bg);font-weight:400;text-decoration:none}
+body.dark .tag-chip.selected{background:color-mix(in srgb,var(--tag-bg) 32%,var(--card))}
+.tag-chip.tag-all{color:var(--muted)}
+.tag-chip.tag-all.selected{background:var(--ink);color:var(--bg)}
 
 /* v35: 답글 배경은 모든 테마에서 회색 고정, 인용 아이콘은 이모지 대신 SVG */
 .entry-row.is-reply .bubble,.home.design-card .entry-row.is-reply .bubble,.home.design-bigcard .entry-row.is-reply .bubble{background:#e6e6e8}
@@ -576,10 +582,13 @@ body.dark .entry-stack .reply-quote{color:color-mix(in srgb,var(--accent) 78%,va
 .tag-color-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:4px 0 8px}
 .tag-color-opt{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;border-radius:18px;background:var(--card);border:1.5px solid transparent;font-size:12.5px;color:var(--ink)}
 .tag-color-opt.sel{border-color:var(--accent)}
-.tag-color-swatch{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font-weight:800;font-size:17px}
+.tag-color-swatch{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font-weight:400;font-size:17px}
 .tag-color-check{position:absolute;top:6px;right:9px;font-size:12px;font-weight:800;color:var(--accent)}
-.tag-color-dot{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-weight:800;flex:none}
+.tag-color-dot{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-weight:400;flex:none}
 
 /* v45: 답글 배경 밝은 회색 확정 — 테마별 규칙보다 우선 */
 body[data-theme] .entry-row.is-reply .bubble,body[data-theme] .home.design-card .entry-row.is-reply .bubble,body[data-theme] .home.design-bigcard .entry-row.is-reply .bubble{background:#e6e6e8}
 body.dark[data-theme] .entry-row.is-reply .bubble,body.dark[data-theme] .home.design-card .entry-row.is-reply .bubble,body.dark[data-theme] .home.design-bigcard .entry-row.is-reply .bubble{background:#45474d}
+
+/* v48: 태그 글씨는 얇게 */
+.tag-pill,.tag-chip,.tag-chip.selected,.tag-chip.tag-all,.tag-chip.tag-all.selected{font-weight:400}

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v45";
+const APP_VERSION="v48";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -67,7 +67,7 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(!["cream","sage","sky","lavender","peach","yellow","red","orange","mono"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}return st})()}}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}return st})()}}
 function saveLocal(){try{store.set(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}store.set(LS.dirty,dirty?"1":"0");if(remoteSha)store.set(LS.sha,remoteSha)}
 function saveConfig(){store.set(LS.config,JSON.stringify(config))}
 function markDirty(){dataRev++;dirty=true;if(syncState!=="syncing")syncState="pending";saveLocal();schedulePush();updateSyncStatusUI()}
@@ -134,7 +134,7 @@ function openTagColorsSheet(){
     ${tags.length?`<div class="group" style="padding:2px 17px">
       ${tags.map(([t,n])=>{const[bg,fg]=tagColor(t);const custom=settings().tagColors&&Object.prototype.hasOwnProperty.call(settings().tagColors,t);return`<button class="row" type="button" data-tag-color-row="${esc(t)}">
         <span class="tag-color-dot" style="background:${bg};color:${fg}">#</span>
-        <span class="grow" style="color:${fg};font-weight:600">#${esc(t)}<span class="sub">${n}개${custom?" · 지정한 색":""}</span></span>
+        <span class="grow" style="color:${fg};font-weight:400">#${esc(t)}<span class="sub">${n}개${custom?" · 지정한 색":""}</span></span>
         <span class="chev">›</span>
       </button>`}).join("")}
     </div>`:'<div class="empty">아직 태그가 없어. 일기에 #태그를 쓰면 여기에서 색을 정할 수 있어.</div>'}`);
@@ -223,6 +223,15 @@ const BASE_VARS={
   dark:{"--bg":"#202327","--card":"#2a2d33","--pill":"#2e3138","--ink":"#e8e6e1","--muted":"#a7a49d","--line":"#3a3d44"}
 };
 const THEMES={
+  mono:{label:"모노",
+    light:{"--accent":"#141414","--bubble":"#ffffff","--btn":"#141414"},
+    dark:{"--accent":"#ececec","--bubble":"#2e3138","--btn":"#ececec"}},
+  peach:{label:"복숭아",
+    light:{"--accent":"#c47d78","--bubble":"#f9dfdc","--btn":"#b96f6a"},
+    dark:{"--accent":"#e2aaa5","--bubble":"#4d3436","--btn":"#e2aaa5"}},
+  orange:{label:"오렌지",
+    light:{"--accent":"#c0732f","--bubble":"#fbe0c3","--btn":"#b26828"},
+    dark:{"--accent":"#eab078","--bubble":"#4f3824","--btn":"#eab078"}},
   cream:{label:"크림",
     light:{"--accent":"#a98a56","--bubble":"#f7ead2","--btn":"#9c7d4c"},
     dark:{"--accent":"#d8bd84","--bubble":"#4a3f2d","--btn":"#d8bd84"}},
@@ -234,22 +243,7 @@ const THEMES={
     dark:{"--accent":"#9fc3e2","--bubble":"#2e4254","--btn":"#9fc3e2"}},
   lavender:{label:"라벤더",
     light:{"--accent":"#8674ad","--bubble":"#e7def5","--btn":"#7967a0"},
-    dark:{"--accent":"#c2aede","--bubble":"#403653","--btn":"#c2aede"}},
-  peach:{label:"복숭아",
-    light:{"--accent":"#c47d78","--bubble":"#f9dfdc","--btn":"#b96f6a"},
-    dark:{"--accent":"#e2aaa5","--bubble":"#4d3436","--btn":"#e2aaa5"}},
-  yellow:{label:"노랑",
-    light:{"--accent":"#b58a1f","--bubble":"#f8e7a1","--btn":"#a87f1c"},
-    dark:{"--accent":"#e3c86f","--bubble":"#4d4429","--btn":"#e3c86f"}},
-  red:{label:"빨강",
-    light:{"--accent":"#b94f4a","--bubble":"#f6d7d4","--btn":"#aa4541"},
-    dark:{"--accent":"#e6a19c","--bubble":"#4d2f2e","--btn":"#e6a19c"}},
-  orange:{label:"주황",
-    light:{"--accent":"#c0732f","--bubble":"#fbe0c3","--btn":"#b26828"},
-    dark:{"--accent":"#eab078","--bubble":"#4f3824","--btn":"#eab078"}},
-  mono:{label:"모노",
-    light:{"--accent":"#141414","--bubble":"#ffffff","--btn":"#141414"},
-    dark:{"--accent":"#ececec","--bubble":"#2e3138","--btn":"#ececec"}}
+    dark:{"--accent":"#c2aede","--bubble":"#403653","--btn":"#c2aede"}}
 };
 /* 폰트: 시스템 폰트 스택 + 커스텀 폰트 파일 업로드(설정에 저장돼 동기화됨) */
 const FONTS={
@@ -1124,7 +1118,9 @@ function saveRecentSearch(q){
   store.set(LS.recent,JSON.stringify(list));
 }
 let selectedSearchTags=new Set();
+let searchShowAll=false;
 function renderSearch(query="",show=true){
+  searchShowAll=false;
   const page=show?showPage("searchPage"):$("#searchPage");
   page.innerHTML=`<div class="page-inner">
     <div class="search-sticky">
@@ -1146,8 +1142,11 @@ function renderSearch(query="",show=true){
     data.entries.forEach(e=>(e.tags||[]).forEach(t=>tagCount.set(t,(tagCount.get(t)||0)+1)));
     selectedSearchTags=new Set([...selectedSearchTags].filter(t=>tagCount.has(t)));
     const tags=[...tagCount.entries()].sort((a,b)=>b[1]-a[1]).map(([t])=>t);
+    const allOn=!selectedSearchTags.size;
     tagsBox.innerHTML=tags.length?`<div class="section-label search-tag-label">태그 <span class="search-tag-hint">길게 누르면 색상 변경</span></div>
-      <div class="tag-chips">${tags.map(t=>{const[bg,fg]=tagColor(t);const on=selectedSearchTags.has(t);return `<button class="tag-chip${on?" selected":""}" type="button" data-tag="${esc(t)}" aria-pressed="${on}" style="--tag-bg:${bg};--tag-fg:${fg}">${on?"✓ ":""}#${esc(t)}</button>`}).join("")}</div>`:"";
+      <div class="tag-chips"><button class="tag-chip tag-all${allOn?" selected":""}" type="button" data-tag-all aria-pressed="${allOn}">전체</button>${tags.map(t=>{const[bg,fg]=tagColor(t);const on=selectedSearchTags.has(t);return `<button class="tag-chip${on?" selected":""}" type="button" data-tag="${esc(t)}" aria-pressed="${on}" style="--tag-bg:${bg};--tag-fg:${fg}">${on?"✓ ":""}#${esc(t)}</button>`}).join("")}</div>`:"";
+    const allBtn=tagsBox.querySelector("[data-tag-all]");
+    if(allBtn)allBtn.onclick=()=>{selectedSearchTags.clear();searchShowAll=true;input.value="";run("");};
     tagsBox.querySelectorAll("[data-tag]").forEach(b=>{
       let pressTimer=null,longPressed=false;
       const cancelPress=()=>{if(pressTimer)clearTimeout(pressTimer);pressTimer=null};
@@ -1161,12 +1160,13 @@ function renderSearch(query="",show=true){
       b.onclick=()=>{
       if(longPressed){longPressed=false;return}
       const t=b.dataset.tag;
+      searchShowAll=false;
       if(selectedSearchTags.has(t))selectedSearchTags.delete(t);
       else{selectedSearchTags.add(t);saveRecentSearch("#"+t)}
       run(input.value);
       };
     });
-    if(!q&&!selectedSearchTags.size){
+    if(!q&&!selectedSearchTags.size&&!searchShowAll){
       const recent=recentSearches();
       body.innerHTML=`
         ${recent.length?`<div class="section-label">최근 검색</div>
@@ -1191,7 +1191,7 @@ function renderSearch(query="",show=true){
       body.innerHTML=`<div class="search-results">${hits.length?html:'<div class="empty">검색 결과가 없어.</div>'}</div>`;
     }
     body.querySelectorAll("[data-recent]").forEach(b=>b.onclick=()=>{
-      input.value=b.dataset.recent;run(input.value);
+      searchShowAll=false;input.value=b.dataset.recent;run(input.value);
     });
     body.querySelectorAll("[data-del-recent]").forEach(b=>b.onclick=()=>{
       store.set(LS.recent,JSON.stringify(recentSearches().filter(x=>x!==b.dataset.delRecent)));
@@ -1200,13 +1200,14 @@ function renderSearch(query="",show=true){
     bindEntryRows(body);
   };
   let timer;
-  input.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>run(input.value),180)});
+  input.addEventListener("input",()=>{searchShowAll=false;clearTimeout(timer);timer=setTimeout(()=>run(input.value),180)});
   input.addEventListener("keydown",e=>{
     if(e.key==="Enter"&&!e.isComposing){saveRecentSearch(input.value);run(input.value)}
   });
   run(query);
   if(show)setTimeout(()=>input.focus(),60);
 }
+let statsPeriod="all",statsMetric="count",statsHeatYear=null;
 function renderStats(period=statsPeriod,show=true){
   statsPeriod=period;
   const page=show?showPage("statsPage"):$("#statsPage");
