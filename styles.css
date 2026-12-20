@@ -1058,3 +1058,6 @@ body.kb-open .composer{padding-bottom:2px}
   body.write-fab .home{padding-bottom:124px}
   .composer{width:100%;padding-left:28px;padding-right:28px}
 }
+
+/* v112: 전송 버튼 화살표 크게 */
+.send-btn svg{width:20px;height:20px;display:block}

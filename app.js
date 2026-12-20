@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v111";
+const APP_VERSION="v112";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -3336,7 +3336,7 @@ function syncComposerToKeyboard(){
      예전처럼 rect 차이(delta)를 누적하면 스크롤·애니메이션 중 오차가 쌓여
      입력 바가 키보드 위로 붕 떴다. */
   const kbHeight=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
-  const kbInset=Math.max(0,window.innerHeight-vv.height);
+  const kbInset=Math.max(0,kbInsetNow(vv));
   const kbOpen=kbInset>80;
   document.body.classList.toggle("kb-open",kbOpen);
   /* 작성 화면: 100dvh 고정이라 하단 툴바가 키보드+액세서리 바(∧∨✓) 뒤에 숨는다.
@@ -3371,7 +3371,7 @@ function syncComposerToKeyboard(){
      kbHeight(=kbInset-offsetTop)+6이어야 한다. kbInset만큼 넣으면
      문서 맨 아래까지 스크롤했을 때 입력창과 액세서리 바 사이에
      offsetTop만큼 빈 공간이 그대로 보인다(v109 증상). */
-  if(app)app.style.paddingBottom=(Math.max(0,kbHeight)+6)+"px";
+  if(app)app.style.paddingBottom=(kbInset+6)+"px";
   /* 키보드 높이가 바뀔 때 다시 맞추고, 그 뒤 잠깐(settle 구간) 동안은
      offsetTop만 바뀌어도(iOS가 포커스된 입력창을 보이려고 뒤늦게
      자동 스크롤하는 경우) 다시 맞춘다. 예전에는 kbInset이 그대로면
@@ -3391,7 +3391,7 @@ function composerDocBottom(el){
   while(node){y+=node.offsetTop||0;node=node.offsetParent}
   return y+el.offsetHeight;
 }
-/* v111: 계산식으로 스크롤 위치를 정하면 iOS가 뒤늦게 자동 스크롤해
+/* v112: 계산식으로 스크롤 위치를 정하면 iOS가 뒤늦게 자동 스크롤해
    입력창과 액세서리 바 사이에 빈 공간이 남았다(v109·v110 증상).
    그래서 실제 화면 위치(getBoundingClientRect)를 재서 보정하는
    폐루프 방식으로 바꾼다. 측정 모델이 틀려도 결과가 수렴한다.
@@ -3403,18 +3403,40 @@ function composerDocBottom(el){
      강제로 끌어내리지 않기 위해서다.
    - 스크롤을 더 올릴 수 없는데도(글이 짧음) 빈 공간이 남으면
      입력창 위 여백으로 밀어 액세서리 바에 붙인다. */
+
+/* v112: iOS에서 getBoundingClientRect 좌표계와 visualViewport 좌표계가
+   offsetTop만큼 어긋나, gap 계산이 음수가 되어 보정이 전혀 안 먹었다
+   (v109~v112에서 빈 공간이 그대로였던 원인). fixed top:0 프로브의
+   rect.top으로 좌표계 차이를 실측해 목표 위치를 보정한다.
+   또 innerHeight가 키보드와 함께 줄어드는 환경에서는 kbInset이 0이
+   되므로, 키보드 없을 때의 visualViewport 높이를 기준값으로 잡는다. */
+let vvBaseHeight=0,kbProbe=null;
+function kbInsetNow(vv){
+  const ae=document.activeElement;
+  const editing=ae&&(ae.isContentEditable||/INPUT|TEXTAREA/.test(ae.tagName));
+  if(!editing)vvBaseHeight=vv.height;
+  else if(vv.height>vvBaseHeight)vvBaseHeight=vv.height;
+  return Math.max(window.innerHeight-vv.height,vvBaseHeight-vv.height);
+}
+function visualBottomInRectCoords(vv){
+  if(!kbProbe){
+    kbProbe=document.createElement("div");
+    kbProbe.style.cssText="position:fixed;top:0;left:0;width:1px;height:1px;pointer-events:none;visibility:hidden";
+    document.body.appendChild(kbProbe);
+  }
+  return vv.height-kbProbe.getBoundingClientRect().top;
+}
 function alignComposerAboveKeyboard(){
   const vv=window.visualViewport,el=$("#composer");
   if(!vv||!el||el.classList.contains("hidden"))return;
   if(!el.contains(document.activeElement))return;
-  const kbInset=Math.max(0,window.innerHeight-vv.height);
+  const kbInset=Math.max(0,kbInsetNow(vv));
   if(kbInset<=80)return;
   const app=$("#app");
-  const kbHeight=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
-  const pad=(kbHeight+6)+"px";
+  const pad=(kbInset+6)+"px";
   if(app&&app.style.paddingBottom!==pad)app.style.paddingBottom=pad;
   const rect=el.getBoundingClientRect();
-  const gap=(vv.height-6)-rect.bottom;
+  const gap=(visualBottomInRectCoords(vv)-6)-rect.bottom;
   if(gap>1){
     const canScrollUp=Math.min(gap,window.scrollY);
     if(canScrollUp>0)window.scrollBy(0,-canScrollUp);
@@ -3438,7 +3460,7 @@ function composerWatchLoop(){
   const vv=window.visualViewport,el=$("#composer");
   if(!vv||!el||el.classList.contains("hidden"))return;
   if(!el.contains(document.activeElement))return;
-  const kbInset=Math.max(0,window.innerHeight-vv.height);
+  const kbInset=Math.max(0,kbInsetNow(vv));
   if(kbInset<=80)return;
   alignComposerAboveKeyboard();
   composerLoopRaf=requestAnimationFrame(composerWatchLoop);
