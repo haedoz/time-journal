@@ -32,7 +32,7 @@ body.dark .check.on{color:#191919}
 /* 답장 말풍선: 들여쓰기만큼 너비를 줄여 시간 표시가 밀리지 않게, 왼쪽 위 모서리만 살짝 각지게 */
 .entry-row.is-reply .bubble{border:0;max-width:calc(82% - var(--depth)*var(--indent-step));border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.03)}
 .reply-quote{background:color-mix(in srgb,var(--bg) 55%,var(--card));border-radius:9px;padding:5px 8px;margin-bottom:6px;color:color-mix(in srgb,var(--muted) 88%,var(--ink));font-size:.86em;line-height:1.45;white-space:pre-wrap;word-break:break-word}
-.reply-quote::before{content:"↩ ";opacity:.75}
+.reply-quote::before{content:""}
 .reply-media{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
 .reply-media .reply-quote{background:var(--card);margin-bottom:0;max-width:100%}
 /* 연결선: 위 글에서 내려와 답장 말풍선 쪽으로 꺾이는 ㄱ자 선 (들여쓰기 여백 안에 위치) */
@@ -542,3 +542,25 @@ body.dark .tag-chip{color:color-mix(in srgb,var(--tag-fg) 45%,#fff)}
 .search-tag-label{margin:14px 4px 8px}
 .tag-chip{transition:background .15s,color .15s,box-shadow .15s}
 .tag-chip.selected{font-weight:800;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+
+/* v35: 답글 배경은 모든 테마에서 회색 고정, 인용 아이콘은 이모지 대신 SVG */
+.entry-row.is-reply .bubble,.home.design-card .entry-row.is-reply .bubble,.home.design-bigcard .entry-row.is-reply .bubble{background:#c9c9c9}
+body.dark .entry-row.is-reply .bubble,body.dark .home.design-card .entry-row.is-reply .bubble,body.dark .home.design-bigcard .entry-row.is-reply .bubble{background:#58595d}
+.reply-quote::before{content:""}
+.bubble .reply-quote,.reply-media .reply-quote{display:flex;align-items:center;gap:4px}
+.reply-quote svg{width:13px;height:13px;flex:none}
+.reply-quote-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
+
+/* v36: 모바일 길게 누르기 — 텍스트 선택 방지 + 맥과 같은 작은 메뉴 */
+.entry-row,.entry-row .bubble,.entry-row .collage,.ctx-backdrop,.ctx-card,.ctx-card button{
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+}
+.ctx-card{
+  position:fixed;width:212px;max-width:calc(100vw - 20px);box-sizing:border-box;
+  border:0;border-radius:20px;padding:6px;font-size:14px;
+}
+.ctx-card button{
+  display:flex;align-items:center;gap:11px;width:100%;text-align:left;
+  padding:9px 12px;font-size:14px;line-height:1.25;border-radius:13px;
+}
+.ctx-card svg{width:19px;height:19px;flex:none}

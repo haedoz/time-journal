@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v34";
+const APP_VERSION="v36";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -269,7 +269,7 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null}={})
   /* 답장은 원글보다 한 단계 들여쓰기(tab). 중첩 답장은 단계별로 더 들어가되 최대 3단계까지만. */
   const d=depth==null?(parent?1:0):depth;
   const indent=Math.min(d,3);
-  const quote=parent?`<div class="reply-quote">${esc(parent.secret?"비밀 일기":(parent.text||"사진").slice(0,80))}</div>`:"";
+  const quote=parent?`<div class="reply-quote">${ICONS.reply}<span class="reply-quote-text">${esc(parent.secret?"비밀 일기":(parent.text||"사진").slice(0,80))}</span></div>`:"";
   const line=parent&&settings().replyLine&&(lineAbove||prevId===parent.id)?`<div class="reply-line" aria-hidden="true"></div>`:"";
   let body;
   if(e.secret)body=`<div class="bubble secret-bubble">${ICONS.lock}<span>비밀 일기 · 눌러서 보기</span></div>`;
@@ -417,7 +417,7 @@ function openLightbox(entry,startIndex=0){
 function bindEntryRows(root){
   root.querySelectorAll(".entry-row").forEach(row=>{
     const id=row.dataset.id;let timer=null,long=false;
-    row.addEventListener("pointerdown",()=>{long=false;timer=setTimeout(()=>{long=true;if(!selecting)openContextMenu(id)},480)});
+    row.addEventListener("pointerdown",()=>{long=false;timer=setTimeout(()=>{long=true;if(!selecting)openContextMenu(id,row)},480)});
     ["pointerup","pointerleave","pointercancel"].forEach(ev=>row.addEventListener(ev,()=>clearTimeout(timer)));
     row.addEventListener("contextmenu",e=>{e.preventDefault();if(!selecting)openContextMenu(id,row)});
     row.addEventListener("click",e=>{
@@ -746,6 +746,7 @@ async function copyEntryText(e){
 }
 function openContextMenu(id,anchor){
   const e=entryById(id);if(!e)return;
+  window.getSelection()?.removeAllRanges();
   closeContextMenu();
   const wrap=document.createElement("div");
   wrap.className="ctx-backdrop";wrap.id="ctxMenu";
@@ -762,9 +763,10 @@ function openContextMenu(id,anchor){
   const card=wrap.querySelector(".ctx-card");
   if(anchor&&card){
     const r=anchor.getBoundingClientRect(),cw=card.offsetWidth,ch=card.offsetHeight;
-    const left=Math.max(10,Math.min(r.left,window.innerWidth-cw-10));
+    const vw=window.visualViewport?.width||window.innerWidth,vh=window.visualViewport?.height||window.innerHeight;
+    const left=Math.max(10,Math.min(r.left,vw-cw-10));
     let top=r.bottom+8;
-    if(top+ch>window.innerHeight-12)top=Math.max(10,r.top-ch-8);
+    if(top+ch>vh-12)top=Math.max(10,Math.min(r.top-ch-8,vh-ch-10));
     card.style.left=left+"px";card.style.top=top+"px";
   }
   wrap.addEventListener("pointerdown",ev=>{if(ev.target===wrap)closeContextMenu()});
@@ -1720,10 +1722,8 @@ function themeSwatchesHTML(themeKey,big=false){
   const theme=THEMES[themeKey]||THEMES.plain;
   const dark=document.body.classList.contains("dark");
   const vars=dark?theme.dark:theme.light;
-  const card=dark?BASE_VARS.dark["--card"]:BASE_VARS.light["--card"];
-  /* 스와치는 말풍선 · 답글 말풍선(실제 혼합 비율) · 버튼 색만 */
-  const replyPct=(themeKey==="plain"||themeKey==="mono")?(dark?24:21):(dark?32:34);
-  const reply=`color-mix(in srgb,${vars["--accent"]} ${replyPct}%,${card})`;
+  /* 스와치는 말풍선 · 답글 말풍선(모든 테마 회색 고정) · 버튼 색만 */
+  const reply=dark?"#58595d":"#c9c9c9";
   const colors=[vars["--bubble"],reply,vars["--btn"]];
   return`<span class="theme-swatches${big?" big":""}">${colors.map(c=>`<i style="background:${c}"></i>`).join("")}</span>`;
 }
