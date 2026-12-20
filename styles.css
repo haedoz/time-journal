@@ -1192,3 +1192,13 @@ body.compose-open #app,body.compose-open #composer,body.compose-open #fab{visibi
 body.kb-open .compose-body{padding-bottom:42vh;scroll-padding-bottom:24px}
 #composeInput .tag-pill{margin:0}
 #composeInput .tag-pill .tag-x{padding:0}
+
+/* v124: 작성 시트 높이를 visualViewport에 정확히 맞춤(JS가 top/height 설정).
+   툴바는 액세서리 바 바로 위, 본문 아래끝은 툴바 바로 위.
+   v123의 본문 아래 42vh 여유는 빈 공간을 만들어 제거. */
+.compose-page{top:0;left:0;right:auto;bottom:auto;height:100dvh}
+.compose-inner{height:100%;min-height:0;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
+body.kb-open .compose-inner{padding-bottom:6px}
+.compose-body{padding-bottom:12px}
+body.kb-open .compose-body{padding-bottom:12px;scroll-padding-bottom:16px}
+.compose-body:not(:has(.compose-media>*)) #composeInput{flex:1 0 auto;min-height:52px}

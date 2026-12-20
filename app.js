@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v123";
+const APP_VERSION="v124";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1038,6 +1038,7 @@ function openCompose(opts={}){
     </div>`;
   el.classList.remove("hidden");
   document.body.classList.add("compose-open");
+  syncComposeSheetToViewport();startComposeWatch();
   const input=$("#composeInput");
   setEditor(input,opts.entry?normalizeComposeText(opts.entry.text||""):"");bindTagEditor(input,updateComposeSend);bindComposeCaretScroll(input);
   updateComposePills();renderComposeMedia();updateComposeSend();
@@ -1055,7 +1056,8 @@ function openCompose(opts={}){
 function closeCompose(){
   closeComposePop();
   composeState=null;
-  $("#composePage")?.classList.add("hidden");
+  const page=$("#composePage");
+  if(page){page.classList.add("hidden");page.style.top="";page.style.left="";page.style.width="";page.style.height=""}
   document.body.classList.remove("compose-open");
   if(replyTo){replyTo=null;renderReplyBar()}
 }
@@ -1204,7 +1206,8 @@ function submitCompose(){
   }
   closeComposePop();
   composeState=null;
-  $("#composePage")?.classList.add("hidden");
+  const page=$("#composePage");
+  if(page){page.classList.add("hidden");page.style.top="";page.style.left="";page.style.width="";page.style.height=""}
   document.body.classList.remove("compose-open");
 }
 function closeComposePop(){
@@ -3352,7 +3355,7 @@ function renderSettings(show=true){
 /* 인라인 입력창을 키보드 바로 위에 보이게 하기 (visualViewport 실측)
    입력창은 마지막 글 아래에 있고, 키보드가 열리면 그 높이만큼
    문서 아래 여백을 넣어 입력창까지 스크롤할 수 있게 한다. */
-let kbRaf=0,composeKbPad=0,composeKbEl=null;
+let kbRaf=0;
 function syncComposerToKeyboard(){
   const vv=window.visualViewport,el=$("#composer");
   if(!vv)return;
@@ -3364,25 +3367,16 @@ function syncComposerToKeyboard(){
   const kbInset=Math.max(0,kbInsetNow(vv));
   const kbOpen=kbInset>80;
   document.body.classList.toggle("kb-open",kbOpen);
-  /* 작성 화면: 시트가 100lvh 고정이라 하단 툴바가 키보드+액세서리 바(∧∨✓)
-     뒤에 숨는다. 아래 여백 초기값은 키보드 높이+10px로 넣되, v119에서
-     시트 높이가 100lvh가 되며 innerHeight 기준 계산과 실제 시트 아래끝이
-     safe-area만큼 어긋나 툴바 절반이 액세서리 바에 가려졌다.
-     그래서 계산값은 초기값일 뿐, alignComposeToolbar가 툴바 실제 위치를
-     재서 여백을 실측 보정한다. 키보드가 닫히면 여백을 되돌린다. */
-  const page=$("#composePage"),inner=page&&!page.classList.contains("hidden")?$(".compose-inner",page):null;
-  if(inner!==composeKbEl){composeKbEl=inner;composeKbPad=0}
-  if(inner){
-    if(!kbOpen){
-      if(composeKbPad!==0){composeKbPad=0;inner.style.paddingBottom=""}
-    }else{
-      if(composeKbPad===0){
-        composeKbPad=kbHeight+10;
-        inner.style.paddingBottom=composeKbPad+"px";
-      }
-      alignComposeToolbar();
-      startComposeWatch();
-    }
+  /* v124 작성 화면: 여백으로 툴바를 끌어올리는 방식(v120~v123)은
+     시트(100lvh) 아래끝과 visualViewport 아래끝이 어긋날 때마다
+     툴바/사진이 액세서리 바에 가려졌다. 이제 시트 자체를
+     visualViewport에 정확히 맞춘다(top=offsetTop, height=vv.height).
+     그러면 inner flex의 마지막인 툴바가 액세서리 바 바로 위에,
+     본문(.compose-body) 아래끝이 툴바 바로 위에 항상 온다. */
+  const page=$("#composePage");
+  if(page&&!page.classList.contains("hidden")){
+    syncComposeSheetToViewport();
+    startComposeWatch();
   }
   if(!el)return;
   /* v109: 입력창은 마지막 글 아래 인라인이라 fixed로 올리지 않는다.
@@ -3512,40 +3506,34 @@ function bindComposeCaretScroll(input){
     });
   }
 }
-/* v120: 작성 시트 툴바 실측 보정(폐루프). 툴바 아래끝이 액세서리 바
-   바로 위(visualViewport 아래끝-8px)에 오도록 inner 아래 여백을
-   차이만큼 조정한다. 여백을 키우면 flex 본문이 줄며 툴바가 같은
-   양만큼 올라가므로 한 번에 수렴하고, iOS가 뒤늦게 자동 스크롤해도
-   감시 루프가 다시 붙인다. */
+/* v124: 작성 시트를 visualViewport에 정확히 맞춘다.
+   fixed 시트의 top을 vv.offsetTop, 높이를 vv.height로 두면
+   시트 아래끝 = 액세서리 바 바로 위가 된다. inner는 flex column이라
+   본문이 남은 높이를 다 차지하고 툴바가 그 아래에 붙으므로,
+   본문 아래끝도 툴바 바로 위에서 끝난다(가려짐/빈 공간 없음).
+   키보드 애니메이션·iOS 자동 스크롤로 offsetTop/height가 바뀌는 동안은
+   감시 루프가 매 프레임 다시 맞춰 값이 달라질 때만 스타일을 쓴다. */
 let composeWatchRaf=0;
-function alignComposeToolbar(){
+function syncComposeSheetToViewport(){
   const vv=window.visualViewport,page=$("#composePage");
-  if(!vv||!page||page.classList.contains("hidden"))return;
-  const inner=$(".compose-inner",page),toolbar=$(".compose-toolbar",page);
-  if(!inner||!toolbar)return;
-  if(inner!==composeKbEl){composeKbEl=inner;composeKbPad=0}
-  const kbInset=Math.max(0,kbInsetNow(vv));
-  if(kbInset<=80){
-    if(composeKbPad!==0){composeKbPad=0;inner.style.paddingBottom=""}
-    return;
-  }
-  if(composeKbPad===0){
-    composeKbPad=Math.max(0,window.innerHeight-vv.height-vv.offsetTop)+10;
-    inner.style.paddingBottom=composeKbPad+"px";
-  }
-  const diff=toolbar.getBoundingClientRect().bottom-(visualBottomInRectCoords(vv)-8);
-  if(Math.abs(diff)>0.5){
-    composeKbPad=Math.max(0,composeKbPad+diff);
-    inner.style.paddingBottom=composeKbPad+"px";
-  }
+  if(!page||page.classList.contains("hidden"))return;
+  if(!vv){page.style.top="0px";page.style.height="100dvh";return}
+  const top=Math.round(vv.offsetTop*10)/10,left=Math.round(vv.offsetLeft*10)/10;
+  const width=Math.round(vv.width*10)/10,height=Math.round(vv.height*10)/10;
+  if(page.__vvTop!==top){page.__vvTop=top;page.style.top=top+"px"}
+  if(page.__vvLeft!==left){page.__vvLeft=left;page.style.left=left+"px"}
+  if(page.__vvWidth!==width){page.__vvWidth=width;page.style.width=width+"px"}
+  if(page.__vvHeight!==height){page.__vvHeight=height;page.style.height=height+"px"}
+  const inner=$(".compose-inner",page);
+  if(inner&&inner.style.paddingBottom)inner.style.paddingBottom="";
 }
+function alignComposeToolbar(){syncComposeSheetToViewport()}
 function composeWatchLoop(){
   composeWatchRaf=0;
   const vv=window.visualViewport,page=$("#composePage");
-  if(!vv||!page||page.classList.contains("hidden"))return;
-  if(Math.max(0,kbInsetNow(vv))<=80){alignComposeToolbar();return}
-  alignComposeToolbar();
-  scrollComposeCaretIntoView();
+  if(!page||page.classList.contains("hidden"))return;
+  syncComposeSheetToViewport();
+  if(vv&&Math.max(0,kbInsetNow(vv))>80)scrollComposeCaretIntoView();
   composeWatchRaf=requestAnimationFrame(composeWatchLoop);
 }
 function startComposeWatch(){
