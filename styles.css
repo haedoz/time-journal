@@ -11,7 +11,8 @@ body{background:var(--bg);color:var(--ink);font-family:var(--font-family,-apple-
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .hidden{display:none!important}
 #app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
-.topbar{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:calc(env(safe-area-inset-top) + 6px) 12px 4px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px)}
+.topbar{position:sticky;top:0;z-index:20;isolation:isolate;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:calc(env(safe-area-inset-top) + 6px) 12px 4px}
+.topbar::before{content:"";position:absolute;inset:0 0 -18px;z-index:-1;pointer-events:none;background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 74%,transparent) 0%,color-mix(in srgb,var(--bg) 62%,transparent) 72%,color-mix(in srgb,var(--bg) 34%,transparent) 100%);backdrop-filter:blur(20px) saturate(1.15);-webkit-backdrop-filter:blur(20px) saturate(1.15);-webkit-mask-image:linear-gradient(to bottom,#000 74%,transparent);mask-image:linear-gradient(to bottom,#000 74%,transparent)}
 .date-pill{justify-self:start;display:flex;align-items:center;gap:7px;background:var(--pill);border:1px solid rgba(0,0,0,.04);border-radius:999px;padding:9px 13px;font-weight:700;font-size:14.5px;letter-spacing:-.3px;box-shadow:0 3px 14px rgba(60,55,45,.08)}
 .date-pill svg{width:18px;height:18px}
 .mascot-wrap{width:48px;height:44px;display:grid;place-items:center}
