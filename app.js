@@ -12,16 +12,16 @@ const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,
 
 const mascotSVG=()=>`<img class="mascot-img" src="mascot.png" alt="모몽가">`;
 const ICONS={
- cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+ cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>',
- gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>',
+ gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 1 0 12 8.5z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-2.6-1.5L14 2.5h-4L9.6 5a7.7 7.7 0 0 0-2.6 1.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.7 7.7 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.7 7.7 0 0 0 2.6-1.5l2.4 1 2-3.4z"/></svg>',
  mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
  tag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20 20 4M9 4H4v5M20 15v5h-5" opacity="0"/><path d="M10 3 8 21M16 3l-2 18M4 9h17M3 15h17"/></svg>',
  film:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
- photo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m5 19 5-5 3 3 3-3 3 3"/></svg>',
+ photo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="6" width="15" height="14" rx="2"/><path d="M18 6h1a2 2 0 0 1 2 2v10"/><circle cx="8.5" cy="11" r="1.6"/><path d="m4 18 4.5-4.5 3 3L15 13l3 3"/></svg>',
  camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
  reply:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 7 4 12l5 5M4 12h9a7 7 0 0 1 7 7v1"/></svg>',
- edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 5l5 5L8 21H3v-5zM12 7l5 5"/></svg>',
+ edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
  lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></svg>',
  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
@@ -36,10 +36,14 @@ const ICONS={
  db:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>',
  branch:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="7" r="2.5"/><path d="M6 7.5v9M18 9.5c0 5-7 3-9.5 6"/></svg>',
  key:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="15" r="5"/><path d="m11.5 11.5 8-8M17 6l3 3M14 9l2.5 2.5"/></svg>',
+ dots:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="5" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="5" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="19" r="1.6"/><circle cx="12" cy="19" r="1.6"/><circle cx="19" cy="19" r="1.6"/></svg>',
+ expand:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 4H4v5M4 4l6 6M15 20h5v-5M20 20l-6-6"/></svg>',
+ info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none"/></svg>',
+ pie:'<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z" fill="currentColor"/><path d="M14 3.2A9 9 0 0 1 20.8 10H14z" fill="currentColor" opacity=".25"/></svg>',
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>'
 };
 
-const defaultSettings={design:"chat",replyLine:true,sortAsc:true,writeMode:"inline",fontSize:15,language:"device",weekStart:0,ghostDots:false,dark:"off",pinEnabled:false,pinHash:""};
+const defaultSettings={design:"chat",replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,ghostDots:false,dark:"off",theme:"plain",pinEnabled:false,dailyAlarm:false,pinHash:""};
 let data=loadData();
 let config=loadJSON(LS.config,{name:"",token:"",repoFullName:"",branch:"main",folder:"shh-diary"});
 ["name","token","repoFullName","branch","folder"].forEach(k=>{if(typeof config[k]!=="string")config[k]=k==="branch"?"main":k==="folder"?"shh-diary":""});
@@ -50,7 +54,7 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:{...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})}}}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;st.theme="plain";return st})()}}
 function saveLocal(){try{store.set(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}store.set(LS.dirty,dirty?"1":"0");if(remoteSha)store.set(LS.sha,remoteSha)}
 function saveConfig(){store.set(LS.config,JSON.stringify(config))}
 function markDirty(){dirty=true;saveLocal();schedulePush()}
@@ -74,16 +78,16 @@ function mediaHTML(m){
   if(!src){if(m.path)fetchMedia(m);return `<div class="bubble media-bubble"><div style="width:190px;height:190px;display:grid;place-items:center;background:var(--pill);border-radius:18px;color:var(--muted)">불러오는 중…</div></div>`}
   return m.type==="video"?`<div class="bubble media-bubble"><video src="${src}" controls playsinline></video></div>`:`<div class="bubble media-bubble"><img src="${src}" alt="일기 사진"></div>`;
 }
-function entryHTML(e,{showDate=false}={}){
+function entryHTML(e,{showDate=false,prevId=null}={}){
   const parent=e.replyTo?entryById(e.replyTo):null;
   const quote=parent&&settings().replyLine?`<div class="reply-quote">${esc(parent.secret?"비밀 일기":(parent.text||"사진").slice(0,80))}</div>`:"";
-  const line=parent&&settings().replyLine?`<div class="reply-line"></div>`:"";
+  const line=parent&&settings().replyLine&&prevId===parent.id?`<div class="reply-line"></div>`:"";
   let body;
   if(e.secret)body=`<div class="bubble secret-bubble">${ICONS.lock}<span>비밀 일기 · 눌러서 보기</span></div>`;
   else if(e.media&&e.media.length&&!e.text)body=e.media.map(mediaHTML).join("");
   else body=`<div class="bubble">${quote}${esc(e.text)}${e.media&&e.media.length?e.media.map(m=>`<div style="margin-top:10px">${mediaHTML(m)}</div>`).join(""):""}${e.tags&&e.tags.length?`<div class="tags">${e.tags.map(t=>"#"+esc(t)).join(" ")}</div>`:""}</div>`;
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
-  return `${line}<div class="entry-row ${selecting?"selecting":""}" data-id="${e.id}">${check}${body}<span class="time">${fmtTime(e.createdAt)}</span></div>`;
+  return `<div class="entry-row ${selecting?"selecting":""}" data-id="${e.id}">${line}${check}${body}<span class="time">${fmtTime(e.createdAt)}</span></div>`;
 }
 function renderHome(scrollBottom=true){
   const home=$("#home");const s=settings();
@@ -95,7 +99,7 @@ function renderHome(scrollBottom=true){
   for(const e of entries){
     const k=dateKey(e.createdAt);
     if(k!==lastDay){lastDay=k;const[y,m,d]=k.split("-").map(Number);html+=s.design==="chat"?`<div class="day-sep">${fmtDayLabel(k)}</div>`:`<div class="card-date">${d}<small>${DAYS[new Date(y,m-1,d).getDay()]}요일 · ${m}월</small></div>`}
-    html+=entryHTML(e);
+    html+=entryHTML(e,{prevId:entries[entries.indexOf(e)-1]?.id||null});
   }
   home.innerHTML=html;
   bindEntryRows(home);
@@ -271,7 +275,7 @@ function renderCalendar(){
     <div class="cal-week">${weekNames.map((w,i)=>`<div class="${w==="일"?"sun":w==="토"?"sat":""}">${w}</div>`).join("")}</div>
     <div class="cal-grid">${cells}</div>
     <div class="cal-entries"><h2>${y}년 ${m+1}월 ${Number(calSelected.split("-")[2])}일 (${DAYS[new Date(calSelected+"T12:00").getDay()]})</h2>
-    ${dayEntries.length?dayEntries.map(e=>entryHTML(e)).join(""):'<p style="color:var(--muted)">이 날은 일기가 없어.</p>'}</div>
+    ${dayEntries.length?dayEntries.map((e,i)=>entryHTML(e,{prevId:dayEntries[i-1]?.id||null})).join(""):'<p style="color:var(--muted)">이 날은 일기가 없어.</p>'}</div>
   </div>`;
   bindBack(page);bindEntryRows(page);
   $("#calPrev").onclick=()=>{calCursor.setMonth(m-1);renderCalendar()};
@@ -290,7 +294,7 @@ function renderSearch(query=""){
     const q=query.replace(/^#/,"").toLowerCase();
     const hits=sortedEntries().filter(e=>!e.secret&&((e.text||"").toLowerCase().includes(q)||(e.tags||[]).some(t=>t.toLowerCase().includes(q))));
     let lastDay="";
-    results=hits.map(e=>{const k=dateKey(e.createdAt);const head=k!==lastDay?`<div class="result-date">${fmtDayLabel(k)}</div>`:"";lastDay=k;return head+entryHTML(e)}).join("")||'<p style="color:var(--muted);margin-top:20px">검색 결과가 없어.</p>';
+    results=hits.map(e=>{const k=dateKey(e.createdAt);const head=k!==lastDay?`<div class="result-date">${fmtDayLabel(k)}</div>`:"";lastDay=k;return head+entryHTML(e,{prevId:hits[hits.indexOf(e)-1]?.id||null})}).join("")||'<p style="color:var(--muted);margin-top:20px">검색 결과가 없어.</p>';
   }
   page.innerHTML=`<div class="page-inner">
     <div class="search-row"><div class="search-pill">${ICONS.search}<input id="searchInput" placeholder="글·#태그로 검색" value="${esc(query)}"></div><button id="searchClose" style="font-size:22px;padding:8px">✕</button></div>
@@ -378,78 +382,98 @@ async function setupLock(){
 
 /* settings */
 function storageInfo(){
-  let bytes=0,mediaBytes=0;
-  data.entries.forEach(e=>(e.media||[]).forEach(m=>{if(m.dataUrl)mediaBytes+=m.dataUrl.length*3/4}));
+  let bytes=0,mediaBytes=0,photoBytes=0,videoBytes=0;
+  data.entries.forEach(e=>(e.media||[]).forEach(m=>{if(m.dataUrl){const n=m.dataUrl.length*3/4;mediaBytes+=n;if(m.type==="video")videoBytes+=n;else photoBytes+=n}}));
   try{bytes=(store.get(LS.data)||"").length}catch{}
   const fmt=n=>n>1048576?(n/1048576).toFixed(2)+" MB":n>1024?(n/1024).toFixed(1)+" KB":Math.round(n)+" B";
-  return{total:fmt(bytes),media:fmt(mediaBytes),diary:fmt(Math.max(0,bytes-mediaBytes))};
+  return{total:fmt(bytes),media:fmt(mediaBytes),photo:fmt(photoBytes),video:fmt(videoBytes),diary:fmt(Math.max(0,bytes-mediaBytes))};
 }
 function renderSettings(){
   const page=$("#settingsPage");const s=settings();const st=storageInfo();
   const tog=(key)=>`<button class="toggle ${s[key]?"on":""}" data-toggle="${key}" aria-label="토글"></button>`;
-  const choice=(group,val,cap,preview)=>`<div class="choice ${s[group]===val?"sel":""}"><button class="preview" data-choice="${group}:${val}" style="width:100%">${preview}</button><div class="cap">${s[group]===val?'<span class="check-badge">✓</span>':'<span class="radio"></span>'}${cap}</div></div>`;
+  const check='<span class="check-badge">✓</span>';
+  const choice=(group,val,cap,preview)=>`<div class="choice ${s[group]===val?"sel":""}"><button class="preview" data-choice="${group}:${val}">${preview}</button><div class="cap">${s[group]===val?check:'<span class="radio"></span>'}<span>${cap}</span></div></div>`;
+  const pvChat=`<div class="pv-day">오늘 · 12월 20일 (일)</div><div class="pv-row"><div class="pv-bubble">원두가 떨어졌다.</div><span>07:30</span></div><div class="pv-row"><div class="pv-bubble">오늘은 일찍 자기.</div><span>21:40</span></div>`;
+  const pvCard=`<div class="pv-card"><div class="pv-date"><b>20</b><small>일요일</small></div><div class="pv-col"><div class="pv-bubble wide">오늘은 일찍 자기.<span class="pv-time">21:40</span></div><div class="pv-bubble wide">원두가 떨어졌다.<span class="pv-time">07:30</span></div></div></div>`;
+  const pvBig=`<div class="pv-bigdate"><b>20</b><span><strong>일요일</strong><small>12월 · 오늘</small></span></div><div class="pv-bubble wide"><small class="pv-time top">21:40</small>오늘은 일찍 자기.</div><div class="pv-bubble wide"><small class="pv-time top">07:30</small>원두가 떨어졌다.</div>`;
+  const pvWrite=(fab)=>`<div class="pv-bubble blank" style="width:82%"></div><div class="pv-bubble blank" style="width:58%"></div>${fab?'<div class="mini-fab">+</div>':'<div class="pv-input"><span>+</span><i></i>'+ICONS.mic+'</div>'}`;
   page.innerHTML=`<div class="page-inner">${pageHead("설정")}
     <div class="group-label">돌아보기</div>
-    <div class="group"><button class="row" id="goStats">${ICONS.chart}<span class="grow">통계</span><span class="chev">›</span></button></div>
+    <div class="group"><button class="row" id="goStats">${ICONS.chart}<span class="grow">통계</span><span class="new-badge">NEW</span><span class="chev">›</span></button></div>
+
+    <div class="group-label">앱을 열지 않고 쓰기</div>
+    <div class="group">
+      <div class="row">${ICONS.bell}<span class="grow">매일 알림</span>${tog("dailyAlarm")}</div>
+      <div class="row">${ICONS.phone}<span class="grow">홈·잠금 화면에서 쓰는 방법</span><span class="chev">›</span></div>
+    </div>
+    <p class="note">정한 시간에 알려 드려요. 웹앱에서는 알림이 이 기기를 열었을 때만 와요.</p>
 
     <div class="group-label">디자인</div>
     <div class="group">
-      <div class="group-label" style="margin:16px 0 4px">다크모드</div>
-      ${[["off","사용 안 함",ICONS.sun],["device","기기 설정에 맞추기",ICONS.phone],["always","항상 다크",ICONS.moon]].map(([v,l,ic])=>`<button class="row" data-dark="${v}">${ic}<span class="grow">${l}</span>${s.dark===v?'<span class="check-badge">✓</span>':""}</button>`).join("")}
-      <div class="group-label" style="margin:16px 0 4px">홈 디자인</div>
-      <div class="choice-row">
-        ${choice("design","chat","채팅",'<div class="mini-bubble"></div><div class="mini-bubble" style="width:55%"></div><div class="mini-input"></div>')}
-        ${choice("design","card","카드",'<b style="font-size:20px">20</b><div class="mini-bubble" style="margin-left:34px"></div><div class="mini-bubble" style="margin-left:34px;width:55%"></div>')}
-        ${choice("design","bigcard","큰 카드",'<b style="font-size:20px">20</b><div class="mini-bubble" style="height:44px;margin-top:8px"></div>')}
-      </div>
-      <div class="row">${ICONS.branch}<span class="grow">답글을 선으로 잇기</span>${tog("replyLine")}</div>
+      <button class="row" id="themeRow"><span class="row-ic dark-ic">${ICONS.pie}</span><span class="grow">꾸미기<span class="sub">무지 · 기본</span></span><span class="chev">›</span></button>
+      <div class="row"><span class="app-thumb">${mascotSVG()}</span><span class="grow">앱 아이콘<span class="sub">기본</span></span><span class="chev">›</span></div>
+      <div class="row"><span class="app-thumb soft">${mascotSVG()}</span><span class="grow">홈 모몽가<span class="sub">기본</span></span><span class="chev">›</span></div>
+      <div class="row">${ICONS.grid}<span class="grow">위젯 모양<span class="sub">앱 테마와 같게</span></span><span class="chev">›</span></div>
     </div>
+
+    <div class="group-label">다크모드</div>
+    <div class="group">
+      ${[["off","사용 안 함",ICONS.sun],["device","기기 설정에 맞추기",ICONS.phone],["always","항상 다크",ICONS.moon]].map(([v,l,ic])=>`<button class="row" data-dark="${v}">${ic}<span class="grow">${l}</span>${s.dark===v?check:""}</button>`).join("")}
+    </div>
+
+    <div class="group-label">홈 디자인</div>
+    <div class="group"><div class="choice-row scroll">
+      ${choice("design","chat","채팅",pvChat)}
+      ${choice("design","card","카드",pvCard)}
+      ${choice("design","bigcard","큰 카드",pvBig)}
+    </div></div>
+    <div class="group solo"><div class="row">${ICONS.branch}<span class="grow">답글을 선으로 잇기</span>${tog("replyLine")}</div></div>
 
     <div class="group-label">정렬 순서</div>
     <div class="group">
-      <button class="row" data-sort="desc"><span class="grow">새 일기를 위로</span>${!s.sortAsc?'<span class="check-badge">✓</span>':""}</button>
-      <button class="row" data-sort="asc"><span class="grow">새 일기를 아래로</span>${s.sortAsc?'<span class="check-badge">✓</span>':""}</button>
+      <button class="row" data-sort="desc"><span class="sort-nums"><b>20</b><span>19</span></span><span class="grow">새 일기를 위로</span>${!s.sortAsc?check:""}</button>
+      <button class="row" data-sort="asc"><span class="sort-nums"><span>19</span><b>20</b></span><span class="grow">새 일기를 아래로</span>${s.sortAsc?check:""}</button>
     </div>
 
     <div class="group-label">쓰는 방법</div>
     <div class="group"><div class="choice-row">
-      ${choice("writeMode","fab","+로 쓰기",'<div class="mini-bubble"></div><div class="mini-bubble" style="width:55%"></div><div class="mini-fab">+</div>')}
-      ${choice("writeMode","inline","아래 칸에 바로 쓰기",'<div class="mini-bubble"></div><div class="mini-bubble" style="width:55%"></div><div class="mini-input"></div>')}
+      ${choice("writeMode","fab","+로 쓰기",pvWrite(true))}
+      ${choice("writeMode","inline","아래 칸에 바로 쓰기",pvWrite(false))}
     </div></div>
 
     <div class="group-label">글자 크기</div>
-    <div class="group" style="padding:18px"><div style="display:flex;justify-content:space-between"><span>원두가 떨어졌다.</span><span class="val" id="fontVal">${s.fontSize}pt</span></div>
-    <div style="display:flex;align-items:center;gap:12px;margin-top:14px"><span style="font-size:13px">A</span><input type="range" id="fontRange" min="13" max="20" step="1" value="${s.fontSize}"><span style="font-size:21px">A</span></div></div>
+    <div class="group font-group"><div class="font-preview"><span id="fontPreview" style="font-size:${s.fontSize}px">원두가 떨어졌다.</span><span class="val" id="fontVal">${s.fontSize}pt</span></div>
+    <div class="font-slider"><span class="a-small">A</span><input type="range" id="fontRange" min="12" max="19" step="1" value="${s.fontSize}"><span class="a-big">A</span></div></div>
 
     <div class="group-label">언어</div>
     <div class="group"><div class="row">${ICONS.globe}<span class="grow">기기 설정과 같게</span><span class="chev">›</span></div></div>
 
     <div class="group-label">캘린더</div>
     <div class="group">
-      <button class="row" data-week="0">${ICONS.cal}<span class="grow">일요일부터 시작</span>${s.weekStart===0?'<span class="check-badge">✓</span>':""}</button>
-      <button class="row" data-week="1">${ICONS.cal}<span class="grow">월요일부터 시작</span>${s.weekStart===1?'<span class="check-badge">✓</span>':""}</button>
-      <div class="row"><span style="width:24px;display:grid;place-items:center">${mascotSVG()}</span><span class="grow">동그라미를 모몽가로</span>${tog("ghostDots")}</div>
+      <button class="row" data-week="0">${ICONS.cal}<span class="grow">일요일부터 시작</span>${s.weekStart===0?check:""}</button>
+      <button class="row" data-week="1">${ICONS.cal}<span class="grow">월요일부터 시작</span>${s.weekStart===1?check:""}</button>
     </div>
+    <div class="group solo"><div class="row"><span class="ghost-thumb">${mascotSVG()}</span><span class="grow">동그라미를 모몽가로</span>${tog("ghostDots")}</div></div>
 
     <div class="group-label">개인정보 보호</div>
     <div class="group">
-      <div class="row">${ICONS.lock}<span class="grow">비밀번호 잠금<span class="sub">숫자 4자리 PIN</span></span>${tog("pinEnabled")}</div>
-      <button class="row" id="changePin">${ICONS.key}<span class="grow">비밀번호 변경</span><span class="chev">›</span></button>
+      <div class="row">${ICONS.lock}<span class="grow">암호 잠금</span>${tog("pinEnabled")}</div>
+      <button class="row" id="changePin">${ICONS.dots}<span class="grow">암호 변경</span><span class="chev">›</span></button>
     </div>
 
-    <div class="group-label">동기화 (GitHub 비공개 레포)</div>
-    <div class="group" style="padding:18px">
-      <label class="note" style="margin:0">이름</label>
+    <div class="group-label">동기화</div>
+    <div class="group sync-group">
+      <label class="note">이름</label>
       <input class="text-input" id="syncName" placeholder="예: haedo" value="${esc(config.name)}" autocomplete="off">
-      <label class="note" style="margin:0">GitHub 토큰</label>
+      <label class="note">GitHub 토큰</label>
       <input class="text-input" id="syncToken" type="password" placeholder="비공개 레포 하나에만 허용한 토큰" value="${esc(config.token)}" autocomplete="off">
-      <p class="note" style="margin:0 0 6px">토큰은 이 기기에만 저장돼. 같은 이름+토큰을 다른 기기에 넣으면 같은 일기를 봐.</p>
+      <p class="note">토큰은 이 기기에만 저장돼요. 같은 이름+토큰을 다른 기기에 넣으면 같은 일기를 봐요.</p>
       <button class="primary-btn" id="syncSave">저장하고 동기화</button>
       <button class="ghost-btn" id="syncNowBtn">지금 동기화${lastSyncAt?` · 마지막 ${fmtTime(lastSyncAt)}`:""}</button>
       ${config.name&&config.token?'<button class="ghost-btn danger" id="syncOff">동기화 연결 해제</button>':""}
     </div>
 
-    <div class="group-label">백업</div>
+    <div class="group-label with-info">백업 <span class="info-ic">${ICONS.info}</span></div>
     <div class="group">
       <button class="row" id="backupExport">${ICONS.upload}<span class="grow">백업 내보내기</span></button>
       <button class="row" id="backupImport">${ICONS.download}<span class="grow">백업에서 복원</span><span class="chev">›</span></button>
@@ -458,21 +482,26 @@ function renderSettings(){
     <div class="group-label">저장 공간</div>
     <div class="group">
       <div class="row">${ICONS.db}<span class="grow">이 기기에서 사용 중</span><span class="val">${st.total}</span></div>
-      <div class="row"><span class="grow" style="padding-left:38px">미디어</span><span class="val">${st.media}</span></div>
-      <div class="row"><span class="grow" style="padding-left:38px">일기</span><span class="val">${st.diary}</span></div>
+      <div class="row">${ICONS.expand}<span class="grow">미디어 용량</span></div>
+      <div class="storage-detail">
+        <div><span>사진</span><span>${st.photo}</span></div>
+        <div><span>동영상</span><span>${st.video}</span></div>
+        <div><span>음성 메모</span><span>0 B</span></div>
+        <div><span>일기</span><span>${st.diary}</span></div>
+      </div>
     </div>
-    <p class="note">쉿일기 웹앱 v1 · Face ID, iCloud, 위젯, 알림은 웹에서 쓸 수 없어 넣지 않았어.</p>
+    <p class="note">동영상은 추가할 때 압축해서 저장해요.</p>
   </div>`;
   bindBack(page);showPage("settingsPage");
   const upd=(fn)=>{fn();markDirty();applySettings();renderSettings()};
   page.querySelectorAll("[data-toggle]").forEach(b=>b.onclick=async()=>{
     const key=b.dataset.toggle;
     if(key==="pinEnabled"&&!s.pinEnabled){
-      const hash=await askPin("새 비밀번호 4자리를 입력해줘");
+      const hash=await askPin("새 암호 4자리를 입력해줘");
       if(!hash)return;
       const again=await askPin("한 번 더 입력해줘");
-      if(again!==hash)return toast("비밀번호가 서로 달라.");
-      upd(()=>{s.pinHash=hash;s.pinEnabled=true});toast("비밀번호 잠금을 켰어.");return;
+      if(again!==hash)return toast("암호가 서로 달라.");
+      upd(()=>{s.pinHash=hash;s.pinEnabled=true});toast("암호 잠금을 켰어.");return;
     }
     upd(()=>{s[key]=!s[key]});
   });
@@ -480,14 +509,20 @@ function renderSettings(){
   page.querySelectorAll("[data-dark]").forEach(b=>b.onclick=()=>upd(()=>{s.dark=b.dataset.dark}));
   page.querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>upd(()=>{s.sortAsc=b.dataset.sort==="asc"}));
   page.querySelectorAll("[data-week]").forEach(b=>b.onclick=()=>upd(()=>{s.weekStart=Number(b.dataset.week)}));
-  $("#fontRange").addEventListener("input",e=>{s.fontSize=Number(e.target.value);$("#fontVal").textContent=s.fontSize+"pt";applySettings()});
+  $("#fontRange").addEventListener("input",e=>{s.fontSize=Number(e.target.value);$("#fontVal").textContent=s.fontSize+"pt";$("#fontPreview").style.fontSize=s.fontSize+"px";applySettings()});
   $("#fontRange").addEventListener("change",()=>markDirty());
   $("#goStats").onclick=renderStats;
+  $("#themeRow").onclick=()=>{
+    const bd=document.createElement("div");bd.className="sheet-backdrop";
+    bd.innerHTML=`<div class="sheet"><h2>꾸미기</h2><div class="group"><div class="row"><span class="row-ic dark-ic">${ICONS.pie}</span><span class="grow">무지 · 기본</span>${check}</div></div></div>`;
+    bd.onclick=e=>{if(e.target===bd)bd.remove()};
+    document.body.appendChild(bd);
+  };
   $("#changePin").onclick=async()=>{
-    if(s.pinEnabled&&s.pinHash){const cur=await askPin("지금 비밀번호를 입력해줘");if(cur!==s.pinHash)return toast("비밀번호가 달라.")}
-    const hash=await askPin("새 비밀번호 4자리를 입력해줘");if(!hash)return;
-    const again=await askPin("한 번 더 입력해줘");if(again!==hash)return toast("비밀번호가 서로 달라.");
-    upd(()=>{s.pinHash=hash;s.pinEnabled=true});toast("비밀번호를 바꿨어.");
+    if(s.pinEnabled&&s.pinHash){const cur=await askPin("지금 암호를 입력해줘");if(cur!==s.pinHash)return toast("암호가 달라.")}
+    const hash=await askPin("새 암호 4자리를 입력해줘");if(!hash)return;
+    const again=await askPin("한 번 더 입력해줘");if(again!==hash)return toast("암호가 서로 달라.");
+    upd(()=>{s.pinHash=hash;s.pinEnabled=true});toast("암호를 바꿨어.");
   };
   $("#syncSave").onclick=async()=>{
     config.name=$("#syncName").value.trim();config.token=$("#syncToken").value.trim();config.repoFullName="";
