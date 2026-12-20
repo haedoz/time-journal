@@ -881,3 +881,100 @@ img,video{max-width:100%}
   #statsPage .page-inner{max-width:min(920px,100%)}
   .sheet{width:min(600px,calc(100% - 64px))}
 }
+
+/* v92: 넓은 화면 확실히 — 맥북에서 가운데 좁은 컬럼으로 보이지 않게 폭을 더 키움 */
+@media(min-width:1024px){
+  #app{width:100%;max-width:min(900px,100%)}
+  .page-inner{width:100%;max-width:min(900px,100%)}
+  .composer{width:min(900px,100%)}
+  .compose-inner{max-width:900px}
+  .fab{right:max(36px,calc(50% - 414px))}
+  .collage{width:min(440px,58vw)}
+  .collage.in-bubble{width:min(416px,55vw)}
+  .collage-1{width:min(360px,46vw)}
+  .collage.in-bubble.collage-1{width:min(340px,44vw)}
+  .collage-4{width:min(420px,56vw)}
+  .collage.in-bubble.collage-4{width:min(400px,53vw)}
+  .entry-row.is-reply .collage{width:min(408px,54vw)}
+  .entry-row.is-reply .collage-1{width:min(328px,42vw)}
+  .home.design-card .collage{width:min(416px,55vw)}
+  .home.design-card .collage-1{width:min(340px,44vw)}
+  .home.design-card .collage-4{width:min(400px,53vw)}
+  .home.design-timeline .collage{width:min(420px,56vw)}
+  .home.design-timeline .collage-1{width:min(340px,45vw)}
+  .home.design-timeline .collage-4{width:min(400px,54vw)}
+  #calendarPage .page-inner{max-width:min(1120px,100%)}
+  #settingsPage .page-inner{max-width:min(1120px,100%)}
+  #statsPage .page-inner{max-width:min(1020px,100%)}
+}
+@media(min-width:1440px){
+  #app{max-width:min(1020px,100%)}
+  .page-inner{max-width:min(1020px,100%)}
+  .composer{width:min(1020px,100%)}
+  .compose-inner{max-width:1020px}
+  .fab{right:max(40px,calc(50% - 474px))}
+}
+
+/* v93: 넓은 화면 재설계 — 홈이 화면을 채우고, 달력 두 열 정렬을 바로잡음.
+   1024px 미만(폰·작은 태블릿)은 기존 레이아웃 그대로. 통계 폭은 유지. */
+@media(min-width:1024px){
+  #app{width:min(1120px,calc(100% - 48px));max-width:1120px;border-left:0;border-right:0}
+  .topbar{padding-left:36px;padding-right:36px}
+  .home{padding:14px 36px 124px}
+  .composer{width:min(1120px,calc(100% - 48px));padding-left:28px;padding-right:28px}
+  .compose-inner{max-width:1120px;padding-left:36px;padding-right:36px}
+  .fab{right:max(36px,calc(50% - 524px))}
+  .page-inner{width:min(1120px,calc(100% - 48px));max-width:1120px;padding-left:36px;padding-right:36px}
+  /* 홈: 말풍선·사진이 컬럼을 넉넉히 쓰게 */
+  .bubble,.entry-stack .bubble,.stack-bubble-row .bubble,
+  .home.design-card .bubble{max-width:78%}
+  .entry-row.is-reply .bubble,
+  .home.design-card .entry-row.is-reply .bubble{max-width:calc(78% - var(--depth)*var(--indent-step))}
+  .collage{width:min(540px,56vw)}
+  .collage.in-bubble{width:min(512px,53vw)}
+  .collage-1{width:min(430px,45vw)}
+  .collage.in-bubble.collage-1{width:min(406px,43vw)}
+  .collage-4{width:min(516px,54vw)}
+  .collage.in-bubble.collage-4{width:min(492px,51vw)}
+  .entry-row.is-reply .collage{width:min(500px,52vw)}
+  .entry-row.is-reply .collage-1{width:min(398px,42vw)}
+  .home.design-card .collage{width:min(512px,53vw)}
+  .home.design-card .collage-1{width:min(406px,43vw)}
+  .home.design-card .collage-4{width:min(492px,51vw)}
+  /* 타임라인: 시간 열을 넓히고 사진·답글이 오른쪽까지 차게 */
+  .home.design-timeline .entry-row{padding:8px 4px 10px calc(72px + var(--depth)*18px)}
+  .home.design-timeline .entry-row::before{left:60px}
+  .home.design-timeline .entry-row::after{left:57px}
+  .home.design-timeline .entry-row.is-reply::after{left:58px}
+  .home.design-timeline .time{width:46px;top:11px}
+  .home.design-timeline .reply-line{left:61px;width:calc(5px + var(--depth)*18px)}
+  .home.design-timeline .collage{width:min(560px,58vw)}
+  .home.design-timeline .collage-1{width:min(440px,46vw)}
+  .home.design-timeline .collage-4{width:min(536px,56vw)}
+  .home.design-timeline .entry-row.is-reply .bubble{max-width:min(720px,100%)}
+  .home.design-timeline .entry-row.selecting{padding-left:calc(104px + var(--depth)*18px)}
+  .home.design-timeline .entry-row.selecting .check{left:calc(70px + var(--depth)*18px)}
+  /* 달력: 요일 헤더와 날짜 격자가 같은 열 폭으로 붙고, 오른쪽 일기가 길어도
+     왼쪽 격자가 아래로 밀리지 않게 행 높이를 고정한다 */
+  #calendarPage .page-inner{width:min(1120px,calc(100% - 48px));max-width:1120px;
+    grid-template-columns:minmax(420px,1fr) minmax(360px,.92fr);
+    grid-template-rows:auto auto 1fr;column-gap:40px}
+  #calendarPage .cal-head{grid-row:1}
+  #calendarPage .cal-week{grid-column:1;grid-row:2;width:100%;grid-template-columns:repeat(7,minmax(0,1fr))}
+  #calendarPage .cal-grid{grid-column:1;grid-row:3;width:100%;grid-template-columns:repeat(7,minmax(0,1fr));align-self:start}
+  #calendarPage .cal-entries{grid-column:2;grid-row:2/4;align-self:start}
+  #calendarPage .cal-day{height:64px}
+  /* 설정 두 열·통계 폭 유지 */
+  #settingsPage .page-inner{width:min(1120px,calc(100% - 48px));max-width:1120px;column-gap:36px}
+  #statsPage .page-inner{width:min(1020px,calc(100% - 48px));max-width:1020px}
+}
+@media(min-width:1440px){
+  #app{width:min(1240px,calc(100% - 64px));max-width:1240px}
+  .composer{width:min(1240px,calc(100% - 64px))}
+  .compose-inner{max-width:1240px}
+  .fab{right:max(40px,calc(50% - 584px))}
+  .page-inner{width:min(1240px,calc(100% - 64px));max-width:1240px}
+  #calendarPage .page-inner{width:min(1240px,calc(100% - 64px));max-width:1240px}
+  #settingsPage .page-inner{width:min(1180px,calc(100% - 64px));max-width:1180px}
+  #statsPage .page-inner{width:min(1020px,calc(100% - 64px));max-width:1020px}
+}
