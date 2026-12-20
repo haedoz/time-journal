@@ -1262,3 +1262,11 @@ body.write-fab #home{padding-bottom:104px}
 .composer{flex:none}
 @media(min-width:700px){body.write-fab #home{padding-bottom:118px}}
 @media(min-width:1024px){body.write-fab #home{padding-bottom:124px}}
+
+/* v133: 홈 입력창 여러 줄 — 엔터 줄바꿈 시 입력창이 위로 늘어나고
+   버튼은 아래쪽에 붙는다. 최대 높이 넘으면 입력창 안에서 스크롤. */
+.composer-row.multiline{align-items:flex-end;border-radius:26px}
+.composer-row.multiline .input-pill{align-items:flex-end;border-radius:22px}
+.composer-row.multiline .plus-btn{margin-bottom:2px}
+.input-pill #input{max-height:124px;white-space:pre-wrap;word-break:break-word}
+.input-pill .mic-btn,.input-pill .send-btn{margin-bottom:3px}

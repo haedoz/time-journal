@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v132";
+const APP_VERSION="v133";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -921,7 +921,7 @@ function renderSelectBar(){
 function exitSelect(){selecting=false;selected.clear();renderSelectBar();renderHome(false)}
 
 /* composer */
-function autoGrow(){const t=$("#input");const has=!!editorText(t).trim();$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has);queueKbSync()}
+function autoGrow(){const t=$("#input");const text=editorText(t);const has=!!text.trim();$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has);const multi=text.includes("\n")||t.scrollHeight>48;document.querySelector(".composer-row")?.classList.toggle("multiline",multi);queueKbSync()}
 function addEntry(text,media=[],opts={}){
   const now=new Date().toISOString();
   const e={id:uid(),text:text.trim(),media,tags:extractTags(text),secret:false,replyTo:replyTo?replyTo.id:null,createdAt:opts.createdAt||now,updatedAt:now};
@@ -3652,9 +3652,7 @@ function init(){
     const home=$("#home");if(home)home.scrollTop=home.scrollHeight;
     startHomeWatch();
   });
-  input.addEventListener("keydown",e=>{
-    if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();submitInput()}
-  });
+  /* v133: 엔터는 줄바꿈, 등록은 전송 버튼으로만. (Enter 핸들러 없음 = contenteditable 기본 줄바꿈) */
   $("#fab").onclick=()=>openCompose();
   const bindPicker=(id,handler)=>{
     const el=$(id);
