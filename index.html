@@ -33,8 +33,11 @@ html.boot-locked.boot-dark #lock{background:#202327;color:#e8e6e1}
 html.boot-locked.boot-dark .lock-title{color:#a7a49d}
 html.boot-locked.boot-dark .pin-dots span{border-color:#a7a49d}
 html.boot-locked.boot-dark .pin-pad button{background:#2a2d33;color:#e8e6e1}
+html.boot-locked .pin-pad button{touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+html.boot-locked .pin-pad button.pin-pressed{background:#dedee2;transform:scale(.96)}
+html.boot-locked.boot-dark .pin-pad button.pin-pressed{background:#3a3d44}
 </style>
-<link rel="stylesheet" href="styles.css?v=65">
+<link rel="stylesheet" href="styles.css?v=69">
 </head>
 <body>
 <div id="lock" class="lock hidden">
@@ -43,11 +46,49 @@ html.boot-locked.boot-dark .pin-pad button{background:#2a2d33;color:#e8e6e1}
   <div class="pin-dots" id="pinDots"><span></span><span></span><span></span><span></span></div>
   <div class="pin-pad" id="pinPad"><button type="button" data-pin="1">1</button><button type="button" data-pin="2">2</button><button type="button" data-pin="3">3</button><button type="button" data-pin="4">4</button><button type="button" data-pin="5">5</button><button type="button" data-pin="6">6</button><button type="button" data-pin="7">7</button><button type="button" data-pin="8">8</button><button type="button" data-pin="9">9</button><span></span><button type="button" data-pin="0">0</button><button type="button" data-pin="del" aria-label="지우기">⌫</button></div>
 </div>
+<script>
+/* app.js 초기화가 끝나기 전에도 첫 터치를 놓치지 않는다.
+   잠금 화면이 보이는 즉시 눌림·점을 표시하고, 입력은 app.js가 이어받는다. */
+(function(){
+  if(!document.documentElement.classList.contains("boot-locked"))return;
+  var pad=document.getElementById("pinPad"),dots=document.getElementById("pinDots");
+  if(!pad||!dots)return;
+  var keys=[];
+  function draw(){
+    var n=0;
+    keys.forEach(function(k){n=k==="del"?Math.max(0,n-1):Math.min(4,n+1)});
+    Array.prototype.forEach.call(dots.children,function(dot,i){dot.classList.toggle("fill",i<n)});
+  }
+  function clearPressed(){
+    Array.prototype.forEach.call(pad.querySelectorAll(".pin-pressed"),function(b){b.classList.remove("pin-pressed")});
+  }
+  function onDown(e){
+    var button=e.target.closest&&e.target.closest("[data-pin]");
+    if(!button)return;
+    e.preventDefault();
+    button.classList.add("pin-pressed");
+    if(keys.length<12)keys.push(button.dataset.pin);
+    draw();
+  }
+  window.__shhEarlyPin={
+    keys:keys,
+    stop:function(){
+      pad.removeEventListener("pointerdown",onDown,true);
+      window.removeEventListener("pointerup",clearPressed,true);
+      window.removeEventListener("pointercancel",clearPressed,true);
+      clearPressed();
+    }
+  };
+  pad.addEventListener("pointerdown",onDown,true);
+  window.addEventListener("pointerup",clearPressed,true);
+  window.addEventListener("pointercancel",clearPressed,true);
+})();
+</script>
 
 <div id="app">
   <header class="topbar">
     <button id="datePill" class="date-pill" type="button"><span id="datePillText"></span></button>
-    <div class="mascot-wrap" id="homeMascot" title="일기"><img class="mascot-img" src="mascot.png?v=65" alt="모몽가"></div>
+    <div class="mascot-wrap" id="homeMascot" title="일기"><img class="mascot-img" src="mascot.png?v=69" alt="모몽가"></div>
     <div class="top-actions">
       <button id="searchBtn" class="circle-btn" type="button" aria-label="검색">🔍</button>
       <button id="settingsBtn" class="circle-btn" type="button" aria-label="설정">⚙️</button>
@@ -81,11 +122,10 @@ html.boot-locked.boot-dark .pin-pad button{background:#2a2d33;color:#e8e6e1}
 <div id="toast" class="toast hidden"></div>
 <input type="file" id="filePicker" class="hidden" accept="image/*,video/*" multiple>
 <input type="file" id="cameraPicker" class="hidden" accept="image/*" capture="environment">
-<input type="file" id="videoPicker" class="hidden" accept="video/*">
 <input type="file" id="backupPicker" class="hidden" accept="application/json,.json">
 <input type="file" id="profilePicker" class="hidden" accept="image/*">
 <input type="file" id="fontPicker" class="hidden" accept=".woff2,.woff,.ttf,.otf,font/*">
-<script src="app.js?v=65"></script>
+<script src="app.js?v=69"></script>
 <script>
 (function(){var t=document.getElementById("datePillText");if(t){var n=new Date(),days=["일","월","화","수","목","금","토"];t.textContent=(n.getMonth()+1)+"월 "+n.getDate()+"일 ("+days[n.getDay()]+")";}
 window.__shhBoot=setTimeout(function(){if(!window.__shhReady){var h=document.getElementById("home");if(h&&!h.innerHTML)h.innerHTML='<div class="empty">앱 파일을 불러오지 못했어.<br><button class="ghost-btn" style="max-width:240px" onclick="location.reload(true)">새로고침</button></div>';}},4000);})();

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v65";
+const APP_VERSION="v69";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -20,14 +20,14 @@ const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,
     if(e.touches.length>1&&!inLightbox(e))e.preventDefault();
   },{passive:false});
 })();
-const mascotSVG=()=>`<img class="mascot-img" src="${(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=65"}" alt="프로필">`;
+const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=69";
+const mascotSVG=()=>`<img class="mascot-img" src="${mascotSrc()}" alt="프로필">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>',
  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 1 0 12 8.5z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-2.6-1.5L14 2.5h-4L9.6 5a7.7 7.7 0 0 0-2.6 1.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.7 7.7 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.7 7.7 0 0 0 2.6-1.5l2.4 1 2-3.4z"/></svg>',
  mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
  tag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20 20 4M9 4H4v5M20 15v5h-5" opacity="0"/><path d="M10 3 8 21M16 3l-2 18M4 9h17M3 15h17"/></svg>',
- film:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
  photo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="6" width="15" height="14" rx="2"/><path d="M18 6h1a2 2 0 0 1 2 2v10"/><circle cx="8.5" cy="11" r="1.6"/><path d="m4 18 4.5-4.5 3 3L15 13l3 3"/></svg>',
  camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
  reply:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 7 4 12l5 5M4 12h9a7 7 0 0 1 7 7v1"/></svg>',
@@ -63,6 +63,7 @@ let remoteSha=store.get(LS.sha)||"";
 let dirty=store.get(LS.dirty)==="1";
 let replyTo=null, editingId=null, selecting=false, selected=new Set(), syncing=false, lastSyncAt="";
 let syncState=dirty?"pending":"idle", pushTimer=null, pushRetryDelay=0, dataRev=0, lastPullAt=0;
+let appLocked=false,syncDeferred=false,afterUnlockWork=null,lastLockMascotSrc="";
 const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
@@ -306,11 +307,61 @@ function applySettings(){
 }
 
 function mediaSrc(m){return m.dataUrl||mediaURLCache.get(m.id)||""}
+/* 동영상 썸네일: 첫 프레임(0.1초 지점)을 캔버스로 뽑아 poster(dataUrl)로 저장한다.
+   iOS는 preload만으로는 프레임을 안 그려 흰 바탕+재생 버튼만 보이는 경우가 있어,
+   저장된 포스터 이미지를 보여주는 쪽이 확실하다. */
+function extractVideoPoster(src){
+  return new Promise(resolve=>{
+    if(!src){resolve("");return}
+    const v=document.createElement("video");
+    v.muted=true;v.playsInline=true;v.preload="auto";
+    let done=false;
+    const finish=val=>{if(done)return;done=true;clearTimeout(timer);v.removeAttribute("src");try{v.load()}catch{}resolve(val||"")};
+    const timer=setTimeout(()=>finish(""),6000);
+    const draw=()=>{
+      try{
+        if(!v.videoWidth||!v.videoHeight){finish("");return}
+        const scale=Math.min(1,640/v.videoWidth,640/v.videoHeight);
+        const c=document.createElement("canvas");
+        c.width=Math.max(1,Math.round(v.videoWidth*scale));
+        c.height=Math.max(1,Math.round(v.videoHeight*scale));
+        c.getContext("2d").drawImage(v,0,0,c.width,c.height);
+        finish(c.toDataURL("image/jpeg",.72));
+      }catch{finish("")}
+    };
+    v.addEventListener("loadedmetadata",()=>{
+      const d=v.duration;
+      const t=(Number.isFinite(d)&&d>0)?Math.min(.1,d/2):.1;
+      try{v.currentTime=t}catch{draw()}
+    });
+    v.addEventListener("seeked",draw);
+    v.addEventListener("error",()=>finish(""));
+    v.src=src;
+  });
+}
+const posterTried=new Set();
+/* 포스터 없는 기존 동영상: 화면에 뜰 때 한 번 추출해 저장·동기화한다. */
+function ensureVideoPoster(m){
+  if(!m||m.type!=="video"||m.poster||posterTried.has(m.id))return;
+  const src=mediaSrc(m);
+  if(!src)return;
+  posterTried.add(m.id);
+  extractVideoPoster(src).then(poster=>{
+    if(!poster||m.poster)return;
+    m.poster=poster;
+    markDirty();
+    if(!appLocked){renderHome(false);refreshOpenPages()}
+  }).catch(()=>{});
+}
 function collageCellHTML(m,i,extra){
   const src=mediaSrc(m);
   let inner;
-  if(!src){if(m.path)fetchMedia(m);inner=`<div class="media-loading">불러오는 중…</div>`}
-  else if(m.type==="video")inner=`<video src="${src}" muted playsinline preload="metadata"></video><span class="play-badge" aria-hidden="true">▶</span>`;
+  if(m.type==="video"&&m.poster){
+    if(!src&&m.path)fetchMedia(m);
+    inner=`<img src="${m.poster}" alt="동영상 미리보기" loading="lazy"><span class="play-badge" aria-hidden="true">▶</span>`;
+  }
+  else if(!src){if(m.path)fetchMedia(m);inner=`<div class="media-loading">불러오는 중…</div>`}
+  else if(m.type==="video"){ensureVideoPoster(m);inner=`<video src="${src}#t=0.1" muted playsinline preload="metadata"></video><span class="play-badge" aria-hidden="true">▶</span>`}
   else inner=`<img src="${src}" alt="일기 사진" loading="lazy">`;
   const more=extra?`<span class="collage-more">${extra}개 더</span>`:"";
   return `<div class="collage-cell" data-media-index="${i}" role="button" aria-label="${m.type==="video"?"동영상":"사진"} 크게 보기">${inner}${more}</div>`;
@@ -425,7 +476,7 @@ function openLightbox(entry,startIndex=0){
     else dl.classList.add("hidden");
     if(!src){if(m.path)fetchMedia(m);stage.innerHTML=`<div class="lightbox-loading">불러오는 중…</div>`;return}
     stage.innerHTML=m.type==="video"
-      ?`<video src="${src}" controls autoplay playsinline></video>`
+      ?`<video src="${src}"${m.poster?` poster="${m.poster}"`:""} controls autoplay playsinline></video>`
       :`<img src="${src}" alt="일기 사진 크게 보기" draggable="false">`;
   }
   function onKey(e){
@@ -527,7 +578,8 @@ function renderReplyBar(){
   const bar=$("#replyBar");
   if(!replyTo){bar.classList.add("hidden");bar.innerHTML="";return}
   const first=replyTo.media&&replyTo.media[0];
-  const thumb=first&&first.type!=="video"&&mediaSrc(first)?`<img class="reply-bar-thumb" src="${mediaSrc(first)}" alt="">`:"";
+  const thumbSrc=first?(first.type==="video"?first.poster:mediaSrc(first)):"";
+  const thumb=thumbSrc?`<img class="reply-bar-thumb" src="${thumbSrc}" alt="">`:"";
   const preview=replyTo.secret?"비밀 일기":(replyTo.text||"사진");
   bar.classList.remove("hidden");
   bar.innerHTML=`${thumb}<span class="reply-bar-text"><span class="reply-bar-label">답글 다는 중</span><span class="reply-bar-preview">${esc(preview.slice(0,80))}</span></span><button id="replyCancel" class="reply-bar-x" type="button" aria-label="답글 취소">✕</button>`;
@@ -542,7 +594,22 @@ function submitInput(){
 function fileToMedia(file){
   return new Promise((resolve,reject)=>{
     const isVideo=file.type.startsWith("video/");
-    if(isVideo||file.size<900000){const r=new FileReader();r.onload=()=>resolve({id:uid(),type:isVideo?"video":"image",mime:file.type,name:file.name,dataUrl:r.result});r.onerror=reject;r.readAsDataURL(file);return}
+    if(isVideo){
+      const url=URL.createObjectURL(file);
+      const posterP=extractVideoPoster(url).catch(()=>"");
+      const r=new FileReader();
+      r.onload=async()=>{
+        const poster=await posterP;
+        URL.revokeObjectURL(url);
+        const m={id:uid(),type:"video",mime:file.type,name:file.name,dataUrl:r.result};
+        if(poster)m.poster=poster;
+        resolve(m);
+      };
+      r.onerror=()=>{URL.revokeObjectURL(url);reject(r.error)};
+      r.readAsDataURL(file);
+      return;
+    }
+    if(file.size<900000){const r=new FileReader();r.onload=()=>resolve({id:uid(),type:"image",mime:file.type,name:file.name,dataUrl:r.result});r.onerror=reject;r.readAsDataURL(file);return}
     const img=new Image();const url=URL.createObjectURL(file);
     img.onload=()=>{const scale=Math.min(1,1400/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve({id:uid(),type:"image",mime:"image/jpeg",name:file.name,dataUrl:c.toDataURL("image/jpeg",.82)})};
     img.onerror=reject;img.src=url;
@@ -558,7 +625,7 @@ async function attachFiles(files){
 }
 
 /* +로 쓰기: 전체 화면 작성 시트 (원본 스크린샷)
-   X 원형 버튼 · '오늘 ∨' 날짜 알약 · 시간 알약 · 본문 · 하단 툴바(카메라/보관함/브이로그/마이크/#) · 보내기 ↑ */
+   X 원형 버튼 · '오늘 ∨' 날짜 알약 · 시간 알약 · 본문 · 하단 툴바(카메라/보관함/마이크/#) · 보내기 ↑ */
 let composeState=null;
 function composeDateLabel(d){
   const k=dateKey(d),today=dateKey(new Date()),yest=dateKey(Date.now()-864e5);
@@ -590,7 +657,6 @@ function openCompose(opts={}){
       <div class="compose-toolbar">
         <button class="tool-btn" id="composeCamera" type="button" aria-label="사진 찍기">${ICONS.camera}</button>
         <button class="tool-btn" id="composeLibrary" type="button" aria-label="보관함에서 선택">${ICONS.photo}</button>
-        <button class="tool-btn" id="composeVlog" type="button" aria-label="브이로그 만들기">${ICONS.film}</button>
         <button class="tool-btn" id="composeMic" type="button" aria-label="음성 입력">${ICONS.mic}</button>
         <button class="tool-btn" id="composeTag" type="button" aria-label="태그">${ICONS.tag}</button>
         <span class="compose-tool-spacer"></span>
@@ -607,7 +673,6 @@ function openCompose(opts={}){
   $("#composeTimePill").onclick=()=>toggleComposePop("time");
   $("#composeCamera").onclick=()=>$("#cameraPicker").click();
   $("#composeLibrary").onclick=()=>$("#filePicker").click();
-  $("#composeVlog").onclick=()=>$("#videoPicker").click();
   $("#composeTag").onclick=()=>insertAtCursor(input,"#");
   $("#composeMic").onclick=e=>startDictation(input,e.currentTarget,updateComposeSend);
   $("#composeSend").onclick=submitCompose;
@@ -633,7 +698,7 @@ function renderComposeMedia(){
   const box=$("#composeMedia");if(!box||!composeState)return;
   box.innerHTML=composeState.media.map((m,i)=>{
     const src=mediaSrc(m);
-    const inner=m.type==="video"?`<video src="${src}" muted playsinline preload="metadata"></video><span class="play-badge">▶</span>`:`<img src="${src}" alt="첨부 사진">`;
+    const inner=m.type==="video"?(m.poster?`<img src="${m.poster}" alt="동영상 미리보기"><span class="play-badge">▶</span>`:`<video src="${src}#t=0.1" muted playsinline preload="metadata"></video><span class="play-badge">▶</span>`):`<img src="${src}" alt="첨부 사진">`;
     return `<div class="compose-thumb">${inner}<button class="thumb-del" data-del-media="${i}" type="button" aria-label="첨부 삭제">✕</button></div>`;
   }).join("");
   box.querySelectorAll("[data-del-media]").forEach(b=>b.onclick=()=>{
@@ -977,7 +1042,6 @@ function openPlusMenu(){
   if(!menu.classList.contains("hidden")){closePlusMenu();return}
   menu.innerHTML=`
     <button type="button" data-plus="tag">${ICONS.tag}<span>태그</span></button>
-    <button type="button" data-plus="vlog">${ICONS.film}<span>브이로그 만들기</span></button>
     <button type="button" data-plus="library">${ICONS.photo}<span>보관함에서 선택</span></button>
     <button type="button" data-plus="camera">${ICONS.camera}<span>사진 찍기</span></button>`;
   menu.classList.remove("hidden");
@@ -987,8 +1051,7 @@ function openPlusMenu(){
     if(act==="tag"){
       const input=$("#input");
       insertAtCursor(input,"#");autoGrow();
-    }else if(act==="vlog")$("#videoPicker").click();
-    else if(act==="library")$("#filePicker").click();
+    }else if(act==="library")$("#filePicker").click();
     else if(act==="camera")$("#cameraPicker").click();
   });
 }
@@ -1004,16 +1067,16 @@ function closePages(){PAGES.forEach(p=>$("#"+p).classList.add("hidden"))}
 function pageHead(title,extra=""){
   return `<div class="page-head"><button class="back-btn" data-back type="button" aria-label="뒤로">‹</button><h1>${esc(title)}</h1>${extra||'<span class="head-spacer"></span>'}</div>`;
 }
-function bindBack(root){
+function bindBack(root,onBack=closePages){
   const b=root.querySelector("[data-back]");
-  if(b)b.onclick=closePages;
+  if(b)b.onclick=onBack;
 }
 /* 페이지 슬라이드 전환: 손가락을 따라 화면이 밀리고, 임계를 넘거나 빠르게 튕기면
    부드럽게 넘어가고 아니면 되돌아온다. transform만 써서 레이아웃 비용이 없다. */
 let swipeAnimating=false;
 const swipeReducedMotion=()=>!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 function swipeSetX(el,x){if(el)el.style.transform=x?`translate3d(${Math.round(x*10)/10}px,0,0)`:""}
-function swipeClear(el){if(!el)return;el.classList.remove("swipe-surface");el.style.transition="";el.style.transform=""}
+function swipeClear(el){if(!el)return;el.classList.remove("swipe-surface");el.style.transition="";el.style.transform="";el.style.zIndex=""}
 function swipeAnimate(pairs,dur,done){
   pairs=pairs.filter(([el])=>el&&el.isConnected);
   if(!pairs.length||dur<=0||swipeReducedMotion()){
@@ -1059,7 +1122,7 @@ function slideCalendarMonth(delta){
    홈 오른쪽→왼쪽: 설정 / 설정 왼쪽→오른쪽: 홈
    홈 왼쪽→오른쪽: 달력 / 달력(격자 밖) 오른쪽→왼쪽: 홈
    달력 격자(.cal-grid) 안에서만 좌우 스와이프로 이전/다음 달 넘기기.
-   검색·통계는 기존대로 왼쪽 가장자리에서 오른쪽으로 밀면 홈.
+   검색은 왼쪽 가장자리에서 오른쪽으로 밀면 홈, 통계는 같은 스와이프로 설정으로 돌아간다.
    세로 스크롤과 충돌하지 않게 가로 움직임이 확실히 우세할 때만 동작한다.
    가로로 확정되면 현재 화면과 다음 화면이 손가락을 따라 함께 밀린다. */
 function bindSwipeGestures(){
@@ -1091,8 +1154,11 @@ function bindSwipeGestures(){
       return{kind:"page",dir,cur:$("#calendarPage"),tgt:app,targetId:"home"};
     if(s.pageId==="settingsPage"&&dir>0)
       return{kind:"page",dir,cur:$("#settingsPage"),tgt:app,targetId:"home"};
-    if((s.pageId==="searchPage"||s.pageId==="statsPage")&&s.edge&&dir>0)
-      return{kind:"page",dir,cur:$("#"+s.pageId),tgt:app,targetId:"home"};
+    if(s.pageId==="searchPage"&&s.edge&&dir>0)
+      return{kind:"page",dir,cur:$("#searchPage"),tgt:app,targetId:"home"};
+    if(s.pageId==="statsPage"&&s.edge&&dir>0)
+      return{kind:"page",dir,cur:$("#statsPage"),tgt:$("#settingsPage"),targetId:"settingsPage",
+             prepare:()=>renderSettings(false)};
     return null;
   };
   const animEls=a=>a.kind==="month"?[a.grid,a.pill]:[a.cur,a.tgt];
@@ -1115,6 +1181,8 @@ function bindSwipeGestures(){
     s.anim=planFor(s,dx);
     if(!s.anim)return;
     if(s.anim.prepare)s.anim.prepare(); /* 다음 화면을 미리 그려 옆에 붙임(같은 프레임이라 안 보임) */
+    if(s.anim.kind==="page"&&s.anim.tgt.classList.contains("page"))s.anim.tgt.classList.remove("hidden");
+    if(s.anim.kind==="page"&&s.anim.cur.classList.contains("page"))s.anim.cur.style.zIndex="41";
     animEls(s.anim).forEach(el=>{if(el){el.classList.add("swipe-surface");el.style.transition="none"}});
     applyDrag(s);
   };
@@ -1187,11 +1255,12 @@ function bindSwipeGestures(){
       const dur=Math.round(Math.max(190,Math.min(300,300-Math.abs(s.shownDx)/W*140)));
       swipeAnimate([[a.cur,dir*W],[a.tgt,0]],dur,()=>{
         if(a.targetId==="home")closePages();
+        else if(s.pageId==="statsPage")renderSettings();
         animEls(a).forEach(swipeClear);
       });
     }else{
       swipeAnimate([[a.cur,0],[a.tgt,-dir*W]],220,()=>{
-        if(s.pageId==="home")a.tgt.classList.add("hidden"); /* 미리 그렸던 다음 화면 다시 숨김 */
+        if(a.tgt.classList.contains("page"))a.tgt.classList.add("hidden"); /* 미리 그렸던 다음 화면 다시 숨김 */
         animEls(a).forEach(swipeClear);
       });
     }
@@ -1609,7 +1678,7 @@ function renderStats(period=statsPeriod,show=true){
       </div>
     </div>
   </div>`;
-  bindBack(page);
+  bindBack(page,()=>renderSettings());
   page.querySelectorAll("[data-period]").forEach(b=>b.onclick=()=>renderStats(b.dataset.period,false));
   page.querySelectorAll("[data-stats-metric]").forEach(b=>b.onclick=()=>{
     statsMetric=b.dataset.statsMetric;
@@ -1645,24 +1714,57 @@ function pinPadHTML(){
   return[1,2,3,4,5,6,7,8,9].map(n=>`<button type="button" data-pin="${n}">${n}</button>`).join("")
     +`<span></span><button type="button" data-pin="0">0</button><button type="button" data-pin="del" aria-label="지우기">⌫</button>`;
 }
+function deferAfterUnlock(work){
+  if(!afterUnlockWork){afterUnlockWork=work;return}
+  const prev=afterUnlockWork;
+  afterUnlockWork=()=>{prev();work()};
+}
 function hideLock(){
+  const wasLocked=appLocked;
+  appLocked=false;
   $("#lock").classList.add("hidden");
   document.documentElement.classList.remove("boot-locked","boot-dark");
   const cancel=document.getElementById("pinCancel");
   if(cancel)cancel.remove();
+  if(!wasLocked||(!afterUnlockWork&&!syncDeferred))return;
+  const work=afterUnlockWork,shouldSync=syncDeferred;
+  afterUnlockWork=null;syncDeferred=false;
+  const run=()=>{
+    /* 해제 직후 다시 잠금 화면이 떴다면 무거운 작업을 또 미룬다. */
+    if(appLocked){
+      if(work)deferAfterUnlock(work);
+      syncDeferred=syncDeferred||shouldSync;
+      return;
+    }
+    try{if(work)work()}finally{if(shouldSync)syncOnResume()}
+  };
+  /* 잠금 해제가 먼저 그려진 뒤 홈 렌더·동기화를 시작한다. */
+  requestAnimationFrame(()=>requestAnimationFrame(run));
+}
+const nextPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+async function verifyPin(pin){
+  /* 해시는 바로 계산하되, 네 번째 점이 화면에 그려진 뒤에만 잠금을 풀거나 흔든다. */
+  const hashPromise=hashPin(pin);
+  await nextPaint();
+  return (await hashPromise)===settings().pinHash;
 }
 /* PIN 4자리 입력. 완료하면 잠금 화면을 그대로 둔 채 resolve(호출 쪽이 닫음), 취소하면 닫고 null. */
 function pinEntry(title,{cancelable=false}={}){
   return new Promise(resolve=>{
+    appLocked=true;
     const lock=$("#lock");
-    $("#lockMascot").innerHTML=mascotSVG();
+    const src=mascotSrc();
+    if(src!==lastLockMascotSrc){
+      $("#lockMascot").innerHTML=mascotSVG();
+      lastLockMascotSrc=src;
+    }
     lock.querySelector(".lock-title").textContent=title;
     const dots=$("#pinDots"),pad=$("#pinPad");
-    pad.innerHTML=pinPadHTML();
-    let pin="";
-    const draw=()=>{
-      dots.innerHTML=[0,1,2,3].map(i=>`<span class="${i<pin.length?"fill":""}"></span>`).join("");
-    };
+    if(!pad.querySelector("[data-pin]"))pad.innerHTML=pinPadHTML();
+    while(dots.children.length<4)dots.appendChild(document.createElement("span"));
+    const dotEls=[...dots.children].slice(0,4);
+    let pin="",done=false,completing=false;
+    const draw=()=>dotEls.forEach((dot,i)=>dot.classList.toggle("fill",i<pin.length));
     draw();
     lock.classList.remove("hidden");
     let cancelBtn=document.getElementById("pinCancel");
@@ -1673,26 +1775,62 @@ function pinEntry(title,{cancelable=false}={}){
         cancelBtn.style.cssText="margin-top:26px;color:var(--muted);padding:10px 22px";
         lock.appendChild(cancelBtn);
       }
-      cancelBtn.onclick=()=>finish(null);
+      cancelBtn.onclick=()=>{if(!completing)finish(null)};
     }else if(cancelBtn)cancelBtn.remove();
-    const onKey=e=>{
-      if(/^[0-9]$/.test(e.key))press(e.key);
-      else if(e.key==="Backspace")press("del");
-      else if(e.key==="Escape"&&cancelable)finish(null);
-    };
-    document.addEventListener("keydown",onKey);
+    const clearPressed=()=>pad.querySelectorAll(".pin-pressed").forEach(b=>b.classList.remove("pin-pressed"));
     function finish(value){
+      if(done)return;
+      done=true;
       document.removeEventListener("keydown",onKey);
+      pad.removeEventListener("pointerdown",onPointerDown);
+      pad.removeEventListener("click",onClick);
+      window.removeEventListener("pointerup",clearPressed);
+      window.removeEventListener("pointercancel",clearPressed);
+      clearPressed();
       if(value===null)hideLock();
       resolve(value);
     }
     function press(key){
+      if(done||completing)return;
       if(key==="del")pin=pin.slice(0,-1);
       else if(pin.length<4)pin+=key;
       draw();
-      if(pin.length===4)setTimeout(()=>finish(pin),120);
+      if(pin.length===4){
+        completing=true;
+        finish(pin);
+      }
     }
-    pad.querySelectorAll("[data-pin]").forEach(b=>b.onclick=()=>press(b.dataset.pin));
+    const onKey=e=>{
+      if(/^[0-9]$/.test(e.key))press(e.key);
+      else if(e.key==="Backspace")press("del");
+      else if(e.key==="Escape"&&cancelable&&!completing)finish(null);
+    };
+    /* click(손을 뗀 뒤)이 아니라 pointerdown(닿는 순간)에 입력해 첫 터치부터 바로 반응한다. */
+    const onPointerDown=e=>{
+      const button=e.target.closest&&e.target.closest("[data-pin]");
+      if(!button||done||completing)return;
+      e.preventDefault();
+      button.classList.add("pin-pressed");
+      press(button.dataset.pin);
+    };
+    const onClick=e=>{
+      /* 포인터 입력은 pointerdown에서 이미 처리했다. 키보드 Enter/Space만 click으로 받는다. */
+      if(e.detail!==0)return;
+      const button=e.target.closest&&e.target.closest("[data-pin]");
+      if(button)press(button.dataset.pin);
+    };
+    document.addEventListener("keydown",onKey);
+    pad.addEventListener("pointerdown",onPointerDown);
+    pad.addEventListener("click",onClick);
+    window.addEventListener("pointerup",clearPressed);
+    window.addEventListener("pointercancel",clearPressed);
+    /* app.js가 준비되기 전에 눌린 첫 입력도 버리지 않고 이어받는다. */
+    if(window.__shhEarlyPin){
+      const earlyKeys=window.__shhEarlyPin.keys.splice(0);
+      window.__shhEarlyPin.stop();
+      window.__shhEarlyPin=null;
+      earlyKeys.forEach(press);
+    }
   });
 }
 function shakeLock(){
@@ -1705,7 +1843,7 @@ async function setupLock(){
   if(!(settings().pinEnabled&&settings().pinHash))return;
   while(true){
     const pin=await pinEntry("비밀번호를 입력해줘");
-    if(pin!==null&&(await hashPin(pin))===settings().pinHash)break;
+    if(pin!==null&&await verifyPin(pin))break;
     shakeLock();
   }
   hideLock();
@@ -1713,7 +1851,7 @@ async function setupLock(){
 async function askPin(title="비밀번호를 입력해줘"){
   const pin=await pinEntry(title,{cancelable:true});
   if(pin===null)return false;
-  const ok=(await hashPin(pin))===settings().pinHash;
+  const ok=await verifyPin(pin);
   hideLock();
   if(!ok)toast("비밀번호가 달라.");
   return ok;
@@ -1721,8 +1859,10 @@ async function askPin(title="비밀번호를 입력해줘"){
 async function createPin(){
   const p1=await pinEntry("새 비밀번호를 입력해줘",{cancelable:true});
   if(p1===null)return null;
+  await nextPaint();
   const p2=await pinEntry("한 번 더 입력해줘",{cancelable:true});
   if(p2===null)return null;
+  await nextPaint();
   hideLock();
   if(p1!==p2){toast("비밀번호가 서로 달라.");return null}
   return hashPin(p1);
@@ -1813,8 +1953,8 @@ function fetchMedia(m){
       const bytes=res.content?b64ToBytes(res.content):await githubBlobBytes(res.sha);
       const url=URL.createObjectURL(new Blob([bytes],{type:m.mime||"application/octet-stream"}));
       mediaURLCache.set(m.id,url);
-      renderHome(false);
-      refreshOpenPages();
+      if(appLocked)deferAfterUnlock(()=>{renderHome(false);refreshOpenPages()});
+      else{renderHome(false);refreshOpenPages()}
       return url;
     }catch(err){
       console.warn(err);
@@ -1872,6 +2012,7 @@ function mergeData(local,remote){
   });
 }
 async function pullRemote(silent=false){
+  if(appLocked){syncDeferred=true;return false}
   if(!isConfigured()||syncing)return false;
   syncing=true;syncState="syncing";updateSyncStatusUI();
   try{
@@ -1905,6 +2046,7 @@ function syncPayload(stripMediaData=false){
   return payload;
 }
 async function pushRemote(){
+  if(appLocked){syncDeferred=true;return false}
   if(!isConfigured())return false;
   if(syncing){schedulePush(1000);return false}
   syncing=true;syncState="syncing";updateSyncStatusUI();
@@ -1974,6 +2116,7 @@ async function syncNow(){
   return !dirty;
 }
 function schedulePush(delay=2500){
+  if(appLocked){syncDeferred=true;clearTimeout(pushTimer);pushTimer=null;return}
   if(!isConfigured()||!dirty)return;
   clearTimeout(pushTimer);
   pushTimer=setTimeout(()=>{
@@ -2001,6 +2144,7 @@ function updateSyncStatusUI(){
 /* 앱을 다시 열거나 화면으로 돌아왔을 때: 올릴 게 있으면 바로 올리고,
    없으면 1분에 한 번만 원격을 확인한다. */
 function syncOnResume(){
+  if(appLocked){syncDeferred=true;return}
   if(!isConfigured()||syncing)return;
   if(dirty){schedulePush(300);return}
   if(Date.now()-lastPullAt<60000)return;
@@ -2051,8 +2195,14 @@ function refreshSettings(){
   const page=$("#settingsPage");
   if(page.classList.contains("hidden"))return;
   const y=page.scrollTop;
+  /* 다시 그리면 가로 스크롤 행(홈 디자인)이 새로 생겨 scrollLeft가 0으로 돌아간다.
+     클릭한 항목이 그 자리에 그대로 있게 위치를 저장했다가 같은 프레임에 복원한다. */
+  const rowScrolls=[...page.querySelectorAll(".choice-row.scroll")].map(el=>el.scrollLeft);
   renderSettings(false);
   page.scrollTop=y;
+  page.querySelectorAll(".choice-row.scroll").forEach((el,i)=>{
+    if(rowScrolls[i])el.scrollLeft=rowScrolls[i];
+  });
 }
 function updateSettings(patch,{rerender=true}={}){
   Object.assign(settings(),patch);
@@ -2451,15 +2601,29 @@ function init(){
   $("#settingsBtn").innerHTML=ICONS.gear;
   $("#micBtn").innerHTML=ICONS.mic;
   $("#lockMascot").innerHTML=mascotSVG();
+  lastLockMascotSrc=mascotSrc();
   applySettings();
-  /* 홈 내용을 그리기 전에 잠금을 먼저 띄운다. head의 boot-locked 판단이
-     빗나갔더라도(로컬 데이터 없음 등) 여기서 잡아 깜박임을 막는다. */
-  if(settings().pinEnabled&&settings().pinHash)$("#lock").classList.remove("hidden");
-  else document.documentElement.classList.remove("boot-locked","boot-dark");
-  renderHome();
-  renderReplyBar();
-  autoGrow();
-  setupLock();
+  /* 홈 내용을 그리기 전에 잠금을 먼저 띄우고 PIN 핸들러부터 붙인다.
+     홈 렌더·동기화·서비스워커 갱신은 잠금 해제 뒤로 미뤄 첫 터치가 씹히거나
+     입력 도중 버벅이지 않게 한다. */
+  const locked=settings().pinEnabled&&settings().pinHash;
+  appLocked=!!locked;
+  if(locked)$("#lock").classList.remove("hidden");
+  else{
+    document.documentElement.classList.remove("boot-locked","boot-dark");
+    if(window.__shhEarlyPin){window.__shhEarlyPin.stop();window.__shhEarlyPin=null}
+  }
+  const startApp=()=>{
+    renderHome();
+    renderReplyBar();
+    autoGrow();
+    if(isConfigured())pullRemote(true).then(()=>{if(dirty)schedulePush(300)});
+    if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
+  };
+  if(locked){
+    afterUnlockWork=startApp;
+    setupLock();
+  }else startApp();
   bindSwipeGestures();
   bindKeyboardSync();
   $("#datePill").onclick=()=>{
@@ -2487,7 +2651,6 @@ function init(){
   };
   bindPicker("#filePicker",attachFiles);
   bindPicker("#cameraPicker",attachFiles);
-  bindPicker("#videoPicker",attachFiles);
   bindPicker("#profilePicker",files=>handleProfileImage(files[0]));
   bindPicker("#fontPicker",files=>handleFontUpload(files[0]));
   bindPicker("#backupPicker",files=>restoreBackup(files[0]));
@@ -2509,8 +2672,6 @@ function init(){
   window.addEventListener("focus",syncOnResume);
   window.addEventListener("pageshow",syncOnResume);
   window.addEventListener("online",()=>{pushRetryDelay=0;syncOnResume()});
-  if(isConfigured())pullRemote(true).then(()=>{if(dirty)schedulePush(300)});
-  if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 if("serviceWorker"in navigator){
