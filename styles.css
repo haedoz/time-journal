@@ -1241,3 +1241,24 @@ body.kb-open .compose-body{padding-bottom:12px;scroll-padding-bottom:16px}
 .compose-body:not(:has(.compose-media>*)) #composeInput,
 .compose-body.has-media #composeInput{min-height:0!important;height:auto!important;flex:none!important}
 .compose-body .compose-media{margin-top:10px}
+
+
+/* v132: 홈 결정적 재설계 — 작성 시트(v129 성공 방식)와 동일하게
+   #app 자체를 visualViewport 높이에 맞춘 고정 컨테이너로 만들고,
+   글 목록(#home)만 내부 스크롤, 입력창은 컨테이너 하단에 둔다.
+   키보드가 열리면 컨테이너 높이가 줄어 입력창이 액세서리 바 바로
+   위에 붙고, window 스크롤은 아예 쓰지 않아 iOS 자동 스크롤과
+   싸우지 않는다(공간 뜨기/위로 튐/진동의 근본 원인 제거). */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+#app{position:fixed;top:0;left:0;right:0;height:100dvh;min-height:0;
+  margin:0 auto;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.topbar{position:relative;flex:none}
+#home{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;padding-bottom:12px;scrollbar-gutter:stable}
+/* 글이 적을 때는 목록을 아래로 붙여 최근 글 바로 아래 입력창 느낌 유지.
+   글이 넘치면 auto 여백은 0이 되고 내부 스크롤로 위 글까지 닿는다. */
+#home>*:first-child{margin-top:auto}
+body.write-fab #home{padding-bottom:104px}
+.composer{flex:none}
+@media(min-width:700px){body.write-fab #home{padding-bottom:118px}}
+@media(min-width:1024px){body.write-fab #home{padding-bottom:124px}}

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v131";
+const APP_VERSION="v132";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -772,7 +772,7 @@ function renderHome(scrollBottom=true){
   });
   home.innerHTML=html;
   bindEntryRows(home);
-  if(scrollBottom&&s.sortAsc)requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight));
+  if(scrollBottom&&s.sortAsc)requestAnimationFrame(()=>{home.scrollTop=home.scrollHeight});
 }
 function mediaFileName(m){
   if(m.name)return m.name;
@@ -3401,51 +3401,54 @@ function renderSettings(show=true){
   $("#backupRestore",page).onclick=()=>$("#backupPicker").click();
 }
 
-/* 인라인 입력창을 키보드 바로 위에 보이게 하기 (visualViewport 실측)
-   입력창은 마지막 글 아래에 있고, 키보드가 열리면 그 높이만큼
-   문서 아래 여백을 넣어 입력창까지 스크롤할 수 있게 한다. */
-let kbRaf=0;
+/* v132: 홈 결정적 재설계 — 작성 시트(v124/v129 성공 방식)와 동일하게
+   #app 자체를 visualViewport에 정확히 맞춘다(top=offsetTop, height=vv.height).
+   글 목록(#home)만 내부 스크롤하고 입력창은 컨테이너 하단에 있어,
+   키보드가 열리면 컨테이너가 줄어 입력창이 액세서리 바 바로 위에 붙는다.
+   window 스크롤·여백 보정을 전혀 쓰지 않으므로 iOS 자동 스크롤과
+   서로 밀어내는 진동/공간/위로 튐이 구조적으로 생기지 않는다. */
+let kbRaf=0,homeWatchRaf=0;
+function syncHomeToViewport(){
+  const vv=window.visualViewport,app=$("#app"),home=$("#home");
+  if(!app)return;
+  if(app.style.paddingBottom)app.style.paddingBottom="";
+  if(!vv){app.style.top="0px";app.style.height="100dvh";return}
+  const top=Math.round(vv.offsetTop*10)/10;
+  const height=Math.round(vv.height*10)/10;
+  /* 아래쪽(최근 글)을 보고 있었으면 높이가 바뀌어도 아래에 붙여 둔다.
+     위쪽 옛 글을 읽는 중이면 스크롤 위치를 건드리지 않는다. */
+  const nearBottom=home&&(home.scrollHeight-home.scrollTop-home.clientHeight<90);
+  if(app.__vvTop!==top){app.__vvTop=top;app.style.top=top+"px"}
+  if(app.__vvHeight!==height){app.__vvHeight=height;app.style.height=height+"px"}
+  if(home&&nearBottom&&home.scrollTop<home.scrollHeight-home.clientHeight-1)
+    home.scrollTop=home.scrollHeight;
+}
+function homeWatchLoop(){
+  homeWatchRaf=0;
+  const vv=window.visualViewport,el=$("#composer");
+  syncHomeToViewport();
+  const focused=el&&!el.classList.contains("hidden")&&el.contains(document.activeElement);
+  const kbOpen=vv&&Math.max(0,kbInsetNow(vv))>80;
+  /* 키보드 애니메이션 동안 매 프레임 맞추고, 닫히면 마지막 동기화 후 멈춘다. */
+  if(focused||kbOpen)homeWatchRaf=requestAnimationFrame(homeWatchLoop);
+}
+function startHomeWatch(){
+  if(!homeWatchRaf)homeWatchRaf=requestAnimationFrame(homeWatchLoop);
+}
 function syncComposerToKeyboard(){
   const vv=window.visualViewport,el=$("#composer");
-  if(!vv)return;
-  /* 키보드+액세서리 바가 차지한 높이. offsetTop까지 빼야 스크롤 중에도
-     visualViewport 아래쪽(액세서리 바 바로 위)에 정확히 붙는다.
-     예전처럼 rect 차이(delta)를 누적하면 스크롤·애니메이션 중 오차가 쌓여
-     입력 바가 키보드 위로 붕 떴다. */
+  if(!vv){syncHomeToViewport();return}
   const kbInset=Math.max(0,kbInsetNow(vv));
   const kbOpen=kbInset>80;
   document.body.classList.toggle("kb-open",kbOpen);
-  /* v124 작성 화면: 여백으로 툴바를 끌어올리는 방식(v120~v123)은
-     시트(100lvh) 아래끝과 visualViewport 아래끝이 어긋날 때마다
-     툴바/사진이 액세서리 바에 가려졌다. 이제 시트 자체를
-     visualViewport에 정확히 맞춘다(top=offsetTop, height=vv.height).
-     그러면 inner flex의 마지막인 툴바가 액세서리 바 바로 위에,
-     본문(.compose-body) 아래끝이 툴바 바로 위에 항상 온다. */
+  syncHomeToViewport();
   const page=$("#composePage");
   if(page&&!page.classList.contains("hidden")){
     syncComposeSheetToViewport();
     startComposeWatch();
   }
-  if(!el)return;
-  /* v131: 홈 입력창 정렬 보정 루프를 완전히 제거했다. 스크롤을
-     코드가 직접 만지면 iOS 자동 스크롤과 서로 밀어내며 화면이
-     위아래로 무한 진동했다(v130 증상). 이제는 키보드 높이만큼
-     문서 아래 여백만 넣어 스크롤할 공간을 만들고, 입력창을
-     키보드 위에 보이게 하는 스크롤은 iOS 기본 동작에 맡긴다.
-     여백은 입력창 아래에 붙으므로 커져도 입력창 위치는 안 움직이고,
-     키보드가 열려 있는 동안에는 줄이지 않아 흔들림이 없다. */
-  if(el.style.bottom){el.style.bottom="";el.style.transform=""}
-  if(el.style.marginTop)el.style.marginTop="";
-  const app=$("#app");
-  const inlineFocused=!el.classList.contains("hidden")&&el.contains(document.activeElement);
-  if(!app)return;
-  if(!kbOpen||!inlineFocused){
-    if(app.style.paddingBottom)app.style.paddingBottom="";
-    return;
-  }
-  const padPx=kbInset+6;
-  if(padPx>(parseFloat(app.style.paddingBottom)||0))
-    app.style.paddingBottom=padPx+"px";
+  if(el&&!el.classList.contains("hidden")&&el.contains(document.activeElement))
+    startHomeWatch();
 }
 /* v112: iOS에서 getBoundingClientRect 좌표계와 visualViewport 좌표계가
    offsetTop만큼 어긋나, gap 계산이 음수가 되어 보정이 전혀 안 먹었다
@@ -3590,8 +3593,7 @@ function bindKeyboardSync(){
   window.addEventListener("resize",queueKbSync);
   document.addEventListener("focusin",()=>{
     queueKbSync();
-    /* v131: 홈 입력창은 여백만 동기화하고 스크롤은 iOS에 맡긴다.
-       작성 시트만 visualViewport에 맞추는 감시를 유지한다. */
+    /* v132: 홈은 #app을 visualViewport에 맞추는 감시로 입력창을 붙인다. */
     [200,500,900].forEach(ms=>setTimeout(()=>{queueKbSync();alignComposeToolbar();startComposeWatch()},ms));
   });
   document.addEventListener("focusout",()=>{setTimeout(()=>{const ae=document.activeElement;if(!ae||!(ae.isContentEditable||/INPUT|TEXTAREA/.test(ae.tagName)))document.body.classList.remove("kb-open");queueKbSync()},120);setTimeout(queueKbSync,350)});
@@ -3644,6 +3646,12 @@ function init(){
   $("#sendBtn").onclick=submitInput;
   const input=$("#input");
   bindTagEditor(input,autoGrow);setEditor(input,"");
+  /* v132: 입력창을 누르면 최근 글이 입력창 바로 위에 오게 목록을 맨 아래로.
+     이후 키보드 애니메이션 동안은 nearBottom 유지가 아래에 붙여 둔다. */
+  input.addEventListener("focus",()=>{
+    const home=$("#home");if(home)home.scrollTop=home.scrollHeight;
+    startHomeWatch();
+  });
   input.addEventListener("keydown",e=>{
     if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();submitInput()}
   });
