@@ -9,7 +9,7 @@ const dateKey=d=>{const x=new Date(d);return `${x.getFullYear()}-${pad(x.getMont
 const fmtTime=d=>{const x=new Date(d);return `${pad(x.getHours())}:${pad(x.getMinutes())}`};
 const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,m-1,d);const today=dateKey(new Date());const yest=dateKey(Date.now()-864e5);const base=`${m}월 ${d}일 (${DAYS[dt.getDay()]})`;return k===today?`오늘 · ${base}`:k===yest?`어제 · ${base}`:base};
 
-const ghostSVG=(fill="var(--ink)")=>`<svg viewBox="0 0 100 100" aria-hidden="true"><path fill="${fill}" d="M50 6c22 0 36 17 36 42v40c0 4-5 6-8 3l-7-6-7 7c-3 3-8 3-11 0l-6-6-6 6c-3 3-8 3-11 0l-7-7-7 6c-3 3-8 1-8-3V48C14 23 28 6 50 6z"/><circle cx="38" cy="42" r="6.5" fill="var(--bg)"/><circle cx="63" cy="42" r="6.5" fill="var(--bg)"/><circle cx="40" cy="44" r="3" fill="${fill}"/><circle cx="65" cy="44" r="3" fill="${fill}"/><ellipse cx="50" cy="62" rx="6" ry="9" fill="var(--bg)" opacity=".55"/></svg>`;
+const mascotSVG=()=>`<img class="mascot-img" src="mascot.png" alt="모몽가">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>',
@@ -88,7 +88,7 @@ function renderHome(scrollBottom=true){
   home.className="home"+(s.design!=="chat"?" design-"+s.design:"");
   const entries=sortedEntries();
   $("#datePill").innerHTML=`${ICONS.cal}<span>${fmtDayLabel(dateKey(new Date())).replace("오늘 · ","")}</span>`;
-  if(!entries.length){home.innerHTML=`<div class="empty"><div class="ghost-wrap">${ghostSVG()}</div>아직 일기가 없어.<br>아래 칸에 오늘 일을 적어봐.</div>`;return}
+  if(!entries.length){home.innerHTML=`<div class="empty"><div class="mascot-wrap">${mascotSVG()}</div>아직 일기가 없어.<br>아래 칸에 오늘 일을 적어봐.</div>`;return}
   let html="",lastDay="";
   for(const e of entries){
     const k=dateKey(e.createdAt);
@@ -254,7 +254,7 @@ function renderCalendar(){
   for(let d=1;d<=daysInMonth;d++){
     const k=`${y}-${pad(m+1)}-${pad(d)}`;const dow=new Date(y,m,d).getDay();
     const cls=["cal-day",dow===0?"sun":"",dow===6?"sat":"",hasDay.has(k)?"has":"",k===dateKey(new Date())?"today":""].join(" ");
-    const dot=settings().ghostDots?`<div class="dot" style="width:16px;height:16px;background:none">${ghostSVG()}</div>`:`<div class="dot"></div>`;
+    const dot=settings().ghostDots?`<div class="dot" style="width:16px;height:16px;background:none">${mascotSVG()}</div>`:`<div class="dot"></div>`;
     cells+=`<button class="${cls}" data-day="${k}"><span>${d}</span>${dot}</button>`;
   }
   const dayEntries=sortedEntries().filter(e=>dateKey(e.createdAt)===calSelected);
@@ -341,7 +341,7 @@ function pinPadHTML(){return[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map(n=>n===""?"<span>
 function askPin(title){
   return new Promise(resolve=>{
     let pin="";
-    openSheet(`<div style="text-align:center"><div class="ghost-wrap" style="margin:0 auto">${ghostSVG()}</div><h2 style="margin-top:12px">${esc(title)}</h2>
+    openSheet(`<div style="text-align:center"><div class="mascot-wrap" style="margin:0 auto">${mascotSVG()}</div><h2 style="margin-top:12px">${esc(title)}</h2>
     <div class="pin-dots" id="sheetPinDots" style="justify-content:center"><span></span><span></span><span></span><span></span></div>
     <div class="pin-pad" id="sheetPinPad" style="justify-content:center;margin:0 auto">${pinPadHTML()}</div>
     <button class="ghost-btn" id="pinCancel">취소</button></div>`,true);
@@ -359,7 +359,7 @@ async function setupLock(){
   const s=settings();
   if(!s.pinEnabled||!s.pinHash||sessionStorage.getItem("shhDiary.unlocked")==="1")return;
   const lock=$("#lock");lock.classList.remove("hidden");
-  $("#lockGhost").innerHTML=ghostSVG();
+  $("#lockMascot").innerHTML=mascotSVG();
   let pin="";
   const pad=$("#pinPad");pad.innerHTML=pinPadHTML();
   const dots=()=>$("#pinDots").querySelectorAll("span").forEach((x,i)=>x.classList.toggle("fill",i<pin.length));
@@ -426,7 +426,7 @@ function renderSettings(){
     <div class="group">
       <button class="row" data-week="0">${ICONS.cal}<span class="grow">일요일부터 시작</span>${s.weekStart===0?'<span class="check-badge">✓</span>':""}</button>
       <button class="row" data-week="1">${ICONS.cal}<span class="grow">월요일부터 시작</span>${s.weekStart===1?'<span class="check-badge">✓</span>':""}</button>
-      <div class="row"><span style="width:24px;display:grid;place-items:center">${ghostSVG()}</span><span class="grow">동그라미를 유령으로</span>${tog("ghostDots")}</div>
+      <div class="row"><span style="width:24px;display:grid;place-items:center">${mascotSVG()}</span><span class="grow">동그라미를 모몽가로</span>${tog("ghostDots")}</div>
     </div>
 
     <div class="group-label">개인정보 보호</div>
@@ -617,7 +617,7 @@ let pushTimer;function schedulePush(){if(!isConfigured())return;clearTimeout(pus
 
 /* init */
 function init(){
-  $("#homeGhost").innerHTML=ghostSVG();
+  $("#homeMascot").innerHTML=mascotSVG();
   $("#searchBtn").innerHTML=ICONS.search;
   $("#settingsBtn").innerHTML=ICONS.gear;
   $("#micBtn").innerHTML=ICONS.mic;

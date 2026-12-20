@@ -12,8 +12,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 10px) 14px 8px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px)}
 .date-pill{display:flex;align-items:center;gap:7px;background:var(--pill);border:1px solid var(--line);border-radius:999px;padding:11px 16px;font-weight:700;font-size:17px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
 .date-pill svg{width:19px;height:19px}
-.ghost-wrap{width:52px;height:46px;display:grid;place-items:center}
-.ghost-wrap svg{width:44px;height:44px}
+.mascot-wrap{width:52px;height:46px;display:grid;place-items:center}
+.mascot-wrap svg,.mascot-wrap .mascot-img{width:44px;height:44px;object-fit:cover;border-radius:28%}
 .top-actions{display:flex;gap:10px}
 .circle-btn{width:48px;height:48px;border-radius:50%;background:var(--pill);border:1px solid var(--line);display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.05)}
 .circle-btn svg{width:22px;height:22px}
@@ -33,7 +33,7 @@ body.dark .check.on{color:#191919}
 .media-bubble img,.media-bubble video{width:190px;height:190px;object-fit:cover;border-radius:18px;display:block;background:#ddd}
 .secret-bubble{color:var(--muted);display:flex;gap:8px;align-items:center}
 .empty{text-align:center;color:var(--muted);padding:70px 20px;line-height:1.7}
-.empty .ghost-wrap{margin:0 auto 12px;opacity:.85}
+.empty .mascot-wrap{margin:0 auto 12px;opacity:.85}
 /* card home designs */
 .home.design-card .entry-row,.home.design-bigcard .entry-row{flex-direction:column;align-items:stretch}
 .home.design-card .bubble,.home.design-bigcard .bubble{max-width:100%;border-radius:22px}
@@ -44,7 +44,7 @@ body.dark .check.on{color:#191919}
 /* composer */
 .composer{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(560px,100%);padding:8px 12px calc(env(safe-area-inset-bottom) + 12px);z-index:30}
 .composer-row{display:flex;align-items:center;gap:4px;background:var(--pill);border:1px solid var(--line);border-radius:999px;padding:6px;box-shadow:0 6px 24px rgba(0,0,0,.08)}
-.plus-btn{width:44px;height:44px;font-size:30px;font-weight:300;flex:none;border-radius:50%}
+.plus-btn{width:44px;height:44px;font-size:30px;font-weight:300;flex:none;border-radius:28%}
 .input-pill{flex:1;display:flex;align-items:center;background:color-mix(in srgb,var(--bg) 75%,var(--card));border-radius:999px;padding:4px 6px 4px 16px;min-height:46px}
 .input-pill textarea{flex:1;border:0;background:none;resize:none;outline:none;font:inherit;color:inherit;max-height:110px;padding:8px 0}
 .input-pill textarea::placeholder{color:var(--muted)}
@@ -155,7 +155,7 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 .select-bar .del{background:var(--red);color:#fff}
 /* lock */
 .lock{position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;flex-direction:column;align-items:center;padding-top:16dvh}
-.lock-ghost svg{width:74px;height:74px}
+.lock-mascot svg,.lock-mascot .mascot-img{width:74px;height:74px;object-fit:cover;border-radius:28%}
 .lock-title{color:var(--muted);margin:18px 0 20px}
 .pin-dots{display:flex;gap:16px;margin-bottom:36px}
 .pin-dots span{width:14px;height:14px;border-radius:50%;border:2px solid var(--muted)}
@@ -165,3 +165,5 @@ input[type=range]{width:100%;accent-color:var(--ink)}
 .pin-pad button:active{background:var(--pill)}
 .shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+
+.mascot-img{display:block;width:100%;height:100%;aspect-ratio:1;object-fit:cover;border-radius:28%}
