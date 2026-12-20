@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v55";
+const APP_VERSION="v57";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -461,8 +461,9 @@ function openLightbox(entry,startIndex=0){
 }
 function bindEntryRows(root){
   root.querySelectorAll(".entry-row").forEach(row=>{
-    const id=row.dataset.id;let timer=null,long=false;
-    row.addEventListener("pointerdown",()=>{long=false;timer=setTimeout(()=>{long=true;if(!selecting)openContextMenu(id,row)},480)});
+    const id=row.dataset.id;let timer=null,long=false,downX=0,downY=0;
+    row.addEventListener("pointerdown",e=>{long=false;downX=e.clientX;downY=e.clientY;timer=setTimeout(()=>{long=true;if(!selecting)openContextMenu(id,row)},480)});
+    row.addEventListener("pointermove",e=>{if(Math.hypot(e.clientX-downX,e.clientY-downY)>10)clearTimeout(timer)}); /* 스와이프 중 길게 누르기 메뉴 방지 */
     ["pointerup","pointerleave","pointercancel"].forEach(ev=>row.addEventListener(ev,()=>clearTimeout(timer)));
     row.addEventListener("contextmenu",e=>{e.preventDefault();if(!selecting)openContextMenu(id,row)});
     row.addEventListener("click",e=>{
@@ -981,14 +982,20 @@ function bindBack(root){
   const b=root.querySelector("[data-back]");
   if(b)b.onclick=closePages;
 }
-/* 스와이프 제스처: 왼쪽 가장자리→홈(뒤로가기), 달력 좌우→이전/다음 달.
+/* 스와이프 제스처 (혜린 지정):
+   홈 오른쪽→왼쪽: 설정 / 설정 왼쪽→오른쪽: 홈
+   홈 왼쪽→오른쪽: 달력 / 달력(격자 밖) 오른쪽→왼쪽: 홈
+   달력 격자(.cal-grid) 안에서만 좌우 스와이프로 이전/다음 달 넘기기.
+   검색·통계는 기존대로 왼쪽 가장자리에서 오른쪽으로 밀면 홈.
    세로 스크롤과 충돌하지 않게 가로 움직임이 확실히 우세할 때만 동작한다. */
 function bindSwipeGestures(){
   let start=null,suppressClickUntil=0;
   const overlayOpen=()=>
+    selecting||
     !!document.querySelector(".lightbox,#ctxMenu")||
     !$("#sheet").classList.contains("hidden")||
     !$("#lock").classList.contains("hidden")||
+    !$("#plusMenu").classList.contains("hidden")||
     !!document.querySelector("#composePage:not(.hidden)");
   const openPage=()=>PAGES.map(id=>$("#"+id)).find(el=>el&&!el.classList.contains("hidden"));
   document.addEventListener("click",e=>{
@@ -998,10 +1005,11 @@ function bindSwipeGestures(){
     start=null;
     if(e.touches.length!==1||overlayOpen())return;
     const page=openPage();
-    if(!page||!page.contains(e.target))return;
-    if(e.target.closest("input,textarea,select,[contenteditable='true'],.heat-scroll,.grass,.choice-row.scroll"))return;
+    if(page?!page.contains(e.target):!e.target.closest("#app"))return;
+    if(e.target.closest("input,textarea,select,[contenteditable='true'],#composer,.heat-scroll,.grass,.choice-row.scroll"))return;
     const t=e.touches[0];
-    start={x:t.clientX,y:t.clientY,pageId:page.id,edge:t.clientX<=28,horizontal:false};
+    start={x:t.clientX,y:t.clientY,pageId:page?page.id:"home",edge:t.clientX<=28,horizontal:false,
+           inCalGrid:!!(page&&page.id==="calendarPage"&&e.target.closest(".cal-grid"))};
   },{passive:true});
   document.addEventListener("touchmove",e=>{
     if(!start||e.touches.length!==1)return;
@@ -1018,18 +1026,32 @@ function bindSwipeGestures(){
     const t=e.changedTouches&&e.changedTouches[0];
     if(!t||overlayOpen())return;
     const page=openPage();
-    if(!page||page.id!==s.pageId)return;
+    if((page?page.id:"home")!==s.pageId)return;
     const dx=t.clientX-s.x,dy=t.clientY-s.y;
     if(Math.abs(dx)<56||Math.abs(dx)<=Math.abs(dy)*1.5)return;
-    if(s.edge&&dx>0){ /* 왼쪽 가장자리에서 오른쪽으로: 홈으로 */
+    if(s.pageId==="home"){
       suppressClickUntil=Date.now()+350;
-      closePages();
+      if(dx<0)renderSettings(); /* 홈 오른쪽→왼쪽: 설정으로 */
+      else renderCalendar(); /* 홈 왼쪽→오른쪽: 달력으로 (보던 달·날짜 유지) */
       return;
     }
-    if(s.pageId==="calendarPage"){ /* 왼쪽으로 밀면 다음 달, 오른쪽으로 밀면 이전 달 */
+    if(s.pageId==="calendarPage"&&s.inCalGrid){ /* 격자 안: 달만 넘기기 (페이지 이동 없음) */
       suppressClickUntil=Date.now()+350;
       calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+(dx<0?1:-1),1);
       renderCalendar(false);
+      return;
+    }
+    if(s.pageId==="calendarPage"){ /* 달력 격자 밖 오른쪽→왼쪽: 홈으로 */
+      if(dx<0){suppressClickUntil=Date.now()+350;closePages()}
+      return;
+    }
+    if(s.pageId==="settingsPage"){ /* 설정 왼쪽→오른쪽: 홈으로 */
+      if(dx>0){suppressClickUntil=Date.now()+350;closePages()}
+      return;
+    }
+    if(s.edge&&dx>0){ /* 검색·통계 왼쪽 가장자리에서 오른쪽으로: 홈으로 */
+      suppressClickUntil=Date.now()+350;
+      closePages();
     }
   };
   document.addEventListener("touchend",finish,{passive:true});
