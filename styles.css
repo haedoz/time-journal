@@ -1174,3 +1174,14 @@ body.compose-open #app,body.compose-open #composer,body.compose-open #fab{visibi
 #composeInput{flex:1 0 auto;min-height:120px}
 .compose-media{flex:none}
 .compose-media:empty{display:none}
+
+
+/* v122: 작성 시트 레이아웃 — 에디터가 빈 공간을 다 차지해 사진을
+   툴바 쪽으로 밀어내던 문제 수정. 에디터 높이는 글 내용만큼만 잡고,
+   사진은 글 바로 아래에 붙는다. 글+사진은 .compose-body 하나의
+   스크롤 영역이라 써내려갈 때 같이 스크롤되며 내려간다.
+   사진이 없을 때만 탭 영역 확보용 최소 높이를 준다. */
+.compose-body{justify-content:flex-start}
+#composeInput{flex:0 0 auto;height:auto;min-height:52px}
+.compose-body:not(:has(.compose-media>*)) #composeInput{min-height:min(42vh,360px)}
+.compose-media{margin-top:14px;padding-bottom:10px}

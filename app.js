@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v121";
+const APP_VERSION="v122";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1020,7 +1020,7 @@ function openCompose(opts={}){
   el.classList.remove("hidden");
   document.body.classList.add("compose-open");
   const input=$("#composeInput");
-  setEditor(input,opts.entry?(opts.entry.text||""):"");bindTagEditor(input,updateComposeSend);
+  setEditor(input,opts.entry?(opts.entry.text||"").replace(/\n{3,}/g,"\n\n"):"");bindTagEditor(input,updateComposeSend);bindComposeCaretScroll(input);
   updateComposePills();renderComposeMedia();updateComposeSend();
   
   $("#composeClose").onclick=closeCompose;
@@ -3438,6 +3438,53 @@ function visualBottomInRectCoords(vv){
     document.body.appendChild(kbProbe);
   }
   return vv.height-kbProbe.getBoundingClientRect().top;
+}
+/* v122: 작성 시트에서 글을 써내려갈 때 커서가 항상 보이게 본문 스크롤.
+   에디터 높이는 내용만큼만 늘고 사진은 글 바로 아래에 있어,
+   본문(.compose-body)을 스크롤하면 글과 사진이 같이 내려간다.
+   입력/커서 이동 때마다 커서 위치를 재서 본문 보이는 영역
+   (툴바 위) 밖이면 그만큼 본문을 스크롤한다. 사용자가 직접
+   스크롤해 사진을 보는 동안에는 커서가 안 움직여 건드리지 않는다. */
+let composeCaretRaf=0;
+function scrollComposeCaretIntoView(){
+  composeCaretRaf=0;
+  const page=$("#composePage"),input=$("#composeInput");
+  if(!page||page.classList.contains("hidden")||!input)return;
+  if(document.activeElement!==input)return;
+  const body=$(".compose-body",page),toolbar=$(".compose-toolbar",page);
+  if(!body)return;
+  const sel=getSelection();
+  if(!sel||!sel.rangeCount||!input.contains(sel.anchorNode))return;
+  const range=sel.getRangeAt(0).cloneRange();
+  range.collapse(true);
+  let rect=range.getBoundingClientRect();
+  if(!rect.height){
+    const rects=range.getClientRects();
+    if(rects.length)rect=rects[0];
+  }
+  if(!rect.height&&!rect.top)return;
+  const bodyRect=body.getBoundingClientRect();
+  const visibleTop=bodyRect.top+8;
+  let visibleBottom=bodyRect.bottom-12;
+  if(toolbar)visibleBottom=Math.min(visibleBottom,toolbar.getBoundingClientRect().top-12);
+  const caretBottom=rect.bottom||rect.top+20;
+  if(caretBottom>visibleBottom)body.scrollTop+=caretBottom-visibleBottom;
+  else if(rect.top<visibleTop)body.scrollTop-=visibleTop-rect.top;
+}
+function scheduleComposeCaretScroll(){
+  if(!composeCaretRaf)composeCaretRaf=requestAnimationFrame(scrollComposeCaretIntoView);
+}
+function bindComposeCaretScroll(input){
+  input.addEventListener("input",scheduleComposeCaretScroll);
+  input.addEventListener("keyup",scheduleComposeCaretScroll);
+  input.addEventListener("click",scheduleComposeCaretScroll);
+  if(!document.__composeCaretBound){
+    document.__composeCaretBound=true;
+    document.addEventListener("selectionchange",()=>{
+      const el=$("#composeInput");
+      if(el&&document.activeElement===el)scheduleComposeCaretScroll();
+    });
+  }
 }
 /* v120: 작성 시트 툴바 실측 보정(폐루프). 툴바 아래끝이 액세서리 바
    바로 위(visualViewport 아래끝-8px)에 오도록 inner 아래 여백을
