@@ -1,7 +1,7 @@
 :root{
   --font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
-  --bg:#e9e8e4; --card:#ffffff; --ink:#1a1a1a; --muted:#8e8c88; --line:#dedbd5;
-  --pill:#f7f6f3; --accent:#191919; --red:#e5484d; --font:14px;
+  --bg:#ececee; --card:#ffffff; --ink:#1a1a1a; --muted:#8b8b90; --line:#dbdbde;
+  --pill:#f6f6f7; --accent:#191919; --red:#e5484d; --font:14px;
 }
 body.dark{--bg:#202327;--card:#2a2d33;--ink:#e8e6e1;--muted:#a7a49d;--line:#3a3d44;--pill:#2e3138;--accent:#e8e6e1;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -150,7 +150,7 @@ body.dark .check.on{color:#191919}
 .search-pill svg{width:20px;height:20px;flex:none}
 .search-pill input{flex:1;border:0;background:none;outline:none;font:inherit;color:inherit}
 .section-label{color:var(--muted);font-size:12.5px;margin:20px 4px 8px;display:flex;align-items:center;gap:6px}
-.tag-chips{display:flex;flex-wrap:wrap;gap:8px}
+.tag-chips{display:flex;flex-wrap:wrap;gap:4px 14px}
 .tag-chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px}
 .recent-item{display:flex;justify-content:space-between;width:100%;text-align:left;padding:13px 6px;border-bottom:1px solid var(--line)}
 .search-results{display:flex;flex-direction:column;gap:10px;margin-top:18px}
@@ -531,15 +531,14 @@ body.dark .bubble .reply-quote,body.dark .reply-media .reply-quote{color:color-m
 #composeInput,.input-pill #input{font:inherit;font-size:16px;letter-spacing:normal;word-spacing:normal;text-align:left;white-space:pre-wrap;word-break:break-word}
 .input-pill #input{flex:1;outline:none;color:inherit;max-height:100px;overflow-y:auto;padding:6px 0;line-height:1.35;min-width:0}
 .input-pill #input.is-empty::before{content:attr(data-placeholder);color:var(--muted);pointer-events:none}
-.tag-pill{display:inline-flex;align-items:center;gap:3px;background:var(--tag-bg);color:var(--tag-fg);border-radius:999px;padding:1px 9px;margin:0 1px;font-size:.92em;font-weight:600;line-height:1.55;vertical-align:baseline;white-space:nowrap;user-select:none;-webkit-user-select:none}
-body.dark .tag-pill{background:color-mix(in srgb,var(--tag-bg) 28%,var(--card));color:color-mix(in srgb,var(--tag-fg) 45%,#fff)}
-.tag-pill .tag-x{color:inherit;opacity:.65;font-size:13px;line-height:1;padding:0 0 0 1px;display:grid;place-items:center}
-.tag-chip{background:var(--tag-bg);color:var(--tag-fg);border:0;font-weight:600}
-body.dark .tag-chip{background:color-mix(in srgb,var(--tag-bg) 28%,var(--card));color:color-mix(in srgb,var(--tag-fg) 45%,#fff)}
+.tag-pill{display:inline-flex;align-items:center;gap:2px;background:none;color:var(--tag-fg);padding:0;margin:0 1px;font-size:.85em;font-weight:600;line-height:inherit;vertical-align:baseline;white-space:nowrap;user-select:none;-webkit-user-select:none}
+body.dark .tag-pill{color:color-mix(in srgb,var(--tag-fg) 45%,#fff)}
+.tag-pill .tag-x{color:inherit;opacity:.55;font-size:11px;line-height:1;padding:0 0 0 1px;display:grid;place-items:center}
+.tag-chip{background:none;color:var(--tag-fg);border:0;font-weight:600;font-size:13px;padding:4px 2px}
+body.dark .tag-chip{color:color-mix(in srgb,var(--tag-fg) 45%,#fff)}
 
 /* 검색 태그 고정 + 선택 표시 */
 .search-sticky{position:sticky;top:calc(env(safe-area-inset-top) * -1);z-index:5;background:var(--bg);padding:8px 0 10px;margin:-8px 0 0}
 .search-tag-label{margin:14px 4px 8px}
 .tag-chip{transition:background .15s,color .15s,box-shadow .15s}
-.tag-chip.selected{background:var(--tag-fg);color:#fff;box-shadow:inset 0 0 0 1px var(--tag-fg)}
-body.dark .tag-chip.selected{background:var(--tag-fg);color:#fff}
+.tag-chip.selected{font-weight:800;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}

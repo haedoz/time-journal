@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v30";
+const APP_VERSION="v34";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -178,7 +178,7 @@ function bindTagEditor(el,onChange){
 /* 꾸미기 테마: 배경·카드·글자 색은 기본(연회색/다크 회색)으로 모든 테마 공통 고정.
    테마 선택은 말풍선(--bubble)·버튼(--btn)·포인트(--accent) 색만 바꾼다. */
 const BASE_VARS={
-  light:{"--bg":"#e9e8e4","--card":"#ffffff","--pill":"#f7f6f3","--ink":"#1a1a1a","--muted":"#8e8c88","--line":"#dedbd5"},
+  light:{"--bg":"#ececee","--card":"#ffffff","--pill":"#f6f6f7","--ink":"#1a1a1a","--muted":"#8b8b90","--line":"#dbdbde"},
   dark:{"--bg":"#202327","--card":"#2a2d33","--pill":"#2e3138","--ink":"#e8e6e1","--muted":"#a7a49d","--line":"#3a3d44"}
 };
 const THEMES={
@@ -837,8 +837,8 @@ async function exportEntryImage(e){
     const W=640,pad=36,bubblePad=26,scale=2;
     const cs=getComputedStyle(document.documentElement);
     const cssVar=(n,f)=>{const v=cs.getPropertyValue(n).trim();return v||f};
-    const bg=cssVar("--bg","#e9e8e4"),bubble=cssVar("--bubble","#ffffff"),
-          ink=cssVar("--ink","#1a1a1a"),muted=cssVar("--muted","#8e8c88");
+    const bg=cssVar("--bg","#ececee"),bubble=cssVar("--bubble","#ffffff"),
+          ink=cssVar("--ink","#1a1a1a"),muted=cssVar("--muted","#8b8b90");
     const fontSize=19,lineH=30;
     const meas=document.createElement("canvas").getContext("2d");
     meas.font=`${fontSize}px ${fontStack()}`;
