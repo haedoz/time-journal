@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v78";
+const APP_VERSION="v82";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -20,7 +20,7 @@ const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,
     if(e.touches.length>1&&!inLightbox(e))e.preventDefault();
   },{passive:false});
 })();
-const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=78";
+const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=82";
 const mascotSVG=()=>`<img class="mascot-img" src="${mascotSrc()}" alt="프로필">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
@@ -1250,6 +1250,43 @@ function refreshOpenPages(){
 /* 달력: 42칸 고정, 기록 점, 선택 날짜 일기(답글 묶음) */
 let calCursor=(()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),1)})();
 let calSelected=dateKey(new Date());
+/* 연/월 선택 창: 제목(2026년 12월)을 누르면 뜨고, 월을 고르면 그 달로 이동.
+   바깥 클릭·Esc 닫힘은 openSheet/전역 핸들러가 처리한다. */
+function openYearMonthSheet(){
+  let year=calCursor.getFullYear();
+  const body=openSheet("",{center:true});
+  body.classList.add("ym-sheet");
+  const render=()=>{
+    const now=new Date();
+    const months=[...Array(12)].map((_,mm)=>{
+      const sel=year===calCursor.getFullYear()&&mm===calCursor.getMonth();
+      const cur=year===now.getFullYear()&&mm===now.getMonth();
+      return `<button class="ym-month${sel?" selected":""}${cur?" cur":""}" data-ym-month="${mm}" type="button" aria-pressed="${sel}">${mm+1}월</button>`;
+    }).join("");
+    body.innerHTML=`
+      <div class="ym-head">
+        <button id="ymPrevYear" type="button" aria-label="이전 해">‹</button>
+        <span class="ym-year">${year}년</span>
+        <button id="ymNextYear" type="button" aria-label="다음 해">›</button>
+      </div>
+      <div class="ym-grid">${months}</div>`;
+    $("#ymPrevYear",body).onclick=()=>{year--;render()};
+    $("#ymNextYear",body).onclick=()=>{year++;render()};
+    body.querySelectorAll("[data-ym-month]").forEach(b=>b.onclick=()=>{
+      const mm=Number(b.dataset.ymMonth),now2=new Date();
+      calCursor=new Date(year,mm,1);
+      if(year===now2.getFullYear()&&mm===now2.getMonth())calSelected=dateKey(now2);
+      else{
+        const selDay=Number(calSelected.slice(8))||1;
+        const dim=new Date(year,mm+1,0).getDate();
+        calSelected=dateKey(new Date(year,mm,Math.min(selDay,dim)));
+      }
+      closeSheet();
+      renderCalendar(false);
+    });
+  };
+  render();
+}
 function renderCalendar(show=true){
   const page=show?showPage("calendarPage"):$("#calendarPage");
   const y=calCursor.getFullYear(),m=calCursor.getMonth();
@@ -1277,12 +1314,23 @@ function renderCalendar(show=true){
     if(depth===0)rootKey=dateKey(e.createdAt);
     if(rootKey===calSelected)rows.push(entryHTML(e,{prevId:threaded[i-1]?threaded[i-1].entry.id:null,lineAbove:depth>0,depth}));
   });
+  /* 달력 아래 목록도 선택한 홈 디자인(채팅/카드/타임라인) 그대로 적용 */
+  const design=settings().design;
+  let entriesHTML;
+  if(!rows.length)entriesHTML='<div class="empty">이 날은 기록이 없어.</div>';
+  else if(design==="card"){
+    const[yy,mm,dd]=calSelected.split("-").map(Number);
+    const dow=DAYS[new Date(yy,mm-1,dd).getDay()];
+    entriesHTML=`<div class="home design-card cal-home"><div class="card-day"><div class="card-date-col"><b>${dd}</b><small>${dow}요일</small></div><div class="card-col">${rows.join("")}</div></div></div>`;
+  }else{
+    entriesHTML=`<div class="home${design!=="chat"?" design-"+design:""} cal-home">${rows.join("")}</div>`;
+  }
   page.innerHTML=`<div class="page-inner">
     <div class="page-head cal-head">
       <button class="back-btn" data-back type="button" aria-label="뒤로">‹</button>
       <div class="month-pill">
         <button id="calPrev" type="button" aria-label="이전 달">‹</button>
-        <span>${y}년 ${m+1}월</span>
+        <button id="calTitle" class="month-title" type="button" aria-label="연도와 월 선택">${y}년 ${m+1}월</button>
         <button id="calNext" type="button" aria-label="다음 달">›</button>
       </div>
       <button class="today-btn" id="calToday" type="button">오늘</button>
@@ -1291,12 +1339,13 @@ function renderCalendar(show=true){
     <div class="cal-grid">${cells}</div>
     <div class="cal-entries">
       <h2>${fmtDayLabel(calSelected)}</h2>
-      ${rows.length?rows.join(""):'<div class="empty">이 날은 기록이 없어.</div>'}
+      ${entriesHTML}
     </div>
   </div>`;
   bindBack(page);
   $("#calPrev",page).onclick=()=>changeCalendarMonth(-1);
   $("#calNext",page).onclick=()=>changeCalendarMonth(1);
+  $("#calTitle",page).onclick=openYearMonthSheet;
   $("#calToday",page).onclick=()=>{
     const n=new Date();
     calCursor=new Date(n.getFullYear(),n.getMonth(),1);
