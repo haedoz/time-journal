@@ -1082,3 +1082,12 @@ body.kb-open .composer:focus-within{padding-bottom:2px}
 /* v114: 키보드 닫힌 상태에서는 입력창 아래 safe-area 여백 항상 복원 */
 .composer{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
 body:not(.kb-open) .composer{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px)!important}
+
+/* v115: 입력창 아래 여백을 컨테이너 자체 margin으로 확실히 띄움.
+   padding만으로는 스크롤 위치에 따라 여백이 화면 아래로 밀려 붙어 보일 수 있어
+   margin-bottom으로 직접 적용한다. 키보드가 실제로 열려 있을 때(kb-open+포커스)만
+   줄이고, kb-open 클래스가 남아 있어도 포커스가 없거나 키보드가 닫히면 여백 유지. */
+.composer{padding-bottom:2px;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
+body:not(.kb-open) .composer{padding-bottom:2px!important;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 14px)!important}
+body.kb-open .composer:not(:focus-within){padding-bottom:2px!important;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 14px)!important}
+body.kb-open .composer:focus-within{padding-bottom:2px;margin-bottom:2px}
