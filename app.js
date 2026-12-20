@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v15";
+const APP_VERSION="v17";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -106,21 +106,37 @@ function applySettings(){
   $("#fab").classList.toggle("hidden",s.writeMode!=="fab");
 }
 
-function mediaHTML(m){
-  const src=m.dataUrl||mediaURLCache.get(m.id)||"";
-  if(!src){if(m.path)fetchMedia(m);return `<div class="bubble media-bubble"><div class="media-loading">불러오는 중…</div></div>`}
-  return m.type==="video"?`<div class="bubble media-bubble"><video src="${src}" controls playsinline></video></div>`:`<div class="bubble media-bubble"><img src="${src}" alt="일기 사진"></div>`;
+function mediaSrc(m){return m.dataUrl||mediaURLCache.get(m.id)||""}
+function collageCellHTML(m,i,extra){
+  const src=mediaSrc(m);
+  let inner;
+  if(!src){if(m.path)fetchMedia(m);inner=`<div class="media-loading">불러오는 중…</div>`}
+  else if(m.type==="video")inner=`<video src="${src}" muted playsinline preload="metadata"></video><span class="play-badge" aria-hidden="true">▶</span>`;
+  else inner=`<img src="${src}" alt="일기 사진" loading="lazy">`;
+  const more=extra?`<span class="collage-more">+${extra}</span>`:"";
+  return `<div class="collage-cell" data-media-index="${i}" role="button" aria-label="${m.type==="video"?"동영상":"사진"} 크게 보기">${inner}${more}</div>`;
 }
-function entryHTML(e,{showDate=false,prevId=null,lineAbove=false}={}){
+/* 사진 개수별 콜라주: 1장 작은 정사각 / 2장 나란히 / 3장 왼쪽 큰 1+오른쪽 2단 /
+   4장 2x2 / 5장 이상 3열 그리드(6칸까지 보이고 넘치면 마지막 칸에 +N) */
+function mediaCollageHTML(media,inBubble=false){
+  const n=media.length;
+  const shown=n>6?6:n;
+  const cells=media.slice(0,shown).map((m,i)=>collageCellHTML(m,i,(n>6&&i===shown-1)?n-shown:0)).join("");
+  return `<div class="collage collage-${Math.min(n,5)}${inBubble?" in-bubble":""}">${cells}</div>`;
+}
+function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null}={}){
   const parent=e.replyTo?entryById(e.replyTo):null;
-  const quote=parent&&settings().replyLine?`<div class="reply-quote">${esc(parent.secret?"비밀 일기":(parent.text||"사진").slice(0,80))}</div>`:"";
-  const line=parent&&settings().replyLine&&(lineAbove||prevId===parent.id)?`<div class="reply-line"></div>`:"";
+  /* 답장은 원글보다 한 단계 들여쓰기(tab). 중첩 답장은 단계별로 더 들어가되 최대 3단계까지만. */
+  const d=depth==null?(parent?1:0):depth;
+  const indent=Math.min(d,3);
+  const quote=parent?`<div class="reply-quote">${esc(parent.secret?"비밀 일기":(parent.text||"사진").slice(0,80))}</div>`:"";
+  const line=parent&&settings().replyLine&&(lineAbove||prevId===parent.id)?`<div class="reply-line" aria-hidden="true"></div>`:"";
   let body;
   if(e.secret)body=`<div class="bubble secret-bubble">${ICONS.lock}<span>비밀 일기 · 눌러서 보기</span></div>`;
-  else if(e.media&&e.media.length&&!e.text)body=`<div class="media-grid">${e.media.map(mediaHTML).join("")}</div>`;
-  else body=`<div class="bubble">${quote}${esc(e.text)}${e.media&&e.media.length?`<div class="media-grid in-bubble">${e.media.map(mediaHTML).join("")}</div>`:""}${e.tags&&e.tags.length?`<div class="tags">${e.tags.map(t=>"#"+esc(t)).join(" ")}</div>`:""}</div>`;
+  else if(e.media&&e.media.length&&!e.text)body=quote?`<div class="reply-media">${quote}${mediaCollageHTML(e.media)}</div>`:mediaCollageHTML(e.media);
+  else body=`<div class="bubble">${quote}${esc(e.text)}${e.media&&e.media.length?mediaCollageHTML(e.media,true):""}${e.tags&&e.tags.length?`<div class="tags">${e.tags.map(t=>"#"+esc(t)).join(" ")}</div>`:""}</div>`;
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
-  return `<div class="entry-row ${selecting?"selecting":""}" data-id="${e.id}">${line}${check}${body}<span class="time">${fmtTime(e.createdAt)}</span></div>`;
+  return `<div class="entry-row ${selecting?"selecting":""}${d>0?" is-reply":""}" data-id="${e.id}" data-depth="${d}" style="--depth:${indent}">${line}${check}${body}<span class="time">${fmtTime(e.createdAt)}</span></div>`;
 }
 function renderHome(scrollBottom=true){
   const home=$("#home");const s=settings();
@@ -137,7 +153,7 @@ function renderHome(scrollBottom=true){
       if(!cur||cur.key!==k){cur={key:k,rows:[]};sections.push(cur)}
     }
     if(!cur){cur={key:dateKey(e.createdAt),rows:[]};sections.push(cur)}
-    cur.rows.push(entryHTML(e,{prevId:threaded[i-1]?.entry.id||null,lineAbove:depth>0}));
+    cur.rows.push(entryHTML(e,{prevId:threaded[i-1]?.entry.id||null,lineAbove:depth>0,depth}));
   });
   let html="";
   sections.forEach(sec=>{
@@ -156,12 +172,64 @@ function renderHome(scrollBottom=true){
   bindEntryRows(home);
   if(scrollBottom&&s.sortAsc)requestAnimationFrame(()=>window.scrollTo(0,document.body.scrollHeight));
 }
-function openLightbox(src){
+function mediaFileName(m){
+  if(m.name)return m.name;
+  const ext=((m.mime||"image/jpeg").split("/")[1]||"jpg").replace("jpeg","jpg");
+  return `쉿일기-${m.id}.${ext}`;
+}
+function openLightbox(entry,startIndex=0){
+  const items=(entry&&entry.media)||[];
+  if(!items.length)return;
   document.querySelector(".lightbox")?.remove();
+  let idx=Math.min(Math.max(startIndex,0),items.length-1);
   const box=document.createElement("div");box.className="lightbox";
-  box.innerHTML=`<img src="${src}" alt="일기 사진 크게 보기">`;
-  box.onclick=()=>box.remove();
+  box.innerHTML=`
+    <div class="lightbox-top">
+      <span class="lightbox-count"></span>
+      <span class="lightbox-actions">
+        <a class="lightbox-btn lightbox-download" aria-label="다운로드" title="다운로드">${ICONS.download}</a>
+        <button class="lightbox-btn lightbox-close" type="button" aria-label="닫기">✕</button>
+      </span>
+    </div>
+    <button class="lightbox-nav lightbox-prev" type="button" aria-label="이전">‹</button>
+    <div class="lightbox-stage"></div>
+    <button class="lightbox-nav lightbox-next" type="button" aria-label="다음">›</button>`;
   document.body.appendChild(box);
+  const stage=$(".lightbox-stage",box),count=$(".lightbox-count",box),dl=$(".lightbox-download",box);
+  const prev=$(".lightbox-prev",box),next=$(".lightbox-next",box);
+  function close(){box.remove();document.removeEventListener("keydown",onKey)}
+  function show(i){
+    idx=(i+items.length)%items.length;
+    const m=items[idx],src=mediaSrc(m);
+    count.textContent=items.length>1?`${idx+1} / ${items.length}`:"";
+    prev.classList.toggle("hidden",items.length<2);
+    next.classList.toggle("hidden",items.length<2);
+    if(src){dl.href=src;dl.setAttribute("download",mediaFileName(m));dl.classList.remove("hidden")}
+    else dl.classList.add("hidden");
+    if(!src){if(m.path)fetchMedia(m);stage.innerHTML=`<div class="lightbox-loading">불러오는 중…</div>`;return}
+    stage.innerHTML=m.type==="video"
+      ?`<video src="${src}" controls autoplay playsinline></video>`
+      :`<img src="${src}" alt="일기 사진 크게 보기">`;
+  }
+  function onKey(e){
+    if(e.key==="Escape")close();
+    else if(e.key==="ArrowLeft")show(idx-1);
+    else if(e.key==="ArrowRight")show(idx+1);
+  }
+  document.addEventListener("keydown",onKey);
+  $(".lightbox-close",box).onclick=close;
+  prev.onclick=e=>{e.stopPropagation();show(idx-1)};
+  next.onclick=e=>{e.stopPropagation();show(idx+1)};
+  dl.onclick=e=>e.stopPropagation();
+  box.addEventListener("click",e=>{if(e.target===box||e.target===stage)close()});
+  let startX=null,startY=null;
+  box.addEventListener("pointerdown",e=>{startX=e.clientX;startY=e.clientY});
+  box.addEventListener("pointerup",e=>{
+    if(startX==null)return;
+    const dx=e.clientX-startX,dy=e.clientY-startY;startX=startY=null;
+    if(Math.abs(dx)>44&&Math.abs(dx)>Math.abs(dy)*1.4)show(idx+(dx<0?1:-1));
+  });
+  show(idx);
 }
 function bindEntryRows(root){
   root.querySelectorAll(".entry-row").forEach(row=>{
@@ -172,8 +240,8 @@ function bindEntryRows(root){
     row.addEventListener("click",e=>{
       if(e.target.closest("[data-check]")||selecting){toggleSelect(id);return}
       const entry=entryById(id);
-      const img=e.target.closest(".media-bubble img");
-      if(img&&!long){openLightbox(img.src);return}
+      const cell=e.target.closest(".collage-cell");
+      if(cell&&!long&&entry){openLightbox(entry,Number(cell.dataset.mediaIndex)||0);return}
       if(entry&&entry.secret)revealSecret(entry);
     });
   });
@@ -182,7 +250,7 @@ async function revealSecret(entry){
   if(settings().pinEnabled&&settings().pinHash){const ok=await askPin("비밀번호를 입력해줘");if(!ok)return}
   entry._revealed=true;
   const row=document.querySelector(`.entry-row[data-id="${entry.id}"]`);
-  if(row){const tmp={...entry,secret:false};row.outerHTML=entryHTML(tmp,{lineAbove:!!row.querySelector(".reply-line")});bindEntryRows($("#home"))}
+  if(row){const tmp={...entry,secret:false};row.outerHTML=entryHTML(tmp,{lineAbove:!!row.querySelector(".reply-line"),depth:+row.dataset.depth||0});bindEntryRows($("#home"))}
 }
 function toggleSelect(id){selected.has(id)?selected.delete(id):selected.add(id);renderHome(false);renderSelectBar()}
 function renderSelectBar(){
