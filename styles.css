@@ -410,3 +410,12 @@ input:not([type=range]):not([type=file]):not([type=checkbox]):not([type=radio]),
 .reply-quote{border:0;background:color-mix(in srgb,var(--bg) 42%,transparent);border-radius:10px;padding:4px 8px;margin-bottom:5px;font-size:.84em;opacity:.92}
 .reply-media .reply-quote{border:0;background:color-mix(in srgb,var(--bubble) 55%,var(--bg));box-shadow:none}
 .reply-line{left:-7px;width:7px;height:14px;border-left-width:1px;border-bottom-width:1px;border-color:color-mix(in srgb,var(--muted) 30%,transparent)}
+
+/* v23: 답글 확실히 구분 — 테마 포인트 연한 색 배경, 인용 박스 없이 한 줄 미리보기 */
+.entry-row{--indent-step:24px}
+.home.design-card .entry-row{--indent-step:22px}
+.home.design-bigcard .entry-row{--indent-step:18px}
+.entry-row.is-reply .bubble,.home.design-card .entry-row.is-reply .bubble,.home.design-bigcard .entry-row.is-reply .bubble{border:0;box-shadow:none;background:color-mix(in srgb,var(--accent) 17%,var(--card));border-radius:18px;border-top-left-radius:7px;padding:8px 12px}
+.bubble .reply-quote,.reply-media .reply-quote{border:0;background:none;box-shadow:none;border-radius:0;padding:0;margin:0 0 3px;font-size:11.5px;line-height:1.4;color:color-mix(in srgb,var(--accent) 52%,var(--muted));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;opacity:1}
+.reply-media .reply-quote{padding-left:2px;margin-bottom:0}
+.reply-line{left:-13px;top:-5px;width:11px;height:16px;border-left-width:1.5px;border-bottom-width:1.5px;border-color:color-mix(in srgb,var(--accent) 48%,transparent);border-bottom-left-radius:8px}
