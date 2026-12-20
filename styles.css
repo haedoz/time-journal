@@ -1212,3 +1212,20 @@ body.kb-open .compose-body{padding-bottom:12px;scroll-padding-bottom:16px}
 .compose-send{margin-left:auto}
 .compose-body #composeInput{flex:0 1 auto;min-height:0}
 .compose-body:not(:has(.compose-media>*)) #composeInput{flex:1 0 auto;min-height:52px}
+
+/* v126: 태그/글자가 사진 뒤로 들어가던 문제 근본 수정.
+   원인: .compose-body가 flex column이고 에디터가 flex item이라
+   (v125 flex:0 1 auto, shrink 허용) 키보드로 본문 높이가 줄면
+   에디터 박스가 내용 높이보다 작아지고, contenteditable 내용
+   (글·태그)이 overflow:visible로 박스 밖으로 넘쳐 아래 사진
+   위로 겹쳤다.
+   수정: 본문을 flex가 아닌 블록 레이아웃으로 바꾼다. 에디터는
+   일반 블록이라 박스 높이가 항상 내용 높이와 같고, 사진은
+   그 아래 정상 흐름에 놓인다. 내용이 길면 본문이 스크롤될 뿐
+   겹침이 구조적으로 불가능하다. */
+.compose-body{display:block;flex:1 1 auto;min-height:0;overflow-y:auto}
+.compose-body>*{flex:none}
+.compose-body #composeInput{display:block;flex:none;height:auto;max-height:none;min-height:0;width:100%}
+.compose-body:not(:has(.compose-media>*)) #composeInput{min-height:min(42vh,360px)}
+.compose-body .compose-media{display:flex;flex:none;margin-top:14px}
+.compose-body .compose-media:empty{display:none;margin-top:0}
