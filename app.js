@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v104";
+const APP_VERSION="v106";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -340,26 +340,26 @@ const BASE_VARS={
 };
 const THEMES={
   mono:{label:"모노",
-    light:{"--accent":"#141414","--bubble":"#ffffff","--btn":"#141414"},
-    dark:{"--accent":"#ececec","--bubble":"#2e3138","--btn":"#ececec"}},
+    light:{"--accent":"#55565c","--bubble":"#f4f4f5","--btn":"#55565c"},
+    dark:{"--accent":"#ececec","--bubble":"#34373e","--btn":"#ececec"}},
   peach:{label:"복숭아",
-    light:{"--accent":"#dd7fa8","--bubble":"#fce2ee","--btn":"#e58bb1"},
-    dark:{"--accent":"#eda9c6","--bubble":"#4a2f3d","--btn":"#eda9c6"}},
+    light:{"--accent":"#e79abe","--bubble":"#fdeef4","--btn":"#f0a6c2"},
+    dark:{"--accent":"#f4bdd3","--bubble":"#54394a","--btn":"#f4bdd3"}},
   orange:{label:"오렌지",
-    light:{"--accent":"#c0732f","--bubble":"#fbe0c3","--btn":"#b26828"},
-    dark:{"--accent":"#eab078","--bubble":"#4f3824","--btn":"#eab078"}},
+    light:{"--accent":"#e8a05c","--bubble":"#fef0dd","--btn":"#f0b27a"},
+    dark:{"--accent":"#f4c48f","--bubble":"#5a4028","--btn":"#f4c48f"}},
   cream:{label:"크림",
-    light:{"--accent":"#d9a93f","--bubble":"#fdf2bf","--btn":"#e3b94e"},
-    dark:{"--accent":"#f2d98c","--bubble":"#4a4023","--btn":"#f2d98c"}},
+    light:{"--accent":"#dfb84f","--bubble":"#fef8d8","--btn":"#ecc95e"},
+    dark:{"--accent":"#f6e19a","--bubble":"#544a2a","--btn":"#f6e19a"}},
   sage:{label:"세이지",
-    light:{"--accent":"#718c63","--bubble":"#e3eedb","--btn":"#648257"},
-    dark:{"--accent":"#aec99e","--bubble":"#35452f","--btn":"#aec99e"}},
+    light:{"--accent":"#93b483","--bubble":"#eef6e6","--btn":"#a8c69a"},
+    dark:{"--accent":"#c2dcb2","--bubble":"#3d4f36","--btn":"#c2dcb2"}},
   sky:{label:"하늘",
-    light:{"--accent":"#6488a8","--bubble":"#ddebf7","--btn":"#587d9e"},
-    dark:{"--accent":"#9fc3e2","--bubble":"#2e4254","--btn":"#9fc3e2"}},
+    light:{"--accent":"#7fa8c9","--bubble":"#e9f4fc","--btn":"#9cc4e4"},
+    dark:{"--accent":"#b5d5ee","--bubble":"#344a5c","--btn":"#b5d5ee"}},
   lavender:{label:"라벤더",
-    light:{"--accent":"#8674ad","--bubble":"#e7def5","--btn":"#7967a0"},
-    dark:{"--accent":"#c2aede","--bubble":"#403653","--btn":"#c2aede"}}
+    light:{"--accent":"#a38fc7","--bubble":"#f1ebfa","--btn":"#bda9dd"},
+    dark:{"--accent":"#d3c2ea","--bubble":"#473d5e","--btn":"#d3c2ea"}}
 };
 /* 폰트: 시스템 폰트 스택 + 커스텀 폰트 파일 업로드(기기 IndexedDB + 동기화 레포 별도 파일) */
 const FONTS={
@@ -3097,7 +3097,7 @@ function renderSettings(show=true){
       </button>
       <button class="row" type="button" id="setTagColors">
         <span class="row-ic">${ICONS.tag}</span>
-        <span class="grow">태그 색상<span class="sub">${Object.keys(s.tagColors||{}).length?`지정한 태그 ${Object.keys(s.tagColors).length}개`:"태그마다 색 정하기"}</span></span>
+        <span class="grow">태그 색상<span class="sub">태그 ${allTagsWithCount().length}개</span></span>
         <span class="chev">›</span>
       </button>
     </div>
