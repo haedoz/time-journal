@@ -1160,3 +1160,17 @@ body.dark .compose-page{background:#202327}
 body.dark .compose-inner{background:#202327}
 body.compose-open{overflow:hidden}
 body.compose-open #app,body.compose-open #composer,body.compose-open #fab{visibility:hidden}
+
+/* v121: 작성 시트 글/태그가 첨부 사진 뒤로 가려지던 문제 수정.
+   키보드가 열려 본문 높이가 줄면 #composeInput(flex:1, shrink 가능)
+   박스가 내용 높이보다 작아지고, contenteditable 내용이 박스 밖으로
+   넘쳐 아래 .compose-media 사진 위로 겹쳐 보였다.
+   에디터는 내용 높이 아래로 줄지 않게(flex:1 0 auto) 하고,
+   본문(.compose-body)이 스크롤 컨테이너로 동작하게 min-height:0을 준다.
+   글+사진이 본문보다 길면 겹치지 않고 스크롤된다. */
+.compose-head,.compose-toolbar{flex:none}
+.compose-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.compose-body>*{flex-shrink:0}
+#composeInput{flex:1 0 auto;min-height:120px}
+.compose-media{flex:none}
+.compose-media:empty{display:none}
