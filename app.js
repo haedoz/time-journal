@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v119";
+const APP_VERSION="v120";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -3345,17 +3345,24 @@ function syncComposerToKeyboard(){
   const kbInset=Math.max(0,kbInsetNow(vv));
   const kbOpen=kbInset>80;
   document.body.classList.toggle("kb-open",kbOpen);
-  /* 작성 화면: 100dvh 고정이라 하단 툴바가 키보드+액세서리 바(∧∨✓) 뒤에 숨는다.
-     아래 여백을 키보드 높이+10px 절대값으로 넣어 툴바가 액세서리 바 바로 위에
-     오게 한다. 키보드가 닫히면 여백을 되돌린다. */
+  /* 작성 화면: 시트가 100lvh 고정이라 하단 툴바가 키보드+액세서리 바(∧∨✓)
+     뒤에 숨는다. 아래 여백 초기값은 키보드 높이+10px로 넣되, v119에서
+     시트 높이가 100lvh가 되며 innerHeight 기준 계산과 실제 시트 아래끝이
+     safe-area만큼 어긋나 툴바 절반이 액세서리 바에 가려졌다.
+     그래서 계산값은 초기값일 뿐, alignComposeToolbar가 툴바 실제 위치를
+     재서 여백을 실측 보정한다. 키보드가 닫히면 여백을 되돌린다. */
   const page=$("#composePage"),inner=page&&!page.classList.contains("hidden")?$(".compose-inner",page):null;
   if(inner!==composeKbEl){composeKbEl=inner;composeKbPad=0}
   if(inner){
     if(!kbOpen){
       if(composeKbPad!==0){composeKbPad=0;inner.style.paddingBottom=""}
-    }else if(Math.abs(kbHeight-composeKbPad)>0.5){
-      composeKbPad=kbHeight;
-      inner.style.paddingBottom=(kbHeight+10)+"px";
+    }else{
+      if(composeKbPad===0){
+        composeKbPad=kbHeight+10;
+        inner.style.paddingBottom=composeKbPad+"px";
+      }
+      alignComposeToolbar();
+      startComposeWatch();
     }
   }
   if(!el)return;
@@ -3432,6 +3439,44 @@ function visualBottomInRectCoords(vv){
   }
   return vv.height-kbProbe.getBoundingClientRect().top;
 }
+/* v120: 작성 시트 툴바 실측 보정(폐루프). 툴바 아래끝이 액세서리 바
+   바로 위(visualViewport 아래끝-8px)에 오도록 inner 아래 여백을
+   차이만큼 조정한다. 여백을 키우면 flex 본문이 줄며 툴바가 같은
+   양만큼 올라가므로 한 번에 수렴하고, iOS가 뒤늦게 자동 스크롤해도
+   감시 루프가 다시 붙인다. */
+let composeWatchRaf=0;
+function alignComposeToolbar(){
+  const vv=window.visualViewport,page=$("#composePage");
+  if(!vv||!page||page.classList.contains("hidden"))return;
+  const inner=$(".compose-inner",page),toolbar=$(".compose-toolbar",page);
+  if(!inner||!toolbar)return;
+  if(inner!==composeKbEl){composeKbEl=inner;composeKbPad=0}
+  const kbInset=Math.max(0,kbInsetNow(vv));
+  if(kbInset<=80){
+    if(composeKbPad!==0){composeKbPad=0;inner.style.paddingBottom=""}
+    return;
+  }
+  if(composeKbPad===0){
+    composeKbPad=Math.max(0,window.innerHeight-vv.height-vv.offsetTop)+10;
+    inner.style.paddingBottom=composeKbPad+"px";
+  }
+  const diff=toolbar.getBoundingClientRect().bottom-(visualBottomInRectCoords(vv)-8);
+  if(Math.abs(diff)>0.5){
+    composeKbPad=Math.max(0,composeKbPad+diff);
+    inner.style.paddingBottom=composeKbPad+"px";
+  }
+}
+function composeWatchLoop(){
+  composeWatchRaf=0;
+  const vv=window.visualViewport,page=$("#composePage");
+  if(!vv||!page||page.classList.contains("hidden"))return;
+  if(Math.max(0,kbInsetNow(vv))<=80){alignComposeToolbar();return}
+  alignComposeToolbar();
+  composeWatchRaf=requestAnimationFrame(composeWatchLoop);
+}
+function startComposeWatch(){
+  if(!composeWatchRaf)composeWatchRaf=requestAnimationFrame(composeWatchLoop);
+}
 function alignComposerAboveKeyboard(){
   const vv=window.visualViewport,el=$("#composer");
   if(!vv||!el||el.classList.contains("hidden"))return;
@@ -3492,7 +3537,7 @@ function bindKeyboardSync(){
     queueKbSync();
     /* iOS 자동 스크롤이 키보드 애니메이션 뒤에 끝나므로, 그 뒤에도
        몇 번 더 맞춰 빈 공간이 남지 않게 한다(사용자가 드래그하면 중단). */
-    [120,350,650,1000,1400].forEach(ms=>setTimeout(()=>{queueKbSync();if(!composerTouchMoved)alignComposerAboveKeyboard()},ms));
+    [120,350,650,1000,1400].forEach(ms=>setTimeout(()=>{queueKbSync();alignComposeToolbar();startComposeWatch();if(!composerTouchMoved)alignComposerAboveKeyboard()},ms));
   });
   document.addEventListener("focusout",()=>{setTimeout(()=>{const ae=document.activeElement;if(!ae||!(ae.isContentEditable||/INPUT|TEXTAREA/.test(ae.tagName)))document.body.classList.remove("kb-open");queueKbSync()},120);setTimeout(queueKbSync,350)});
   document.addEventListener("touchmove",()=>{composerTouchMoved=true},{passive:true});
