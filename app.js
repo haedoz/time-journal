@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v130";
+const APP_VERSION="v131";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -921,7 +921,7 @@ function renderSelectBar(){
 function exitSelect(){selecting=false;selected.clear();renderSelectBar();renderHome(false)}
 
 /* composer */
-function autoGrow(){const t=$("#input");const has=!!editorText(t).trim();$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has);queueComposerAlign()}
+function autoGrow(){const t=$("#input");const has=!!editorText(t).trim();$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has);queueKbSync()}
 function addEntry(text,media=[],opts={}){
   const now=new Date().toISOString();
   const e={id:uid(),text:text.trim(),media,tags:extractTags(text),secret:false,replyTo:replyTo?replyTo.id:null,createdAt:opts.createdAt||now,updatedAt:now};
@@ -934,7 +934,7 @@ function renderReplyBar(){
   const thumbSrc=first?(first.type==="video"?first.poster:mediaSrc(first)):"";
   const thumb=thumbSrc?`<img class="reply-bar-thumb" src="${thumbSrc}" alt="">`:"";
   const preview=replyTo.secret?"비밀 일기":(replyTo.text||"사진");
-  bar.classList.remove("hidden");queueComposerAlign();
+  bar.classList.remove("hidden");queueKbSync();
   bar.innerHTML=`${thumb}<span class="reply-bar-text"><span class="reply-bar-label">답글 다는 중</span><span class="reply-bar-preview">${esc(preview.slice(0,80))}</span></span><button id="replyCancel" class="reply-bar-x" type="button" aria-label="답글 취소">✕</button>`;
   $("#replyCancel").onclick=()=>{replyTo=null;renderReplyBar()};
 }
@@ -3412,7 +3412,6 @@ function syncComposerToKeyboard(){
      visualViewport 아래쪽(액세서리 바 바로 위)에 정확히 붙는다.
      예전처럼 rect 차이(delta)를 누적하면 스크롤·애니메이션 중 오차가 쌓여
      입력 바가 키보드 위로 붕 떴다. */
-  const kbHeight=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
   const kbInset=Math.max(0,kbInsetNow(vv));
   const kbOpen=kbInset>80;
   document.body.classList.toggle("kb-open",kbOpen);
@@ -3428,60 +3427,26 @@ function syncComposerToKeyboard(){
     startComposeWatch();
   }
   if(!el)return;
-  /* v109: 입력창은 마지막 글 아래 인라인이라 fixed로 올리지 않는다.
-     대신 키보드 높이만큼 문서 아래 여백을 임시로 넣고, 입력창이
-     액세서리 바 바로 위에 오도록 스크롤한다. 여백은 키보드 뒤에
-     가려지므로 입력창 아래 빈 공간이 보이지 않는다. */
+  /* v131: 홈 입력창 정렬 보정 루프를 완전히 제거했다. 스크롤을
+     코드가 직접 만지면 iOS 자동 스크롤과 서로 밀어내며 화면이
+     위아래로 무한 진동했다(v130 증상). 이제는 키보드 높이만큼
+     문서 아래 여백만 넣어 스크롤할 공간을 만들고, 입력창을
+     키보드 위에 보이게 하는 스크롤은 iOS 기본 동작에 맡긴다.
+     여백은 입력창 아래에 붙으므로 커져도 입력창 위치는 안 움직이고,
+     키보드가 열려 있는 동안에는 줄이지 않아 흔들림이 없다. */
   if(el.style.bottom){el.style.bottom="";el.style.transform=""}
+  if(el.style.marginTop)el.style.marginTop="";
   const app=$("#app");
   const inlineFocused=!el.classList.contains("hidden")&&el.contains(document.activeElement);
+  if(!app)return;
   if(!kbOpen||!inlineFocused){
-    if(app&&app.style.paddingBottom)app.style.paddingBottom="";
-    if(composerKbMargin){composerKbMargin=0;el.style.marginTop=""}
-    lastKbInset=0;composerStableKb=-1;composerAlignedKb=-1;composerAlignTries=0;
+    if(app.style.paddingBottom)app.style.paddingBottom="";
     return;
   }
-  startComposerWatch();
-  /* 임시 여백은 kbInset(innerHeight-vv.height)이 아니라
-     kbHeight(=kbInset-offsetTop)+6이어야 한다. kbInset만큼 넣으면
-     문서 맨 아래까지 스크롤했을 때 입력창과 액세서리 바 사이에
-     offsetTop만큼 빈 공간이 그대로 보인다(v109 증상). */
-  /* v130: 키보드 애니메이션 중에는 보정하지 않는다. 예전에는 vv
-     resize/scroll마다 즉시 스크롤 보정을 해서 iOS 자동 스크롤과
-     서로 밀어내며 화면이 위아래로 진동했다. 여백도 8px 단위로만
-     바꿔 레이아웃 흔들림을 줄이고, 실제 정렬은 감시 루프가
-     키보드 높이가 안정된 뒤 한 번만 한다. */
-  if(app){
-    const padPx=Math.round((kbInset+6)/8)*8;
-    if(Math.abs((parseFloat(app.style.paddingBottom)||0)-padPx)>4)
-      app.style.paddingBottom=padPx+"px";
-  }
-  if(Math.abs(kbInset-lastKbInset)>2){
-    lastKbInset=kbInset;
-    composerSettleUntil=Date.now()+1500;
-  }
-  startComposerWatch();
+  const padPx=kbInset+6;
+  if(padPx>(parseFloat(app.style.paddingBottom)||0))
+    app.style.paddingBottom=padPx+"px";
 }
-let lastKbInset=0,composerAlignRaf=0,composerSettleUntil=0,composerTouchMoved=false,composerKbMargin=0,composerLoopRaf=0;
-let composerStableKb=-1,composerStableSince=0,composerAlignedKb=-1,composerAlignTries=0,composerLastAlignAt=0,composerAlignRounds=0;
-function composerDocBottom(el){
-  let y=0,node=el;
-  while(node){y+=node.offsetTop||0;node=node.offsetParent}
-  return y+el.offsetHeight;
-}
-/* v112: 계산식으로 스크롤 위치를 정하면 iOS가 뒤늦게 자동 스크롤해
-   입력창과 액세서리 바 사이에 빈 공간이 남았다(v109·v110 증상).
-   그래서 실제 화면 위치(getBoundingClientRect)를 재서 보정하는
-   폐루프 방식으로 바꾼다. 측정 모델이 틀려도 결과가 수렴한다.
-   - 입력창 아래 빈 공간이 보이면(rect.bottom이 액세서리 바보다 위)
-     그만큼 위로 스크롤해 붙인다. 이 상태는 언제나 잘못된 상태라
-     키보드가 열려 있는 동안 계속 감시한다.
-   - 입력창이 키보드 뒤에 숨은 경우는 포커스 직후(settle 구간)에만
-     아래로 스크롤한다. 옛 글을 읽으려고 위로 스크롤한 사용자를
-     강제로 끌어내리지 않기 위해서다.
-   - 스크롤을 더 올릴 수 없는데도(글이 짧음) 빈 공간이 남으면
-     입력창 위 여백으로 밀어 액세서리 바에 붙인다. */
-
 /* v112: iOS에서 getBoundingClientRect 좌표계와 visualViewport 좌표계가
    offsetTop만큼 어긋나, gap 계산이 음수가 되어 보정이 전혀 안 먹었다
    (v109~v112에서 빈 공간이 그대로였던 원인). fixed top:0 프로브의
@@ -3615,102 +3580,6 @@ function composeWatchLoop(){
 function startComposeWatch(){
   if(!composeWatchRaf)composeWatchRaf=requestAnimationFrame(composeWatchLoop);
 }
-function alignComposerAboveKeyboard(){
-  const vv=window.visualViewport,el=$("#composer");
-  if(!vv||!el||el.classList.contains("hidden"))return;
-  if(!el.contains(document.activeElement))return;
-  const kbInset=Math.max(0,kbInsetNow(vv));
-  if(kbInset<=80)return;
-  const app=$("#app");
-  if(app){
-    const padPx=Math.round((kbInset+6)/8)*8;
-    if(Math.abs((parseFloat(app.style.paddingBottom)||0)-padPx)>4)
-      app.style.paddingBottom=padPx+"px";
-  }
-  const rect=el.getBoundingClientRect();
-  const gap=(visualBottomInRectCoords(vv)-6)-rect.bottom;
-  /* v130: 4px 이내 오차는 맞은 것으로 보고 건드리지 않는다.
-     1px 임계값에서는 반올림 오차만으로 매 프레임 스크롤이 오갔다. */
-  if(Math.abs(gap)<=4)return true;
-  if(gap>4){
-    const canScrollUp=Math.min(gap,window.scrollY);
-    if(canScrollUp>0)window.scrollBy(0,-canScrollUp);
-    const rest=gap-canScrollUp;
-    if(rest>4){
-      composerKbMargin=Math.round(composerKbMargin+rest);
-      el.style.marginTop=composerKbMargin+"px";
-    }
-  }else if(gap<-4&&!composerTouchMoved){ /* 액세서리 바 뒤에 숨은 상태는 언제나 잘못된 상태라 settle 구간이 지나도 끌어올린다 */
-    if(composerKbMargin>0){
-      const cut=Math.min(composerKbMargin,-gap);
-      composerKbMargin=Math.round(composerKbMargin-cut);
-      el.style.marginTop=composerKbMargin?composerKbMargin+"px":"";
-      if(-gap-cut<=4)return false;
-    }
-    window.scrollBy(0,-gap);
-  }
-  return false;
-}
-function composerWatchLoop(){
-  composerLoopRaf=0;
-  const vv=window.visualViewport,el=$("#composer");
-  if(!vv||!el||el.classList.contains("hidden"))return;
-  if(!el.contains(document.activeElement))return;
-  if(composerTouchMoved)return;
-  const kbInset=Math.max(0,kbInsetNow(vv));
-  if(kbInset<=80)return;
-  const now=Date.now();
-  /* 키보드 높이가 아직 변하는 중(애니메이션)이면 기다린다.
-     iOS 자동 스크롤과 동시에 보정하면 서로 밀어내 진동한다. */
-  if(Math.abs(kbInset-composerStableKb)>2){
-    composerStableKb=kbInset;composerStableSince=now;
-    composerLoopRaf=requestAnimationFrame(composerWatchLoop);
-    return;
-  }
-  if(now-composerStableSince<160){
-    composerLoopRaf=requestAnimationFrame(composerWatchLoop);
-    return;
-  }
-  /* 이미 이 키보드 높이에서 맞췄으면 멈춘다. 단, iOS가 뒤늦게
-     자동 스크롤해 빈 공간이 크게(16px 초과) 다시 생긴 경우에만
-     한 번 더 맞춘다. */
-  if(Math.abs(kbInset-composerAlignedKb)<=4){
-    const gap=(visualBottomInRectCoords(vv)-6)-el.getBoundingClientRect().bottom;
-    if(Math.abs(gap)<=16)return;
-    composerAlignedKb=-1;composerAlignTries=0;
-  }
-  /* 보정 간격 최소 140ms, 최대 3회. 그래도 안 맞으면 멈춘다
-     (계속 밀어내는 것보다 살짝 어긋난 채 멈추는 게 낫다). */
-  if(now-composerLastAlignAt<140){
-    composerLoopRaf=requestAnimationFrame(composerWatchLoop);
-    return;
-  }
-  composerLastAlignAt=now;composerAlignTries++;
-  const aligned=alignComposerAboveKeyboard();
-  if(aligned){
-    composerAlignedKb=kbInset;composerAlignTries=0;composerAlignRounds=0;
-    return;
-  }
-  if(composerAlignTries>=6){
-    /* 아직 액세서리 바에서 멀면(숨었거나 빈 공간 큼) 잠깐 쉬고
-       한 라운드 더 맞춘다. 중간 위치에서 멈추지 않기 위해서다. */
-    const gap=(visualBottomInRectCoords(vv)-6)-el.getBoundingClientRect().bottom;
-    if(Math.abs(gap)>16&&composerAlignRounds<2){
-      composerAlignRounds++;composerAlignTries=0;composerStableSince=now;
-    }else{
-      composerAlignedKb=kbInset;composerAlignTries=0;composerAlignRounds=0;
-      return;
-    }
-  }
-  composerLoopRaf=requestAnimationFrame(composerWatchLoop);
-}
-function startComposerWatch(){
-  if(!composerLoopRaf)composerLoopRaf=requestAnimationFrame(composerWatchLoop);
-}
-function queueComposerAlign(){
-  if(composerAlignRaf)return;
-  composerAlignRaf=requestAnimationFrame(()=>{composerAlignRaf=0;alignComposerAboveKeyboard()});
-}
 function queueKbSync(){
   if(kbRaf)return;
   kbRaf=requestAnimationFrame(()=>{kbRaf=0;syncComposerToKeyboard()});
@@ -3720,16 +3589,12 @@ function bindKeyboardSync(){
   if(vv){vv.addEventListener("resize",queueKbSync);vv.addEventListener("scroll",queueKbSync)}
   window.addEventListener("resize",queueKbSync);
   document.addEventListener("focusin",()=>{
-    composerTouchMoved=false;
-    composerSettleUntil=Date.now()+1500;
-    composerStableKb=-1;composerAlignedKb=-1;composerAlignTries=0;composerAlignRounds=0;
     queueKbSync();
-    /* v130: 타이머에서 직접 정렬하지 않는다(애니메이션 중 보정이
-       진동 원인). 감시 루프만 깨워, 높이가 안정된 뒤 한 번 맞춘다. */
-    [200,500,900].forEach(ms=>setTimeout(()=>{queueKbSync();alignComposeToolbar();startComposeWatch();startComposerWatch()},ms));
+    /* v131: 홈 입력창은 여백만 동기화하고 스크롤은 iOS에 맡긴다.
+       작성 시트만 visualViewport에 맞추는 감시를 유지한다. */
+    [200,500,900].forEach(ms=>setTimeout(()=>{queueKbSync();alignComposeToolbar();startComposeWatch()},ms));
   });
   document.addEventListener("focusout",()=>{setTimeout(()=>{const ae=document.activeElement;if(!ae||!(ae.isContentEditable||/INPUT|TEXTAREA/.test(ae.tagName)))document.body.classList.remove("kb-open");queueKbSync()},120);setTimeout(queueKbSync,350)});
-  document.addEventListener("touchmove",()=>{composerTouchMoved=true},{passive:true});
   queueKbSync();
 }
 
