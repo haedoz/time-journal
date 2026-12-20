@@ -978,3 +978,22 @@ img,video{max-width:100%}
   #settingsPage .page-inner{width:min(1180px,calc(100% - 64px));max-width:1180px}
   #statsPage .page-inner{width:min(1020px,calc(100% - 64px));max-width:1020px}
 }
+
+/* v94: 넓은 화면 모든 페이지 가로 폭 통일, 달력 열은 좁게·일기 열 넓게.
+   1024px 미만(폰)은 기존 그대로. */
+@media(min-width:1024px){
+  #app,.composer,.page-inner,
+  #calendarPage .page-inner,#settingsPage .page-inner,#statsPage .page-inner{
+    width:min(1120px,calc(100% - 48px));max-width:1120px}
+  .compose-inner{max-width:1120px}
+  /* 달력: 왼쪽 달력 열을 좁히고 오른쪽 일기 열을 넓힌다 */
+  #calendarPage .page-inner{grid-template-columns:minmax(400px,440px) minmax(0,1fr);column-gap:40px}
+  #calendarPage .cal-day{height:58px}
+}
+@media(min-width:1440px){
+  #app,.composer,.page-inner,
+  #calendarPage .page-inner,#settingsPage .page-inner,#statsPage .page-inner{
+    width:min(1240px,calc(100% - 64px));max-width:1240px}
+  .compose-inner{max-width:1240px}
+  #calendarPage .page-inner{grid-template-columns:minmax(420px,470px) minmax(0,1fr)}
+}
