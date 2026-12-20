@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v61";
+const APP_VERSION="v62";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -20,7 +20,7 @@ const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,
     if(e.touches.length>1&&!inLightbox(e))e.preventDefault();
   },{passive:false});
 })();
-const mascotSVG=()=>`<img class="mascot-img" src="${(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png"}" alt="프로필">`;
+const mascotSVG=()=>`<img class="mascot-img" src="${(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=62"}" alt="프로필">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>',
