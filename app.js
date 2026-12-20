@@ -1,7 +1,7 @@
 "use strict";
-const APP_VERSION="v87";
+const APP_VERSION="v88";
 const $=(s,el=document)=>el.querySelector(s);
-const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -20,7 +20,7 @@ const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,
     if(e.touches.length>1&&!inLightbox(e))e.preventDefault();
   },{passive:false});
 })();
-const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=85";
+const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=88";
 const mascotSVG=()=>`<img class="mascot-img" src="${mascotSrc()}" alt="프로필">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
@@ -69,8 +69,23 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;delete st.bioEnabled;delete st.bioCredId;delete st.credId;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(st.design==="thread")st.design="timeline";if(!["chat","card","timeline"].includes(st.design))st.design="chat";st.dark={off:"light",device:"system",always:"dark"}[st.dark]||st.dark;if(!["light","dark","system"].includes(st.dark))st.dark="light";return st})()}}
-function saveLocal(){try{store.set(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}store.set(LS.dirty,dirty?"1":"0");if(remoteSha)store.set(LS.sha,remoteSha)}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;st.fontSize=Math.min(19,Math.max(12,Number(st.fontSize)||14));delete st.ghostDots;delete st.bioEnabled;delete st.bioCredId;delete st.credId;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont==="object"){
+        const cf=st.customFont;
+        st.customFont=cf.name?{name:String(cf.name),size:Number(cf.size)||0,type:String(cf.type||""),path:String(cf.path||""),updatedAt:String(cf.updatedAt||""),...(typeof cf.dataUrl==="string"&&cf.dataUrl?{dataUrl:cf.dataUrl}:{})}:null;
+      }else st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(st.design==="thread")st.design="timeline";if(!["chat","card","timeline"].includes(st.design))st.design="chat";st.dark={off:"light",device:"system",always:"dark"}[st.dark]||st.dark;if(!["light","dark","system"].includes(st.dark))st.dark="light";return st})()}}
+function localDataPayload(){
+  const cf=data.settings&&data.settings.customFont;
+  if(!cf||!cf.dataUrl)return data;
+  /* 큰 폰트 dataUrl을 localStorage에 넣으면 일기 저장까지 quota에 막힐 수 있다.
+     폰트 본문은 IndexedDB/동기화 레포에 두고, 여기에는 메타데이터만 남긴다. */
+  return{...data,settings:{...data.settings,customFont:{...cf,dataUrl:""}}};
+}
+function saveLocal(){
+  const ok=store.set(LS.data,JSON.stringify(localDataPayload()));
+  if(!ok)toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.");
+  store.set(LS.dirty,dirty?"1":"0");
+  if(remoteSha)store.set(LS.sha,remoteSha);
+}
 function saveConfig(){store.set(LS.config,JSON.stringify(config))}
 function markDirty(){dataRev++;dirty=true;if(syncState!=="syncing")syncState="pending";saveLocal();schedulePush();updateSyncStatusUI()}
 let toastTimer;function toast(msg){const t=$("#toast");if(!t)return;t.textContent=msg;t.classList.remove("hidden");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.add("hidden"),2600)}
@@ -265,23 +280,112 @@ const THEMES={
     light:{"--accent":"#8674ad","--bubble":"#e7def5","--btn":"#7967a0"},
     dark:{"--accent":"#c2aede","--bubble":"#403653","--btn":"#c2aede"}}
 };
-/* 폰트: 시스템 폰트 스택 + 커스텀 폰트 파일 업로드(설정에 저장돼 동기화됨) */
+/* 폰트: 시스템 폰트 스택 + 커스텀 폰트 파일 업로드(기기 IndexedDB + 동기화 레포 별도 파일) */
 const FONTS={
   default:{label:"기본",stack:'-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif'},
   rounded:{label:"둥근",stack:'ui-rounded,"SF Pro Rounded","Apple SD Gothic Neo","Noto Sans KR",sans-serif'},
   myeongjo:{label:"명조",stack:'Georgia,"Apple Myungjo","Noto Serif KR","Nanum Myeongjo",serif'},
   gothic:{label:"고딕",stack:'"Noto Sans KR","Apple SD Gothic Neo",-apple-system,sans-serif'}
 };
-let customFontLoadedFor="";
+const CUSTOM_FONT_MAX_BYTES=10*1024*1024;
+let customFontLoadedFor="",customFontLoadingFor="",customFontFace=null,customFontObjectUrl="",fontUploading=false;
+const customFontKey=cf=>cf?[cf.path||"",cf.name||"",cf.size||"",cf.updatedAt||""].join("|"):"";
+function fontMime(ext){
+  return{woff2:"font/woff2",woff:"font/woff",ttf:"font/ttf",otf:"font/otf"}[ext]||"application/octet-stream";
+}
+function idbRequest(req){
+  return new Promise((resolve,reject)=>{
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+function fontDbOpen(){
+  return new Promise((resolve,reject)=>{
+    if(!("indexedDB"in window)){reject(new Error("IndexedDB unsupported"));return}
+    const req=indexedDB.open("shhDiary.font.v1",1);
+    req.onupgradeneeded=()=>{
+      if(!req.result.objectStoreNames.contains("fonts"))req.result.createObjectStore("fonts");
+    };
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+async function fontDbGet(){
+  const db=await fontDbOpen();
+  try{return await idbRequest(db.transaction("fonts","readonly").objectStore("fonts").get("custom"))}
+  finally{db.close()}
+}
+async function fontDbPut(record){
+  const db=await fontDbOpen();
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction("fonts","readwrite");
+      tx.objectStore("fonts").put(record,"custom");
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>reject(tx.error);
+      tx.onabort=()=>reject(tx.error);
+    });
+    return true;
+  }finally{db.close()}
+}
+function fontRecordMatches(record,cf){
+  if(!record||!record.blob||!cf)return false;
+  if(record.updatedAt&&cf.updatedAt&&record.updatedAt!==cf.updatedAt)return false;
+  if(record.path&&cf.path)return record.path===cf.path;
+  return record.name===cf.name&&(!cf.size||record.size===cf.size);
+}
+async function fetchCustomFontBlob(cf){
+  if(!cf.path||!isConfigured())return null;
+  const res=await githubRequest(cf.path);
+  if(!res||(!res.content&&!res.sha))return null;
+  const bytes=res.content?b64ToBytes(res.content):await githubBlobBytes(res.sha);
+  const ext=(cf.name.match(/\.([a-zA-Z0-9]+)$/)||[])[1]?.toLowerCase()||"";
+  return new Blob([bytes],{type:cf.type||fontMime(ext)});
+}
+async function loadCustomFontFace(source,key){
+  const face=new FontFace("ShhCustomFont",`url(${source})`);
+  await face.load();
+  if(customFontFace)document.fonts.delete(customFontFace);
+  document.fonts.add(face);
+  customFontFace=face;
+  customFontLoadedFor=key;
+  applySettings();
+}
 function applyCustomFont(){
   const cf=settings().customFont;
-  if(!cf||!cf.dataUrl)return;
-  if(customFontLoadedFor===cf.name)return;
-  customFontLoadedFor=cf.name;
-  try{
-    const face=new FontFace("ShhCustomFont",`url(${cf.dataUrl})`);
-    face.load().then(f=>{document.fonts.add(f);applySettings()}).catch(()=>{});
-  }catch{}
+  if(!cf)return;
+  const key=customFontKey(cf);
+  if(customFontLoadedFor===key||customFontLoadingFor===key)return;
+  customFontLoadingFor=key;
+  (async()=>{
+    try{
+      let blob=null;
+      const record=await fontDbGet().catch(()=>null);
+      if(fontRecordMatches(record,cf))blob=record.blob;
+      if(!blob&&cf.dataUrl){
+        blob=await(await fetch(cf.dataUrl)).blob();
+        fontDbPut({name:cf.name,size:cf.size||blob.size,type:cf.type||blob.type,path:cf.path||"",updatedAt:cf.updatedAt||"",blob}).catch(()=>{});
+      }
+      if(!blob&&cf.path){
+        blob=await fetchCustomFontBlob(cf);
+        if(blob)await fontDbPut({name:cf.name,size:cf.size||blob.size,type:cf.type||blob.type,path:cf.path,updatedAt:cf.updatedAt||"",blob}).catch(()=>{});
+      }
+      if(!blob||customFontKey(settings().customFont)!==key)return;
+      const url=URL.createObjectURL(blob);
+      try{
+        await loadCustomFontFace(url,key);
+        if(customFontObjectUrl)URL.revokeObjectURL(customFontObjectUrl);
+        customFontObjectUrl=url;
+      }catch(err){
+        URL.revokeObjectURL(url);
+        throw err;
+      }
+    }catch(err){
+      console.warn(err);
+    }finally{
+      if(customFontLoadingFor===key)customFontLoadingFor="";
+    }
+  })();
 }
 function fontStack(){
   const s=settings();
@@ -290,7 +394,9 @@ function fontStack(){
 }
 function applySettings(){
   const s=settings();
-  document.documentElement.style.setProperty("--font",s.fontSize+"px");
+  const fontSize=Math.min(19,Math.max(12,Number(s.fontSize)||14));
+  document.documentElement.style.setProperty("--font",fontSize+"px");
+  document.documentElement.style.setProperty("--font-scale",String(fontSize/14));
   document.documentElement.style.setProperty("--font-family",fontStack());
   applyCustomFont();
   /* 라이트모드/다크모드: '시스템 설정에 맞추기'는 시스템(prefers-color-scheme)을 따르고,
@@ -2170,7 +2276,10 @@ async function pullRemote(silent=false){
 }
 function syncPayload(stripMediaData=false){
   const payload=JSON.parse(JSON.stringify(data));
-  if(payload.settings){delete payload.settings.bioEnabled;delete payload.settings.bioCredId;delete payload.settings.credId}
+  if(payload.settings){
+    delete payload.settings.bioEnabled;delete payload.settings.bioCredId;delete payload.settings.credId;
+    if(payload.settings.customFont&&payload.settings.customFont.path)delete payload.settings.customFont.dataUrl;
+  }
   payload.entries.forEach(e=>{
     delete e._revealed;
     (e.media||[]).forEach(m=>{delete m._fetching;if(m.path||stripMediaData)delete m.dataUrl});
@@ -2284,8 +2393,22 @@ function syncOnResume(){
 }
 
 /* 백업 / 저장 공간 */
-function exportBackup(){
-  const blob=new Blob([JSON.stringify(syncPayload(),null,2)],{type:"application/json"});
+async function exportBackup(){
+  const payload=syncPayload();
+  const cf=payload.settings&&payload.settings.customFont;
+  if(cf&&!cf.dataUrl){
+    const record=await fontDbGet().catch(()=>null);
+    if(fontRecordMatches(record,cf)){
+      cf.dataUrl=await new Promise(resolve=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>resolve("");
+        reader.readAsDataURL(record.blob);
+      });
+      if(!cf.dataUrl)delete cf.dataUrl;
+    }
+  }
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
   a.download=`일기-백업-${dateKey(new Date())}.json`;
@@ -2318,8 +2441,12 @@ function storageUsage(){
     const bytes=m.dataUrl?Math.round(m.dataUrl.length*3/4):0;
     if(m.type==="video")video+=bytes;else photo+=bytes;
   }));
-  const diary=new Blob([JSON.stringify(syncPayload())]).size;
-  return{photo,video,diary,total:photo+video+diary};
+  const payload=syncPayload();
+  const cf=settings().customFont;
+  const font=cf?(cf.size||(cf.dataUrl?Math.round(cf.dataUrl.length*3/4):0)):0;
+  if(payload.settings&&payload.settings.customFont)delete payload.settings.customFont.dataUrl;
+  const diary=new Blob([JSON.stringify(payload)]).size;
+  return{photo,video,font,diary,total:photo+video+font+diary};
 }
 
 /* 설정 */
@@ -2404,17 +2531,76 @@ function handleProfileImage(file){
   img.onerror=()=>{URL.revokeObjectURL(url);toast("이미지를 읽지 못했어.")};
   img.src=url;
 }
-function handleFontUpload(file){
-  if(!file)return;
-  if(file.size>2.5*1024*1024){toast("폰트 파일은 2.5MB 이하만 올릴 수 있어.");return}
-  const reader=new FileReader();
-  reader.onload=()=>{
-    customFontLoadedFor="";
-    updateSettings({customFont:{name:file.name,dataUrl:reader.result},fontFamily:"custom"});
-    toast("내 폰트를 적용했어.");
+function readFileDataUrl(file){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result);
+    reader.onerror=()=>reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+async function uploadCustomFontFile(file,ext){
+  const path=`${config.folder}/${config.name}/fonts/custom-font.${ext}`;
+  const dataUrl=await readFileDataUrl(file);
+  const existing=await githubRequest(path).catch(()=>null);
+  const body={
+    message:"일기 폰트 업로드",
+    content:String(dataUrl).split(",")[1]||"",
+    branch:config.branch
   };
-  reader.onerror=()=>toast("폰트 파일을 읽지 못했어.");
-  reader.readAsDataURL(file);
+  if(existing&&existing.sha)body.sha=existing.sha;
+  await githubRequest(path,{method:"PUT",body});
+  return path;
+}
+async function handleFontUpload(file){
+  if(!file||fontUploading)return;
+  const ext=((file.name.match(/\.([a-zA-Z0-9]+)$/)||[])[1]||"").toLowerCase();
+  if(!["woff2","woff","ttf","otf"].includes(ext)){
+    toast("woff2·woff·ttf·otf 폰트만 올릴 수 있어.");
+    return;
+  }
+  if(file.size>CUSTOM_FONT_MAX_BYTES){
+    toast("폰트 파일은 10MB 이하만 올릴 수 있어.");
+    return;
+  }
+  const blob=new Blob([file],{type:fontMime(ext)});
+  fontUploading=true;
+  refreshSettings();
+  let path="",syncFailed=false;
+  try{
+    const checkUrl=URL.createObjectURL(blob);
+    try{await new FontFace("ShhCustomFontCheck",`url(${checkUrl})`).load()}
+    finally{URL.revokeObjectURL(checkUrl)}
+    if(isConfigured()){
+      try{path=await uploadCustomFontFile(file,ext)}
+      catch(err){console.warn(err);syncFailed=true}
+    }
+    const meta={name:file.name,size:file.size,type:blob.type,path,updatedAt:new Date().toISOString()};
+    const cached=await fontDbPut({...meta,blob}).catch(()=>false);
+    customFontLoadedFor="";
+    customFontLoadingFor="";
+    updateSettings({customFont:meta,fontFamily:"custom"});
+    if(!cached){
+      const url=URL.createObjectURL(blob);
+      try{
+        await loadCustomFontFace(url,customFontKey(meta));
+        if(customFontObjectUrl)URL.revokeObjectURL(customFontObjectUrl);
+        customFontObjectUrl=url;
+      }catch(err){
+        URL.revokeObjectURL(url);
+        throw err;
+      }
+    }
+    toast(syncFailed
+      ?"폰트는 이 기기에 적용했어. 동기화 업로드는 실패했어."
+      :cached?"내 폰트를 적용했어.":"폰트를 적용했지만 이 기기에 저장하지 못했어.");
+  }catch(err){
+    console.warn(err);
+    toast("폰트 파일을 읽지 못했어. 다른 파일로 다시 시도해줘.");
+  }finally{
+    fontUploading=false;
+    refreshSettings();
+  }
 }
 function homeDesignPreview(kind){
   const day=`<div class="pv-day">${new Date().getMonth()+1}월 ${new Date().getDate()}일 (${DAYS[new Date().getDay()]})</div>`;
@@ -2448,18 +2634,24 @@ function renderSettings(show=true){
     ["fab","+로 쓰기",`<div class="pv-bubble blank" style="width:72%"></div><div class="pv-bubble blank" style="width:55%"></div><div class="mini-fab">+</div>`],
     ["inline","아래 칸에 바로 쓰기",`<div class="pv-bubble blank" style="width:72%"></div><div class="pv-bubble blank" style="width:55%"></div><div class="pv-input"><span>+</span><i></i>${ICONS.mic}</div>`]
   ];
+  const customFontSub=s.customFont
+    ?[s.customFont.name,s.customFont.size?fmtBytes(s.customFont.size):"",s.customFont.path?"동기화됨":"이 기기에 저장"].filter(Boolean).join(" · ")
+    :"";
   const fontRows=Object.entries(FONTS).map(([key,font])=>`
-    <button class="row" type="button" data-font="${key}">
-      <span class="grow" style="font-family:${font.stack}">${esc(font.label)}</span>${mark(s.fontFamily===key)}
+    <button class="row font-row${s.fontFamily===key?" sel":""}" type="button" data-font="${key}">
+      <span class="font-sample" style="font-family:${font.stack}">가</span>
+      <span class="grow"><span class="font-row-title">${esc(font.label)}</span><span class="font-preview-line" style="font-family:${font.stack}">오늘의 일기 Aa 123</span></span>${mark(s.fontFamily===key)}
     </button>`).join("")
-    +(s.customFont?`<button class="row" type="button" data-font="custom">
-      <span class="grow">내 폰트<span class="sub">${esc(s.customFont.name)}</span></span>${mark(s.fontFamily==="custom")}
+    +(s.customFont?`<button class="row font-row custom-font-row${s.fontFamily==="custom"?" sel":""}" type="button" data-font="custom">
+      <span class="font-sample" style="font-family:'ShhCustomFont',${FONTS.default.stack}">가</span>
+      <span class="grow"><span class="font-row-title">내 폰트</span><span class="sub">${esc(customFontSub)}</span><span class="font-preview-line" style="font-family:'ShhCustomFont',${FONTS.default.stack}">오늘의 일기 Aa 123</span></span>${mark(s.fontFamily==="custom")}
     </button>`:"")
-    +`<button class="row" type="button" id="fontUpload">
-      <span class="row-ic">${ICONS.upload}</span>
-      <span class="grow">내 폰트 업로드<span class="sub">woff2·woff·ttf·otf, 2.5MB 이하</span></span>
-      <span class="chev">›</span>
-    </button>`;
+    +`<button class="row font-upload-row" type="button" id="fontUpload"${fontUploading?" disabled":""}>
+      <span class="font-upload-ic">${ICONS.upload}</span>
+      <span class="grow"><span class="font-row-title">${s.customFont?"다른 폰트로 바꾸기":"내 폰트 업로드"}</span><span class="sub">woff2 · woff · ttf · otf · 최대 10MB</span></span>
+      <span class="font-upload-pill">${fontUploading?"올리는 중":"파일 선택"}</span>
+    </button>
+    <p class="font-upload-note">큰 폰트는 localStorage에 넣지 않고 이 기기 저장소에 따로 보관해. 동기화를 켜면 비공개 레포에도 올라가서 다른 기기에서 받아와.</p>`;
   const syncStatus=syncStatusText();
   page.innerHTML=`<div class="page-inner">
     ${pageHead("설정")}
@@ -2619,6 +2811,7 @@ function renderSettings(show=true){
         <div><span>사진</span><span>${fmtBytes(usage.photo)}</span></div>
         <div><span>동영상</span><span>${fmtBytes(usage.video)}</span></div>
         <div><span>일기</span><span>${fmtBytes(usage.diary)}</span></div>
+        ${usage.font?`<div><span>글꼴</span><span>${fmtBytes(usage.font)}</span></div>`:""}
       </div>
     </div>
 
