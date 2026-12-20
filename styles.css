@@ -1090,3 +1090,62 @@ body:not(.kb-open) .composer{padding-bottom:calc(env(safe-area-inset-bottom,0px)
 body:not(.kb-open) .composer{padding-bottom:2px!important;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 14px)!important}
 body.kb-open .composer:not(:focus-within){padding-bottom:2px!important;margin-bottom:calc(env(safe-area-inset-bottom,0px) + 14px)!important}
 body.kb-open .composer:focus-within{padding-bottom:2px;margin-bottom:2px}
+
+/* v118: 통계 전체 디자인 다듬기 — 카드 그림자/모서리, 숫자 타이포, 파스텔 차트 */
+.stats-inner{padding-bottom:72px}
+.stats-seg{background:color-mix(in srgb,var(--muted) 16%,var(--bg));padding:4px;margin:4px 0 16px}
+.stats-seg button{color:var(--muted);font-weight:500;transition:color .15s}
+.stats-seg button.sel{color:var(--ink);font-weight:700;box-shadow:0 2px 8px rgba(50,45,38,.10),0 1px 3px rgba(50,45,38,.06)}
+.stats-cards-main,.stats-cards-sub{gap:12px}
+.stats-cards-sub{margin-top:12px}
+.stats-inner .stat-card,.stats-card{
+  border:1px solid color-mix(in srgb,var(--line) 45%,transparent);
+  box-shadow:0 6px 20px rgba(50,45,38,.05),0 1px 4px rgba(50,45,38,.04)}
+body.dark .stats-inner .stat-card,body.dark .stats-card{box-shadow:0 6px 20px rgba(0,0,0,.22)}
+.stats-inner .stat-card{border-radius:24px;padding:18px 18px 15px}
+.stats-cards-main .stat-card b{font-size:calc(34px * var(--font-scale,1));font-weight:800;letter-spacing:-1.2px;font-variant-numeric:tabular-nums}
+.stats-cards-sub .stat-card{padding:15px 15px 13px}
+.stats-cards-sub .stat-card b{font-size:calc(24px * var(--font-scale,1));font-weight:800;letter-spacing:-.7px;font-variant-numeric:tabular-nums}
+.stats-inner .stat-card span{display:block;margin-top:3px;font-weight:500;letter-spacing:.1px}
+.stats-section-head{margin:28px 4px 10px;font-size:calc(13.5px * var(--font-scale,1));letter-spacing:-.2px}
+.stats-card{border-radius:26px;padding:20px}
+.heat-card{padding:18px 18px 14px}
+.heat-cell{border-radius:4.5px}
+.heat-cell.l1,.heat-legend i.l1{background:color-mix(in srgb,var(--accent) 20%,var(--card))}
+.heat-cell.l2,.heat-legend i.l2{background:color-mix(in srgb,var(--accent) 42%,var(--card))}
+.heat-cell.l3,.heat-legend i.l3{background:color-mix(in srgb,var(--accent) 68%,var(--card))}
+.heat-legend i{border-radius:4px}
+.stats-metric{gap:6px;background:color-mix(in srgb,var(--muted) 14%,var(--bg));border-radius:999px;padding:3px}
+.stats-metric button{padding:5px 12px;border-radius:999px;transition:color .15s}
+.stats-metric button.sel{background:var(--card);box-shadow:0 1px 5px rgba(50,45,38,.10)}
+.stats-bar{border-radius:10px 10px 5px 5px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 52%,var(--card)),color-mix(in srgb,var(--accent) 30%,var(--card)))}
+.stats-bar-col.cur .stats-bar,.stats-bar.solid{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 88%,#fff),var(--accent))}
+.stats-bar-value{font-variant-numeric:tabular-nums;font-weight:600}
+.stats-bar-col.cur .stats-bar-value{color:var(--ink)}
+.stats-bar-label{font-weight:500}
+.memorable-card{padding:8px 20px}
+.memorable-row{gap:14px;padding:16px 0}
+.memorable-icon{width:40px;height:40px;border-radius:50%;
+  background:color-mix(in srgb,var(--accent) 13%,var(--card));
+  color:color-mix(in srgb,var(--accent) 72%,var(--ink))}
+.memorable-icon svg{width:20px;height:20px}
+.stats-hcard{padding:19px 20px}
+.stats-hrow{padding:8px 0}
+.stats-hrow b{font-variant-numeric:tabular-nums;font-weight:600}
+.stats-htrack{height:11px;background:color-mix(in srgb,var(--muted) 11%,var(--card))}
+.stats-htrack i{background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 55%,var(--card)),var(--accent))}
+.stats-hicon{width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--bg) 72%,var(--card))}
+.stats-hicon svg{width:15px;height:15px}
+.donut-card{gap:26px;padding:22px 24px}
+.donut circle{stroke-width:17}
+.donut-center b{font-size:calc(30px * var(--font-scale,1));font-weight:800;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
+.donut-legend{gap:14px}
+.donut-legend b{font-variant-numeric:tabular-nums;font-weight:600}
+.donut-dot{width:10px;height:10px}
+@media(max-width:390px){
+  .donut-card{gap:16px;padding:20px 18px}
+  .stats-card{padding:18px}
+  .heat-card{padding:16px 16px 13px}
+}
