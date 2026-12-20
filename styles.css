@@ -1036,3 +1036,25 @@ img,video{max-width:100%}
 .home.design-timeline .day-sep span{padding:4px 12px}
 /* 카드형도 날짜 그룹 사이에 옅은 선 */
 .card-day+.card-day{border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent);padding-top:14px}
+
+/* v109: 하단 입력창을 화면 고정(fixed)에서 마지막 글 바로 아래 인라인으로.
+   스크롤하면 글과 함께 움직이고, 입력창 아래 빈 공간이 남지 않는다.
+   키보드가 열리면 JS가 키보드 높이만큼 아래 여백을 임시로 넣어
+   마지막 글+입력창을 액세서리 바 바로 위로 스크롤한다. */
+#app{min-height:0}
+.home{flex:none;padding-bottom:12px}
+body.write-fab .home{padding-bottom:104px}
+.composer{position:relative;left:auto;bottom:auto;transform:none;width:100%;max-width:100%;
+  padding:2px 10px calc(env(safe-area-inset-bottom) + 10px)}
+body.kb-open .composer{padding-bottom:2px}
+@media(min-width:700px){
+  .home{padding-bottom:14px}
+  body.write-fab .home{padding-bottom:118px}
+  .composer{width:100%;padding:2px 20px calc(env(safe-area-inset-bottom) + 18px)}
+  body.kb-open .composer{padding-bottom:2px}
+}
+@media(min-width:1024px){
+  .home{padding-bottom:14px}
+  body.write-fab .home{padding-bottom:124px}
+  .composer{width:100%;padding-left:28px;padding-right:28px}
+}

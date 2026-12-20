@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v108";
+const APP_VERSION="v109";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -513,6 +513,7 @@ function applySettings(){
   const hm=$("#homeMascot");if(hm)hm.innerHTML=mascotSVG();
   $("#composer").classList.toggle("hidden",s.writeMode!=="inline");
   $("#fab").classList.toggle("hidden",s.writeMode!=="fab");
+  document.body.classList.toggle("write-fab",s.writeMode==="fab");
 }
 
 
@@ -920,7 +921,7 @@ function renderSelectBar(){
 function exitSelect(){selecting=false;selected.clear();renderSelectBar();renderHome(false)}
 
 /* composer */
-function autoGrow(){const t=$("#input");const has=!!editorText(t).trim();$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has)}
+function autoGrow(){const t=$("#input");const has=!!editorText(t).trim();$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has);queueComposerAlign()}
 function addEntry(text,media=[],opts={}){
   const now=new Date().toISOString();
   const e={id:uid(),text:text.trim(),media,tags:extractTags(text),secret:false,replyTo:replyTo?replyTo.id:null,createdAt:opts.createdAt||now,updatedAt:now};
@@ -933,7 +934,7 @@ function renderReplyBar(){
   const thumbSrc=first?(first.type==="video"?first.poster:mediaSrc(first)):"";
   const thumb=thumbSrc?`<img class="reply-bar-thumb" src="${thumbSrc}" alt="">`:"";
   const preview=replyTo.secret?"비밀 일기":(replyTo.text||"사진");
-  bar.classList.remove("hidden");
+  bar.classList.remove("hidden");queueComposerAlign();
   bar.innerHTML=`${thumb}<span class="reply-bar-text"><span class="reply-bar-label">답글 다는 중</span><span class="reply-bar-preview">${esc(preview.slice(0,80))}</span></span><button id="replyCancel" class="reply-bar-x" type="button" aria-label="답글 취소">✕</button>`;
   $("#replyCancel").onclick=()=>{replyTo=null;renderReplyBar()};
 }
@@ -3323,9 +3324,9 @@ function renderSettings(show=true){
   $("#backupRestore",page).onclick=()=>$("#backupPicker").click();
 }
 
-/* 입력 바를 키보드 바로 위에 붙이기 (visualViewport 실측)
-   키보드+액세서리 바 높이를 재서 fixed bottom에 그대로 넣어
-   액세서리 바 바로 위에 붙인다. */
+/* 인라인 입력창을 키보드 바로 위에 보이게 하기 (visualViewport 실측)
+   입력창은 마지막 글 아래에 있고, 키보드가 열리면 그 높이만큼
+   문서 아래 여백을 넣어 입력창까지 스크롤할 수 있게 한다. */
 let kbRaf=0,composeKbPad=0,composeKbEl=null;
 function syncComposerToKeyboard(){
   const vv=window.visualViewport,el=$("#composer");
@@ -3335,7 +3336,8 @@ function syncComposerToKeyboard(){
      예전처럼 rect 차이(delta)를 누적하면 스크롤·애니메이션 중 오차가 쌓여
      입력 바가 키보드 위로 붕 떴다. */
   const kbHeight=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
-  const kbOpen=kbHeight>80;
+  const kbInset=Math.max(0,window.innerHeight-vv.height);
+  const kbOpen=kbInset>80;
   document.body.classList.toggle("kb-open",kbOpen);
   /* 작성 화면: 100dvh 고정이라 하단 툴바가 키보드+액세서리 바(∧∨✓) 뒤에 숨는다.
      아래 여백을 키보드 높이+10px 절대값으로 넣어 툴바가 액세서리 바 바로 위에
@@ -3351,14 +3353,46 @@ function syncComposerToKeyboard(){
     }
   }
   if(!el)return;
-  if(!kbOpen||el.classList.contains("hidden")){
-    if(el.style.bottom){el.style.bottom="";el.style.transform=""}
+  /* v109: 입력창은 마지막 글 아래 인라인이라 fixed로 올리지 않는다.
+     대신 키보드 높이만큼 문서 아래 여백을 임시로 넣고, 입력창이
+     액세서리 바 바로 위에 오도록 스크롤한다. 여백은 키보드 뒤에
+     가려지므로 입력창 아래 빈 공간이 보이지 않는다. */
+  if(el.style.bottom){el.style.bottom="";el.style.transform=""}
+  const app=$("#app");
+  const inlineFocused=!el.classList.contains("hidden")&&el.contains(document.activeElement);
+  if(!kbOpen||!inlineFocused){
+    if(app&&app.style.paddingBottom)app.style.paddingBottom="";
+    lastKbInset=0;
     return;
   }
-  /* fixed bottom을 키보드 높이만큼 올려 액세서리 바 바로 위에 붙인다.
-     누적 보정이 아니라 매번 절대값이라 오차가 쌓이지 않는다. */
-  el.style.bottom=kbHeight+"px";
-  el.style.transform="translateX(-50%)";
+  if(app)app.style.paddingBottom=kbInset+"px";
+  /* 키보드 높이가 바뀔 때(열리는 애니메이션·포커스)만 다시 맞춘다.
+     사용자가 직접 스크롤할 때는 건드리지 않는다. */
+  if(Math.abs(kbInset-lastKbInset)>2){
+    lastKbInset=kbInset;
+    alignComposerAboveKeyboard();
+  }
+}
+let lastKbInset=0,composerAlignRaf=0;
+function alignComposerAboveKeyboard(){
+  const vv=window.visualViewport,el=$("#composer");
+  if(!vv||!el||el.classList.contains("hidden"))return;
+  if(!el.contains(document.activeElement))return;
+  const kbInset=Math.max(0,window.innerHeight-vv.height);
+  if(kbInset<=80)return;
+  const app=$("#app");
+  if(app)app.style.paddingBottom=kbInset+"px";
+  requestAnimationFrame(()=>{
+    const rect=el.getBoundingClientRect();
+    /* 입력창 아래끝이 visualViewport 아래끝(액세서리 바 바로 위)보다
+       6px 위에 오도록 문서 스크롤 위치를 계산한다. */
+    const target=window.scrollY+rect.bottom-vv.offsetTop-vv.height+6;
+    if(Math.abs(target-window.scrollY)>1)window.scrollTo(0,Math.max(0,target));
+  });
+}
+function queueComposerAlign(){
+  if(composerAlignRaf)return;
+  composerAlignRaf=requestAnimationFrame(()=>{composerAlignRaf=0;alignComposerAboveKeyboard()});
 }
 function queueKbSync(){
   if(kbRaf)return;
