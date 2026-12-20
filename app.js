@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v69";
+const APP_VERSION="v72";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -20,7 +20,7 @@ const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,
     if(e.touches.length>1&&!inLightbox(e))e.preventDefault();
   },{passive:false});
 })();
-const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=69";
+const mascotSrc=()=>(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=72";
 const mascotSVG=()=>`<img class="mascot-img" src="${mascotSrc()}" alt="프로필">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
@@ -68,7 +68,7 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(!["chat","card","timeline","thread"].includes(st.design))st.design="chat";return st})()}}
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;delete st.ghostDots;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(st.customFont&&typeof st.customFont!=="object")st.customFont=null;st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(st.design==="thread")st.design="timeline";if(!["chat","card","timeline"].includes(st.design))st.design="chat";return st})()}}
 function saveLocal(){try{store.set(LS.data,JSON.stringify(data))}catch(e){toast("기기 저장 공간이 부족해. 사진 용량을 줄여줘.")}store.set(LS.dirty,dirty?"1":"0");if(remoteSha)store.set(LS.sha,remoteSha)}
 function saveConfig(){store.set(LS.config,JSON.stringify(config))}
 function markDirty(){dataRev++;dirty=true;if(syncState!=="syncing")syncState="pending";saveLocal();schedulePush();updateSyncStatusUI()}
@@ -246,14 +246,14 @@ const THEMES={
     light:{"--accent":"#141414","--bubble":"#ffffff","--btn":"#141414"},
     dark:{"--accent":"#ececec","--bubble":"#2e3138","--btn":"#ececec"}},
   peach:{label:"복숭아",
-    light:{"--accent":"#c47d78","--bubble":"#f9dfdc","--btn":"#b96f6a"},
-    dark:{"--accent":"#e2aaa5","--bubble":"#4d3436","--btn":"#e2aaa5"}},
+    light:{"--accent":"#dd7fa8","--bubble":"#fce2ee","--btn":"#e58bb1"},
+    dark:{"--accent":"#eda9c6","--bubble":"#4a2f3d","--btn":"#eda9c6"}},
   orange:{label:"오렌지",
     light:{"--accent":"#c0732f","--bubble":"#fbe0c3","--btn":"#b26828"},
     dark:{"--accent":"#eab078","--bubble":"#4f3824","--btn":"#eab078"}},
   cream:{label:"크림",
-    light:{"--accent":"#a98a56","--bubble":"#f7ead2","--btn":"#9c7d4c"},
-    dark:{"--accent":"#d8bd84","--bubble":"#4a3f2d","--btn":"#d8bd84"}},
+    light:{"--accent":"#d9a93f","--bubble":"#fdf2bf","--btn":"#e3b94e"},
+    dark:{"--accent":"#f2d98c","--bubble":"#4a4023","--btn":"#f2d98c"}},
   sage:{label:"세이지",
     light:{"--accent":"#718c63","--bubble":"#e3eedb","--btn":"#648257"},
     dark:{"--accent":"#aec99e","--bubble":"#35452f","--btn":"#aec99e"}},
@@ -374,7 +374,7 @@ function mediaCollageHTML(media,inBubble=false){
   const cells=media.slice(0,shown).map((m,i)=>collageCellHTML(m,i,(n>4&&i===shown-1)?n-shown:0)).join("");
   return `<div class="collage collage-${Math.min(n,4)}${inBubble?" in-bubble":""}">${cells}</div>`;
 }
-function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,thread=false}={}){
+function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null}={}){
   const parent=e.replyTo?entryById(e.replyTo):null;
   /* 답장은 원글보다 한 단계 들여쓰기(tab). 중첩 답장은 단계별로 더 들어가되 최대 3단계까지만. */
   const d=depth==null?(parent?1:0):depth;
@@ -389,10 +389,8 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,thre
      시간은 글 말풍선 바로 옆에 붙인다(묶음이 가로로 꽉 차 시간을 오른쪽 끝으로 밀지 않게). */
   let timeInBody=false;
   if(e.media&&e.media.length&&e.text&&!e.secret){
-    body=thread
-      ?`<div class="entry-stack">${quote}${mediaCollageHTML(e.media)}<div class="bubble">${richTextHTML(e.text)}</div></div>`
-      :`<div class="entry-stack">${quote}${mediaCollageHTML(e.media)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text)}</div><span class="time">${fmtTime(e.createdAt)}</span></div></div>`;
-    timeInBody=!thread;
+    body=`<div class="entry-stack">${quote}${mediaCollageHTML(e.media)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text)}</div><span class="time">${fmtTime(e.createdAt)}</span></div></div>`;
+    timeInBody=true;
   }
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
   return `<div class="entry-row ${selecting?"selecting":""}${d>0?" is-reply":""}" data-id="${e.id}" data-depth="${d}" style="--depth:${indent}">${line}${check}${body}${timeInBody?"":`<span class="time">${fmtTime(e.createdAt)}</span>`}</div>`;
@@ -412,16 +410,13 @@ function renderHome(scrollBottom=true){
       if(!cur||cur.key!==k){cur={key:k,rows:[]};sections.push(cur)}
     }
     if(!cur){cur={key:dateKey(e.createdAt),rows:[]};sections.push(cur)}
-    cur.rows.push(entryHTML(e,{prevId:threaded[i-1]?.entry.id||null,lineAbove:depth>0,depth,thread:s.design==="thread"}));
+    cur.rows.push(entryHTML(e,{prevId:threaded[i-1]?.entry.id||null,lineAbove:depth>0,depth}));
   });
   let html="";
   sections.forEach(sec=>{
     const[y,m,d]=sec.key.split("-").map(Number);
     const dow=DAYS[new Date(y,m-1,d).getDay()];
-    if(s.design==="thread"){
-      const sub=sec.key===dateKey(new Date())?"오늘":`${m}월 · ${dow}요일`;
-      html+=`<div class="thread-day"><div class="thread-date"><span class="thread-date-pill">${d} 일</span><span class="thread-date-sub">${sub}</span></div>${sec.rows.join("")}</div>`;
-    }else if(s.design==="card"){
+    if(s.design==="card"){
       html+=`<div class="card-day"><div class="card-date-col"><b>${d}</b><small>${dow}요일</small></div><div class="card-col">${sec.rows.join("")}</div></div>`;
     }else{
       html+=`<div class="day-sep">${fmtDayLabel(sec.key)}</div>`+sec.rows.join("");
@@ -2295,15 +2290,11 @@ function homeDesignPreview(kind){
       <div class="pv-col">${rows}</div>
     </div>`;
   }
-  if(kind==="thread"){
-    return `<div class="pv-thread-date"><span class="pv-thread-pill">${new Date().getDate()} 일</span><span>오늘</span></div>
-      <div class="pv-thread-row"><span class="pv-thread-time">07:30</span><span class="pv-thread-text">원두가 떨어졌다.</span></div>
-      <div class="pv-thread-row"><span class="pv-thread-time">21:40</span><span class="pv-thread-text">오늘은 일찍 자기.</span></div>`;
-  }
   if(kind==="timeline"){
     return day+`
       <div class="pv-tl-row"><span class="pv-tl-time">07:30</span><span class="pv-tl-dot"></span><span class="pv-tl-text">원두가 떨어졌다.</span></div>
-      <div class="pv-tl-row"><span class="pv-tl-time">21:40</span><span class="pv-tl-dot"></span><span class="pv-tl-text">오늘은 일찍 자기.</span></div>`;
+      <div class="pv-tl-row"><span class="pv-tl-time">21:40</span><span class="pv-tl-dot"></span><span class="pv-tl-text">오늘은 일찍 자기.</span></div>
+      <div class="pv-tl-row pv-tl-reply-row"><span class="pv-tl-time">21:41</span><span class="pv-tl-dot"></span><span class="pv-tl-reply"><i>↩ 오늘은 일찍 자기.</i>답글</span></div>`;
   }
   return day+rows;
 }
@@ -2314,7 +2305,7 @@ function renderSettings(show=true){
   const toggle=(id,on)=>`<button class="toggle${on?" on":""}" id="${id}" type="button" role="switch" aria-checked="${on}"></button>`;
   const mark=sel=>sel?'<span class="check-badge">✓</span>':'<span class="radio"></span>';
   const darkOptions=[["off","사용 안 함",ICONS.sun],["device","기기 설정에 맞추기",ICONS.phone],["always","항상 다크",ICONS.moon]];
-  const designOptions=[["chat","채팅"],["card","카드"],["timeline","타임라인"],["thread","스레드"]];
+  const designOptions=[["chat","채팅"],["card","카드"],["timeline","타임라인"]];
   const writeOptions=[
     ["fab","+로 쓰기",`<div class="pv-bubble blank" style="width:72%"></div><div class="pv-bubble blank" style="width:55%"></div><div class="mini-fab">+</div>`],
     ["inline","아래 칸에 바로 쓰기",`<div class="pv-bubble blank" style="width:72%"></div><div class="pv-bubble blank" style="width:55%"></div><div class="pv-input"><span>+</span><i></i>${ICONS.mic}</div>`]
