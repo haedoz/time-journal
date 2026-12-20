@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v39";
+const APP_VERSION="v40";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -274,7 +274,9 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null}={})
   let body;
   if(e.secret)body=`<div class="bubble secret-bubble">${ICONS.lock}<span>비밀 일기 · 눌러서 보기</span></div>`;
   else if(e.media&&e.media.length&&!e.text)body=quote?`<div class="reply-media">${quote}${mediaCollageHTML(e.media)}</div>`:mediaCollageHTML(e.media);
-  else body=`<div class="bubble">${quote}${richTextHTML(e.text)}${e.media&&e.media.length?mediaCollageHTML(e.media,true):""}</div>`;
+  /* 사진+글: 콜라주는 말풍선 밖에 먼저, 글은 그 아래 말풍선으로 분리 */
+  else if(e.media&&e.media.length)body=`<div class="entry-stack">${quote}${mediaCollageHTML(e.media)}<div class="bubble">${richTextHTML(e.text)}</div></div>`;
+  else body=`<div class="bubble">${quote}${richTextHTML(e.text)}</div>`;
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
   return `<div class="entry-row ${selecting?"selecting":""}${d>0?" is-reply":""}" data-id="${e.id}" data-depth="${d}" style="--depth:${indent}">${line}${check}${body}<span class="time">${fmtTime(e.createdAt)}</span></div>`;
 }

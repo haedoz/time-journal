@@ -564,3 +564,12 @@ body.dark .entry-row.is-reply .bubble,body.dark .home.design-card .entry-row.is-
   padding:9px 12px;font-size:14px;line-height:1.25;border-radius:13px;
 }
 .ctx-card svg{width:19px;height:19px;flex:none}
+
+/* v40: 사진+글은 콜라주(말풍선 밖) 먼저, 아래 글 말풍선 분리 */
+.entry-stack{display:flex;flex-direction:column;align-items:flex-start;gap:6px;flex:1;min-width:0}
+.entry-stack .bubble{max-width:82%}
+.entry-stack .reply-quote{display:flex;align-items:center;gap:4px;border:0;background:none;box-shadow:none;border-radius:0;padding:0 0 0 2px;margin:0;font-size:11.5px;line-height:1.4;font-weight:600;color:color-mix(in srgb,var(--accent) 76%,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+body.dark .entry-stack .reply-quote{color:color-mix(in srgb,var(--accent) 78%,var(--bg))}
+/* 큰 카드형: 시간(절대 위치)이 콜라주 위에 겹치지 않게 자리 확보, 말풍선 위 여백은 보통대로 */
+.home.design-bigcard .entry-stack{padding-top:20px}
+.home.design-bigcard .entry-stack .bubble{max-width:100%;padding-top:13px}
