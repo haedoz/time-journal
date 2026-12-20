@@ -45,9 +45,13 @@ body.dark .check.on{color:#191919}
 .card-date-col b{font-size:19px;font-weight:800;display:block;line-height:1.15}
 .card-date-col small{color:var(--muted);font-size:10.5px;white-space:nowrap}
 .card-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
-.home.design-card .entry-row,.home.design-bigcard .entry-row{flex-direction:column;align-items:stretch}
-.home.design-card .bubble{max-width:100%;border-radius:16px;padding:10px 13px 21px}
-.home.design-card .time{position:absolute;right:13px;bottom:7px}
+.home.design-bigcard .entry-row{flex-direction:column;align-items:stretch}
+/* 카드형: 날짜 열은 유지, 말풍선만 채팅형(내용 너비·시간 옆) */
+.home.design-card .entry-row{flex-direction:row;align-items:flex-end}
+.home.design-card .bubble{max-width:82%;border-radius:16px;padding:9px 13px}
+.home.design-card .time{position:static}
+.home.design-card .media-grid{max-width:calc(100% - 38px)}
+.home.design-card .media-grid.in-bubble{max-width:100%}
 .big-date{display:flex;gap:9px;align-items:flex-start;margin:14px 2px 2px}
 .big-date b{font-size:27px;font-weight:800;line-height:1}
 .big-date strong{font-size:13px;display:block;line-height:1.3}
