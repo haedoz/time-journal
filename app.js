@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v124";
+const APP_VERSION="v125";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -991,21 +991,42 @@ function composeDateLabel(d){
    공백만 있는 줄까지 포함해 빈 줄 연속을 한 줄로 줄이고,
    마지막 태그 줄 앞의 빈 줄은 없애 글 바로 아래 붙인다. */
 function normalizeComposeText(text){
-  let t=String(text||"").replace(/\r\n?/g,"\n");
-  t=t.replace(/[ \t]+\n/g,"\n").replace(/\n[ \t]+/g,"\n");
-  t=t.replace(/\n{3,}/g,"\n\n");
-  t=t.replace(/(#[^\s#]+)[ \t]+(?=#)/g,"$1 ");
-  const lines=t.split("\n");
-  let i=lines.length-1;
-  while(i>=0&&!lines[i].trim())i--;
-  if(i>0&&/^(#[^\s#]+[ \t]*)+$/.test(lines[i].trim())){
-    let j=i-1;
-    while(j>=0&&!lines[j].trim())j--;
-    if(j>=0&&j<i-1)lines.splice(j+1,i-j-1);
-    t=lines.join("\n");
+  /* v125: nbsp/제로폭 공백만 있는 줄도 빈 줄로 보고 확실히 정리한다.
+     빈 줄 연속은 최대 한 줄, 마지막 태그 줄 앞 빈 줄은 전부 없앤다. */
+  let t=String(text||"").replace(/\r\n?/g,"\n").replace(/\u00a0/g," ").replace(/[\u200b\ufeff]/g,"");
+  let lines=t.split("\n").map(l=>l.replace(/[ \t]+$/,"").replace(/^[ \t]+(?=#)/,""));
+  lines=lines.map(l=>/^\s*$/.test(l)?"":l);
+  const out=[];
+  for(const l of lines){
+    if(l===""&&(out.length===0||out[out.length-1]===""))continue;
+    out.push(l);
   }
-  return t.replace(/^\n+/,"").replace(/\n+$/,"");
+  while(out.length&&out[out.length-1]==="")out.pop();
+  /* 마지막 줄이 태그만 있는 줄이면 그 앞 빈 줄 제거 */
+  if(out.length>1&&/^(#[^\s#]+[ \t]*)+$/.test(out[out.length-1].trim())){
+    out[out.length-1]=out[out.length-1].trim().replace(/(#[^\s#]+)[ \t]+(?=#)/g,"$1 ");
+    if(out[out.length-2]==="")out.splice(out.length-2,1);
+  }
+  t=out.join("\n");
+  t=t.replace(/(#[^\s#]+)[ \t]{2,}(?=#)/g,"$1 ");
+  return t.trim();
 }
+/* v125: 편집을 열면 본문을 맨 아래(사진 전체가 보이는 위치)까지 스크롤한다.
+   키보드가 올라오며 본문 높이가 줄어드는 동안에도 아래에 붙여 두고,
+   사용자가 직접 스크롤하면 그때부터는 건드리지 않는다. */
+let composePinBottomUntil=0,composePinCancelled=false;
+function pinComposeBodyToBottom(){
+  composePinCancelled=false;
+  composePinBottomUntil=Date.now()+1600;
+  const body=$(".compose-body");
+  if(body)body.scrollTop=body.scrollHeight;
+  [80,200,450,800,1200,1600].forEach(ms=>setTimeout(()=>{
+    if(composePinCancelled)return;
+    const b=$(".compose-body");
+    if(b)b.scrollTop=b.scrollHeight;
+  },ms));
+}
+function cancelComposePin(){composePinCancelled=true;composePinBottomUntil=0}
 function openCompose(opts={}){
   const base=opts.entry?new Date(opts.entry.createdAt):new Date();
   composeState={date:new Date(base),media:opts.entry?[...(opts.entry.media||[])]:[],editId:opts.entry?opts.entry.id:null,calCursor:new Date(base.getFullYear(),base.getMonth(),1)};
@@ -1051,7 +1072,15 @@ function openCompose(opts={}){
   $("#composeTag").onclick=()=>insertAtCursor(input,"#");
   $("#composeMic").onclick=e=>startDictation(input,e.currentTarget,updateComposeSend);
   $("#composeSend").onclick=submitCompose;
-  setTimeout(()=>input.focus(),60);
+  const cbody=$(".compose-body");
+  if(cbody){cbody.ontouchstart=cancelComposePin;cbody.onwheel=cancelComposePin}
+  setTimeout(()=>{input.focus();
+    /* 커서를 글 맨 뒤로 — 열자마자 입력해도 위치가 튀지 않게 */
+    try{const r=document.createRange();r.selectNodeContents(input);r.collapse(false);
+      const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}catch(e){}
+    pinComposeBodyToBottom();
+  },60);
+  pinComposeBodyToBottom();
 }
 function closeCompose(){
   closeComposePop();
@@ -3461,6 +3490,7 @@ function visualBottomInRectCoords(vv){
 let composeCaretRaf=0;
 function scrollComposeCaretIntoView(){
   composeCaretRaf=0;
+  if(Date.now()<composePinBottomUntil&&!composePinCancelled)return;
   const page=$("#composePage"),input=$("#composeInput");
   if(!page||page.classList.contains("hidden")||!input)return;
   if(document.activeElement!==input)return;
@@ -3533,7 +3563,10 @@ function composeWatchLoop(){
   const vv=window.visualViewport,page=$("#composePage");
   if(!page||page.classList.contains("hidden"))return;
   syncComposeSheetToViewport();
-  if(vv&&Math.max(0,kbInsetNow(vv))>80)scrollComposeCaretIntoView();
+  if(Date.now()<composePinBottomUntil&&!composePinCancelled){
+    const b=$(".compose-body",page);
+    if(b&&b.scrollTop<b.scrollHeight-b.clientHeight-1)b.scrollTop=b.scrollHeight;
+  }else if(vv&&Math.max(0,kbInsetNow(vv))>80)scrollComposeCaretIntoView();
   composeWatchRaf=requestAnimationFrame(composeWatchLoop);
 }
 function startComposeWatch(){

@@ -1202,3 +1202,13 @@ body.kb-open .compose-inner{padding-bottom:6px}
 .compose-body{padding-bottom:12px}
 body.kb-open .compose-body{padding-bottom:12px;scroll-padding-bottom:16px}
 .compose-body:not(:has(.compose-media>*)) #composeInput{flex:1 0 auto;min-height:52px}
+
+/* v125: 전송 버튼 오른쪽 끝 정렬 + 에디터가 빈 공간을 차지해
+   글과 태그 사이가 벌어지던 문제 방지. 툴바는 본문 폭 전체를 쓰고,
+   전송 버튼은 margin-left:auto로 오른쪽 끝에 붙는다. */
+.compose-inner{width:100%}
+.compose-head,.compose-body,.compose-toolbar{width:100%;align-self:stretch}
+.compose-toolbar{display:flex}
+.compose-send{margin-left:auto}
+.compose-body #composeInput{flex:0 1 auto;min-height:0}
+.compose-body:not(:has(.compose-media>*)) #composeInput{flex:1 0 auto;min-height:52px}
