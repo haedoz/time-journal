@@ -400,3 +400,13 @@ input:not([type=range]):not([type=file]):not([type=checkbox]):not([type=radio]),
 .choice .check-badge{width:20px;height:20px;font-size:12px}
 .choice .radio{width:20px;height:20px}
 .month-pill button{padding:2px 6px;font-size:16px;line-height:1;color:var(--muted)}
+
+/* v22: 작은 길게 누르기 메뉴 + 테두리 없는 답글 */
+.ctx-backdrop{background:rgba(30,28,25,.18);display:block;padding:0}
+.ctx-card{position:fixed;width:212px;border:0;border-radius:20px;padding:6px;box-shadow:0 12px 34px rgba(50,45,38,.18)}
+.ctx-card button{gap:11px;padding:9px 12px;font-size:14px;border-radius:13px;line-height:1.25}
+.ctx-card svg{width:19px;height:19px}
+.entry-row.is-reply .bubble,.home.design-card .entry-row.is-reply .bubble,.home.design-bigcard .entry-row.is-reply .bubble{border:0;box-shadow:none;background:color-mix(in srgb,var(--bubble) 62%,var(--bg));border-radius:18px;padding:8px 12px}
+.reply-quote{border:0;background:color-mix(in srgb,var(--bg) 42%,transparent);border-radius:10px;padding:4px 8px;margin-bottom:5px;font-size:.84em;opacity:.92}
+.reply-media .reply-quote{border:0;background:color-mix(in srgb,var(--bubble) 55%,var(--bg));box-shadow:none}
+.reply-line{left:-7px;width:7px;height:14px;border-left-width:1px;border-bottom-width:1px;border-color:color-mix(in srgb,var(--muted) 30%,transparent)}

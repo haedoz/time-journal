@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v21";
+const APP_VERSION="v22";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -335,7 +335,7 @@ function bindEntryRows(root){
     const id=row.dataset.id;let timer=null,long=false;
     row.addEventListener("pointerdown",()=>{long=false;timer=setTimeout(()=>{long=true;if(!selecting)openContextMenu(id)},480)});
     ["pointerup","pointerleave","pointercancel"].forEach(ev=>row.addEventListener(ev,()=>clearTimeout(timer)));
-    row.addEventListener("contextmenu",e=>{e.preventDefault();if(!selecting)openContextMenu(id)});
+    row.addEventListener("contextmenu",e=>{e.preventDefault();if(!selecting)openContextMenu(id,row)});
     row.addEventListener("click",e=>{
       if(e.target.closest("[data-check]")||selecting){toggleSelect(id);return}
       const entry=entryById(id);
@@ -654,7 +654,7 @@ async function copyEntryText(e){
     toast(ok?"복사했어.":"복사에 실패했어.");
   }
 }
-function openContextMenu(id){
+function openContextMenu(id,anchor){
   const e=entryById(id);if(!e)return;
   closeContextMenu();
   const wrap=document.createElement("div");
@@ -669,6 +669,14 @@ function openContextMenu(id){
     <button type="button" data-act="delete" class="danger">${ICONS.trash}<span>삭제</span></button>
   </div>`;
   document.body.appendChild(wrap);
+  const card=wrap.querySelector(".ctx-card");
+  if(anchor&&card){
+    const r=anchor.getBoundingClientRect(),cw=card.offsetWidth,ch=card.offsetHeight;
+    const left=Math.max(10,Math.min(r.left,window.innerWidth-cw-10));
+    let top=r.bottom+8;
+    if(top+ch>window.innerHeight-12)top=Math.max(10,r.top-ch-8);
+    card.style.left=left+"px";card.style.top=top+"px";
+  }
   wrap.addEventListener("click",ev=>{if(ev.target===wrap)closeContextMenu()});
   wrap.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{
     const act=b.dataset.act;
