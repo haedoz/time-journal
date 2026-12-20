@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v18";
+const APP_VERSION="v19";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -93,20 +93,20 @@ const THEMES={
     light:{"--bg":"#e9e8e4","--card":"#ffffff","--pill":"#f7f6f3","--ink":"#1a1a1a","--muted":"#8e8c88","--line":"#dedbd5","--accent":"#191919"},
     dark:{"--bg":"#202327","--card":"#2a2d33","--pill":"#2e3138","--ink":"#e8e6e1","--muted":"#a7a49d","--line":"#3a3d44","--accent":"#e8e6e1"}},
   cream:{label:"크림",
-    light:{"--bg":"#f3ead9","--card":"#fffaf0","--pill":"#faf3e3","--ink":"#3a3125","--muted":"#a3947c","--line":"#e6dbc4","--accent":"#8a6d3b"},
-    dark:{"--bg":"#26231f","--card":"#322e28","--pill":"#38332c","--ink":"#efe7d8","--muted":"#b3a892","--line":"#45403a","--accent":"#e3c98f"}},
+    light:{"--bg":"#efe9df","--card":"#fffdf8","--pill":"#f6f1e7","--ink":"#38322a","--muted":"#9a9182","--line":"#e2d9ca","--accent":"#97835f"},
+    dark:{"--bg":"#26231f","--card":"#322e28","--pill":"#38332c","--ink":"#efe7d8","--muted":"#b3a892","--line":"#45403a","--accent":"#c9b995"}},
   sage:{label:"세이지",
-    light:{"--bg":"#e4eadd","--card":"#fbfdf8","--pill":"#eef3e6","--ink":"#26301f","--muted":"#87917c","--line":"#d3dec6","--accent":"#5c7350"},
-    dark:{"--bg":"#20261f","--card":"#2b332a","--pill":"#313a30","--ink":"#e6ecdf","--muted":"#a9b39e","--line":"#3d473c","--accent":"#b9cfa8"}},
+    light:{"--bg":"#e7eae2","--card":"#fcfdfa","--pill":"#f0f2ec","--ink":"#2c332a","--muted":"#8b9284","--line":"#d9ded2","--accent":"#77826c"},
+    dark:{"--bg":"#20261f","--card":"#2b332a","--pill":"#313a30","--ink":"#e6ecdf","--muted":"#a9b39e","--line":"#3d473c","--accent":"#b3bfa9"}},
   sky:{label:"하늘",
-    light:{"--bg":"#e2ebf2","--card":"#fbfdff","--pill":"#edf4fa","--ink":"#1f2c38","--muted":"#7f93a5","--line":"#cbdae6","--accent":"#4a7298"},
-    dark:{"--bg":"#1f252c","--card":"#29313a","--pill":"#2f3842","--ink":"#e3ebf2","--muted":"#a2b2c2","--line":"#3b4652","--accent":"#a9c8e4"}},
+    light:{"--bg":"#e6ebef","--card":"#fcfdfe","--pill":"#eef2f5","--ink":"#2b343c","--muted":"#8b98a3","--line":"#d5dde3","--accent":"#71879a"},
+    dark:{"--bg":"#1f252c","--card":"#29313a","--pill":"#2f3842","--ink":"#e3ebf2","--muted":"#a2b2c2","--line":"#3b4652","--accent":"#aec0cf"}},
   lavender:{label:"라벤더",
-    light:{"--bg":"#e9e5f2","--card":"#fdfbff","--pill":"#f2eefa","--ink":"#2e2942","--muted":"#938cae","--line":"#d8d1ea","--accent":"#6d5fa3"},
-    dark:{"--bg":"#24222e","--card":"#302d3d","--pill":"#363345","--ink":"#eae6f5","--muted":"#aca5c4","--line":"#43405a","--accent":"#c4b8ea"}},
+    light:{"--bg":"#eae8ef","--card":"#fdfcfe","--pill":"#f1eff5","--ink":"#33303e","--muted":"#9792a4","--line":"#dbd7e4","--accent":"#857d9c"},
+    dark:{"--bg":"#24222e","--card":"#302d3d","--pill":"#363345","--ink":"#eae6f5","--muted":"#aca5c4","--line":"#43405a","--accent":"#bdb6cd"}},
   peach:{label:"복숭아",
-    light:{"--bg":"#f6e8dd","--card":"#fffaf5","--pill":"#fbf0e6","--ink":"#3d2c20","--muted":"#ab9582","--line":"#ecd8c6","--accent":"#b06a3f"},
-    dark:{"--bg":"#2a2320","--card":"#362d28","--pill":"#3d332d","--ink":"#f3e7db","--muted":"#bda894","--line":"#4c4038","--accent":"#eab48c"}},
+    light:{"--bg":"#f0e9e2","--card":"#fffdfa","--pill":"#f6efe8","--ink":"#3a322c","--muted":"#a2988c","--line":"#e4d9cd","--accent":"#a37f66"},
+    dark:{"--bg":"#2a2320","--card":"#362d28","--pill":"#3d332d","--ink":"#f3e7db","--muted":"#bda894","--line":"#4c4038","--accent":"#cfb096"}},
   mono:{label:"모노",
     light:{"--bg":"#ececec","--card":"#ffffff","--pill":"#f6f6f6","--ink":"#141414","--muted":"#8b8b8b","--line":"#dcdcdc","--accent":"#141414"},
     dark:{"--bg":"#202327","--card":"#2a2d33","--pill":"#2e3138","--ink":"#ececec","--muted":"#a8a8a8","--line":"#3a3d44","--accent":"#ececec"}}
@@ -440,7 +440,9 @@ function renderCalendar(keepScroll=false){
     cells+=`<button class="${cls}" data-day="${k}"><span>${d}</span>${dot}</button>`;
   }
   const totalCells=startOffset+daysInMonth;for(let i=totalCells;i<42;i++)cells+=`<div class="cal-day dim"><span></span><div class="dot"></div></div>`;
-  const dayEntries=sortedEntries().filter(e=>dateKey(e.createdAt)===calSelected);
+  /* 달력도 홈과 같은 묶음: 원글 날짜 기준으로 답장이 원글 바로 밑에 붙는다 */
+  const dayEntries=[];let rootDay=null;
+  threadedEntries().forEach(({entry:e,depth})=>{if(depth===0)rootDay=dateKey(e.createdAt);if(rootDay===calSelected)dayEntries.push({entry:e,depth})});
   page.innerHTML=`<div class="page-inner">
     <div class="page-head cal-head"><button class="back-btn" data-back>‹</button>
       <div style="display:flex;gap:6px;align-items:center">
@@ -452,7 +454,7 @@ function renderCalendar(keepScroll=false){
     <div class="cal-week">${weekNames.map((w,i)=>`<div class="${w==="일"?"sun":w==="토"?"sat":""}">${w}</div>`).join("")}</div>
     <div class="cal-grid">${cells}</div>
     <div class="cal-entries"><h2>${y}년 ${m+1}월 ${Number(calSelected.split("-")[2])}일 (${DAYS[new Date(calSelected+"T12:00").getDay()]})</h2>
-    ${dayEntries.length?dayEntries.map((e,i)=>entryHTML(e,{prevId:dayEntries[i-1]?.id||null})).join(""):'<p style="color:var(--muted)">이 날은 일기가 없어.</p>'}</div>
+    ${dayEntries.length?dayEntries.map(({entry:e,depth},i)=>entryHTML(e,{prevId:dayEntries[i-1]?.entry.id||null,lineAbove:depth>0,depth})).join(""):'<p style="color:var(--muted)">이 날은 일기가 없어.</p>'}</div>
   </div>`;
   bindBack(page);bindEntryRows(page);
   $("#calPrev").onclick=()=>{calCursor.setMonth(m-1);renderCalendar(true)};
