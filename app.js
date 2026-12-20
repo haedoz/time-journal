@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v112";
+const APP_VERSION="v113";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1501,9 +1501,9 @@ function openPlusMenu(){
   const menu=$("#plusMenu");
   if(!menu.classList.contains("hidden")){closePlusMenu();return}
   menu.innerHTML=`
-    <button type="button" data-plus="tag">${ICONS.tag}<span>태그</span></button>
-    <button type="button" data-plus="library">${ICONS.photo}<span>보관함에서 선택</span></button>
-    <button type="button" data-plus="camera">${ICONS.camera}<span>사진 찍기</span></button>`;
+    <button type="button" data-plus="tag"><span class="plus-ico">${ICONS.tag}</span><span>태그</span></button>
+    <button type="button" data-plus="library"><span class="plus-ico">${ICONS.photo}</span><span>보관함에서 선택</span></button>
+    <button type="button" data-plus="camera"><span class="plus-ico">${ICONS.camera}</span><span>사진 찍기</span></button>`;
   menu.classList.remove("hidden");
   menu.querySelectorAll("[data-plus]").forEach(b=>b.onclick=()=>{
     closePlusMenu();

@@ -1061,3 +1061,20 @@ body.kb-open .composer{padding-bottom:2px}
 
 /* v112: 전송 버튼 화살표 크게 */
 .send-btn svg{width:20px;height:20px;display:block}
+
+
+/* v113: + 팝업 메뉴 — 작고 촘촘하게, 아이콘 원형 배경 + 구분선 */
+.plus-menu{left:12px;bottom:66px;width:202px;min-width:0;padding:5px;border-radius:20px;
+  background:var(--card);border:1px solid color-mix(in srgb,var(--line) 55%,transparent);
+  box-shadow:0 10px 32px rgba(50,45,38,.14),0 2px 8px rgba(50,45,38,.07);
+  transform-origin:24px calc(100% + 6px);animation:plus-pop .16s ease-out}
+@keyframes plus-pop{from{opacity:0;transform:translateY(4px) scale(.97)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.plus-menu{animation:none}}
+.plus-menu button{position:relative;gap:10px;padding:7px 9px;font-size:calc(13.5px * var(--font-scale,1));
+  line-height:1.25;border-radius:13px;white-space:nowrap}
+.plus-menu button+button::before{content:"";position:absolute;top:0;left:49px;right:9px;height:1px;
+  background:color-mix(in srgb,var(--line) 55%,transparent)}
+.plus-menu button:active{background:var(--pill)}
+.plus-ico{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--bg) 78%,var(--card));color:var(--ink)}
+.plus-menu .plus-ico svg{width:17px;height:17px;display:block}
