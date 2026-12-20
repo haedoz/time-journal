@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v62";
+const APP_VERSION="v64";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1"};
@@ -20,7 +20,7 @@ const fmtDayLabel=k=>{const[y,m,d]=k.split("-").map(Number);const dt=new Date(y,
     if(e.touches.length>1&&!inLightbox(e))e.preventDefault();
   },{passive:false});
 })();
-const mascotSVG=()=>`<img class="mascot-img" src="${(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=62"}" alt="프로필">`;
+const mascotSVG=()=>`<img class="mascot-img" src="${(typeof data!=="undefined"&&data.settings&&data.settings.profileImage)||"mascot.png?v=64"}" alt="프로필">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>',
@@ -2407,6 +2407,41 @@ function renderSettings(show=true){
   $("#backupRestore",page).onclick=()=>$("#backupPicker").click();
 }
 
+/* 입력 바를 키보드 바로 위에 붙이기 (visualViewport 실측 보정)
+   iOS는 키보드가 열리면 fixed 요소를 visual viewport 기준으로 밀어 올리지만
+   safe-area 여백이 남아 입력 바가 떠 보인다. 실제 위치를 재서
+   visualViewport 아래쪽(키보드 위)에 정확히 맞도록 transform으로 보정한다. */
+let kbShift=0,kbRaf=0;
+function syncComposerToKeyboard(){
+  const vv=window.visualViewport,el=$("#composer");
+  if(!vv||!el)return;
+  const kbOpen=window.innerHeight-vv.height>80;
+  document.body.classList.toggle("kb-open",kbOpen);
+  if(!kbOpen||el.classList.contains("hidden")){
+    if(kbShift!==0){kbShift=0;el.style.transform=""}
+    return;
+  }
+  const rect=el.getBoundingClientRect();
+  if(!rect.height)return;
+  const delta=vv.height-rect.bottom; // 양수면 아래로, 음수면 위로 이동 필요
+  if(Math.abs(delta)>0.5){
+    kbShift=Math.max(-500,Math.min(500,kbShift+delta));
+    el.style.transform=`translateX(-50%) translateY(${kbShift}px)`;
+  }
+}
+function queueKbSync(){
+  if(kbRaf)return;
+  kbRaf=requestAnimationFrame(()=>{kbRaf=0;syncComposerToKeyboard()});
+}
+function bindKeyboardSync(){
+  const vv=window.visualViewport;
+  if(vv){vv.addEventListener("resize",queueKbSync);vv.addEventListener("scroll",queueKbSync)}
+  window.addEventListener("resize",queueKbSync);
+  document.addEventListener("focusin",()=>{queueKbSync();setTimeout(queueKbSync,120);setTimeout(queueKbSync,350)});
+  document.addEventListener("focusout",()=>{setTimeout(queueKbSync,120);setTimeout(queueKbSync,350)});
+  queueKbSync();
+}
+
 /* 시작 */
 function init(){
   window.__shhReady=true;
@@ -2421,6 +2456,7 @@ function init(){
   autoGrow();
   setupLock();
   bindSwipeGestures();
+  bindKeyboardSync();
   $("#datePill").onclick=()=>{
     const n=new Date();
     calCursor=new Date(n.getFullYear(),n.getMonth(),1);

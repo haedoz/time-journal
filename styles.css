@@ -648,3 +648,10 @@ body{overflow-x:clip}
 #app.swipe-surface,.page.swipe-surface{will-change:transform}
 .page.swipe-surface{box-shadow:0 0 36px rgba(0,0,0,.20)}
 .cal-grid.swipe-surface,.month-pill.swipe-surface{will-change:transform}
+
+/* 키보드 열림: safe-area 여백을 빼고 visualViewport 보정으로 키보드 바로 위에 붙임 */
+body.kb-open .composer{padding-bottom:6px}
+
+/* v64: 답글 인용(원글 미리보기)만 회색·작게·얇게, 답글 본문은 그대로 */
+.bubble .reply-quote,.reply-media .reply-quote,.entry-stack .reply-quote,body.dark .bubble .reply-quote,body.dark .reply-media .reply-quote,body.dark .entry-stack .reply-quote{color:var(--muted);font-size:11px;font-weight:400}
+.reply-bar-preview{color:var(--muted)}
