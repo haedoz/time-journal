@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v146";
+const APP_VERSION="v147";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1824,12 +1824,14 @@ function openPlusMenu(){
     <label class="plus-item" for="filePicker" data-plus="library"><span class="plus-ico">${ICONS.photo}</span><span>보관함에서 선택</span></label>
     <label class="plus-item" for="cameraPicker" data-plus="camera"><span class="plus-ico">${ICONS.camera}</span><span>사진 찍기</span></label>`;
   menu.classList.remove("hidden");
-  /* v146: 보관함/사진 찍기는 label이라 탭 한 번에 iOS가 직접 파일 선택창을
-     연다. 예전에는 버튼 click에서 숨긴(display:none) 입력창을 코드로 눌렀는데,
-     iOS Safari가 그 .click()을 무시해 첫 탭에는 키보드만 내려가고 다시 눌러야
-     소스 시트가 떴다. label 항목은 pointerdown/click에서 preventDefault를 하면
-     네이티브 활성화 자체가 막히므로 전파만 막고, 메뉴는 선택창이 열린 뒤
-     (500ms 후)에 닫는다. 태그 버튼은 v137 방식(키보드 유지) 그대로. */
+  /* v147: 보관함/사진 찍기는 label이라 click에서 iOS가 직접 파일 선택창을
+     연다. 단, pointerdown에서 포커스 이동을 막지 않으면 입력창이 blur돼
+     키보드가 내려가고, 그 애니메이션 동안 메뉴가 아래로 밀려 손가락을
+     뗄 때 click이 메뉴 항목이 아닌 다른 곳에 떨어진다. 그래서 첫 탭에는
+     키보드만 내려가고 다시 눌러야 소스 시트가 떴다. 태그 항목과 같은
+     방식으로 pointerdown에서만 preventDefault해 포커스·키보드·메뉴 위치를
+     유지하고, 뒤이은 click은 막지 않아 label 활성화가 그대로 일어난다.
+     메뉴는 선택창이 열린 뒤(500ms 후)에 닫는다. */
   if(!menu.dataset.bound){
     menu.dataset.bound="1";
     menu.addEventListener("pointerdown",e=>e.stopPropagation());
@@ -1847,7 +1849,7 @@ function openPlusMenu(){
         toggleTagPicker(input,document.querySelector(".composer-row"),autoGrow);
       });
     }else{
-      b.addEventListener("pointerdown",e=>e.stopPropagation());
+      b.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation()});
       b.addEventListener("click",e=>{
         e.stopPropagation();
         pickerReturnFocus=document.activeElement===$("#input")?"#input":null;
