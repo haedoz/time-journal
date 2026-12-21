@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v153";
+const APP_VERSION="v154";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -418,6 +418,7 @@ function stripTrailingHashToken(el){
   node.textContent=node.textContent.replace(/(^|[\s\u00a0])#[^\s#]*$/,"$1");
 }
 let tagPickerEl=null,tagPickerTarget=null;
+let pendingTags=[]; /* v154: 홈 태그는 본문에 안 넣고 입력창 위 표시로만 둔다 */
 function closeTagPicker(){
   if(tagPickerEl)tagPickerEl.remove();
   tagPickerEl=null;tagPickerTarget=null;
@@ -426,7 +427,7 @@ function closeTagPicker(){
 function renderTagPicker(){
   if(!tagPickerEl||!tagPickerTarget)return;
   const {el}=tagPickerTarget;
-  const present=new Set(extractTags(editorText(el)));
+  const present=new Set(tagPickerTarget.pending?[...pendingTags,...extractTags(editorText(el))]:extractTags(editorText(el)));
   const tags=tagsForPicker();
   tagPickerEl.innerHTML=
     `<button type="button" class="tag-pick tag-pick-new" data-pick-new>+ 직접 입력</button>`+
@@ -445,7 +446,8 @@ function renderTagPicker(){
         /* v143: 인라인 # 대신 팝업으로 입력받아 추가한다 */
         const strip=tagPickerTarget&&tagPickerTarget.replaceHash;
         if(tagPickerTarget)tagPickerTarget.replaceHash=false;
-        openTagInputPopup(el,tagPickerTarget&&tagPickerTarget.onChange,strip?()=>stripTrailingHashToken(el):null);
+        if(tagPickerTarget&&tagPickerTarget.pending)openTagInputPopup(el,tagPickerTarget.onChange,null,tags=>addPendingTags(tags));
+        else openTagInputPopup(el,tagPickerTarget&&tagPickerTarget.onChange,strip?()=>stripTrailingHashToken(el):null);
         return;
       }
       const tag=b.dataset.pickTag;
@@ -456,9 +458,15 @@ function renderTagPicker(){
       }
       /* # 뒤에 태그 이름을 다 쳐 둔 경우 present에 잡히지만 알약은 없다.
          그때는 지우는 게 아니라 알약으로 바꿔 넣는다. */
-      const hasChip=!!el.querySelector(`.tag-pill[data-tag="${CSS.escape(tag)}"]`);
-      if(present.has(tag)&&(!wasReplaceHash||hasChip))removeTagChip(el,tag);
-      else insertTagChip(el,tag);
+      if(tagPickerTarget&&tagPickerTarget.pending){
+        if(pendingTags.includes(tag))pendingTags=pendingTags.filter(t=>t!==tag);
+        else if(!extractTags(editorText(el)).includes(tag))pendingTags.push(tag);
+        renderPendingTags();
+      }else{
+        const hasChip=!!el.querySelector(`.tag-pill[data-tag="${CSS.escape(tag)}"]`);
+        if(present.has(tag)&&(!wasReplaceHash||hasChip))removeTagChip(el,tag);
+        else insertTagChip(el,tag);
+      }
       if(tagPickerTarget&&tagPickerTarget.onChange)tagPickerTarget.onChange();
       renderTagPicker();
     });
@@ -470,14 +478,14 @@ function toggleTagPicker(el,insertBefore,onChange,opts){
   const bar=document.createElement("div");
   bar.className="tag-picker";bar.id="tagPicker";
   insertBefore.parentNode.insertBefore(bar,insertBefore);
-  tagPickerEl=bar;tagPickerTarget={el,onChange,replaceHash:!!(opts&&opts.replaceHash)};
+  tagPickerEl=bar;tagPickerTarget={el,onChange,replaceHash:!!(opts&&opts.replaceHash),pending:!!(opts&&opts.pending)};
   renderTagPicker();
   queueKbSync();
 }
 /* v143: 태그 직접 입력 팝업 — 본문에 #를 끼워 넣지 않고,
    팝업에서 입력 후 '추가'를 누르면 맨 뒤에 알약으로 붙는다.
    공백/쉼표로 여러 개를 한 번에 넣을 수도 있다. */
-function openTagInputPopup(el,onChange,beforeInsert){
+function openTagInputPopup(el,onChange,beforeInsert,onTags){
   const body=openSheet(`
     <h2 class="confirm-msg">태그 추가</h2>
     <label class="tag-input-row"><span aria-hidden="true">#</span><input id="tagInputField" type="text" placeholder="태그 이름" autocomplete="off" autocapitalize="off" enterkeyhint="done"></label>
@@ -495,12 +503,12 @@ function openTagInputPopup(el,onChange,beforeInsert){
   const submit=()=>{
     const tags=[...new Set(field.value.split(/[\s#,]+/).map(t=>t.trim()).filter(Boolean))];
     if(!tags.length){field.focus();return}
-    const present=new Set(extractTags(editorText(el)));
+    const present=new Set([...extractTags(editorText(el)),...(onTags?pendingTags:[])]);
     const fresh=tags.filter(t=>!present.has(t));
     closeSheet();
     if(!fresh.length){toast("이미 있는 태그야.");refocus();return}
     if(beforeInsert)beforeInsert();
-    fresh.forEach(t=>insertTagChip(el,t));
+    if(onTags)onTags(fresh);else fresh.forEach(t=>insertTagChip(el,t));
     if(onChange)onChange();
     if(tagPickerEl&&tagPickerTarget&&tagPickerTarget.el===el)renderTagPicker();
   };
@@ -909,15 +917,21 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null}={})
   const indent=Math.min(d,3);
   const quote=parent?`<div class="reply-quote">${ICONS.reply}<span class="reply-quote-text">${esc(parent.secret?"비밀 일기":(parent.text||"사진").slice(0,80))}</span></div>`:"";
   const line=parent&&settings().replyLine&&(lineAbove||prevId===parent.id)?`<div class="reply-line" aria-hidden="true"></div>`:"";
+  const visualMedia=(e.media||[]).filter(m=>m.type!=="audio");
+  const audioHTML=e.secret?"":(e.media||[]).filter(m=>m.type==="audio").map(m=>{
+    const src=mediaSrc(m);if(!src)ensureMediaLoaded(m);
+    return `<div class="audio-player">${ICONS.mic}<audio controls preload="metadata" src="${src}"></audio></div>`;
+  }).join("");
   let body;
   if(e.secret)body=`<div class="bubble secret-bubble">${ICONS.lock}<span>비밀 일기 · 눌러서 보기</span></div>`;
-  else if(e.media&&e.media.length&&!e.text)body=quote?`<div class="reply-media">${quote}${mediaCollageHTML(e.media)}</div>`:mediaCollageHTML(e.media);
-  else body=`<div class="bubble">${quote}${richTextHTML(e.text)}</div>`;
+  else if(visualMedia.length&&!e.text)body=(quote?`<div class="reply-media">${quote}${mediaCollageHTML(visualMedia)}</div>`:mediaCollageHTML(visualMedia))+audioHTML;
+  else if(!e.text&&audioHTML)body=quote?`<div class="reply-media">${quote}${audioHTML}</div>`:audioHTML;
+  else body=`<div class="bubble">${quote}${richTextHTML(e.text)}</div>`+audioHTML;
   /* 사진+글: 콜라주는 말풍선 밖에 먼저, 글은 그 아래 말풍선으로 분리.
      시간은 글 말풍선 바로 옆에 붙인다(묶음이 가로로 꽉 차 시간을 오른쪽 끝으로 밀지 않게). */
   let timeInBody=false;
-  if(e.media&&e.media.length&&e.text&&!e.secret){
-    body=`<div class="entry-stack">${quote}${mediaCollageHTML(e.media)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text)}</div><span class="time">${fmtTime(e.createdAt)}</span></div></div>`;
+  if(visualMedia.length&&e.text&&!e.secret){
+    body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text)}</div><span class="time">${fmtTime(e.createdAt)}</span></div>${audioHTML}</div>`;
     timeInBody=true;
   }
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
@@ -1072,7 +1086,7 @@ function bindEntryRows(root){
       const entry=entryById(id);if(!entry)return;
       const cell=e.target.closest(".collage-cell");
       if(cell){openLightbox(entry,Number(cell.dataset.mediaIndex)||0);return}
-      if(e.target.closest("a"))return; /* 링크 카드·링크는 그쪽으로 */
+      if(e.target.closest("a,audio,.audio-player"))return; /* 링크·음성 재생은 그쪽으로 */
       if(entry.secret&&!entry._revealed){revealSecret(entry);return}
       /* 게시물 클릭 = 바로 편집. 하단 입력창에 포커스가 있어도 거기에 싣지 않고
          항상 전체 화면 편집 시트로 연다. */
@@ -1109,7 +1123,7 @@ function renderAttachBar(){
   bar.classList.remove("hidden");
   bar.innerHTML=pendingMedia.map((m,i)=>{
     const src=m.type==="video"?(m.poster||""):mediaSrc(m);
-    const inner=src?`<img src="${src}" alt="첨부 사진">`:`<span class="attach-loading">…</span>`;
+    const inner=m.type==="audio"?`<span class="attach-audio">${ICONS.mic}<small>${fmtDur(m.duration)}</small></span>`:src?`<img src="${src}" alt="첨부 사진">`:`<span class="attach-loading">…</span>`;
     return `<div class="attach-thumb">${inner}${m.type==="video"?'<span class="attach-play">▶</span>':""}<button class="attach-del" data-del-attach="${i}" type="button" aria-label="첨부 삭제">✕</button></div>`;
   }).join("");
   bar.querySelectorAll("[data-del-attach]").forEach(b=>{
@@ -1117,7 +1131,7 @@ function renderAttachBar(){
   });
   queueKbSync();
 }
-function autoGrow(){const t=$("#input");const text=editorText(t);const has=!!text.trim()||pendingMedia.length>0;$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has);const multi=text.includes("\n")||t.scrollHeight>48;document.querySelector(".composer-row")?.classList.toggle("multiline",multi);queueKbSync()}
+function autoGrow(){const t=$("#input");const text=editorText(t);const has=!!text.trim()||pendingMedia.length>0||pendingTags.length>0;$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has);const multi=text.includes("\n")||t.scrollHeight>48;document.querySelector(".composer-row")?.classList.toggle("multiline",multi);queueKbSync()}
 function addEntry(text,media=[],opts={}){
   const now=new Date().toISOString();
   let body=text.trim();
@@ -1143,8 +1157,12 @@ function renderReplyBar(){
   $("#replyCancel").onclick=()=>{replyTo=null;renderReplyBar();autoGrow()};
 }
 function submitInput(){
-  const t=$("#input");const text=editorText(t).trim();
-  if(!text&&!pendingMedia.length)return;
+  const t=$("#input");let text=editorText(t).trim();
+  if(!text&&!pendingMedia.length&&!pendingTags.length)return;
+  /* v154: 표시로만 둔 태그는 저장할 때 글 밑에 붙인다 */
+  const addTags=pendingTags.filter(tag=>!extractTags(text).includes(tag));
+  if(addTags.length)text=(text?text+"\n":"")+addTags.map(tag=>"#"+tag).join(" ");
+  pendingTags=[];renderPendingTags();
   const media=pendingMedia;pendingMedia=[];
   if(editingId){const e=entryById(editingId);if(e){e.text=text;e.tags=extractTags(text);if(media.length)e.media=[...(e.media||[]),...media];e.updatedAt=new Date().toISOString()}editingId=null;markDirty();renderHome(false);toast("수정했어.")}
   else addEntry(text,media);
@@ -1174,6 +1192,96 @@ function fileToMedia(file){
     img.onerror=reject;img.src=url;
   });
 }
+
+/* v154: 홈 + 메뉴 — 태그 / 사진·영상 / 음성녹음 */
+function fmtDur(sec){sec=Math.max(0,Math.round(sec||0));return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0")}
+function renderPendingTags(){
+  const bar=$("#pendingTagBar");if(!bar)return;
+  if(!pendingTags.length){bar.classList.add("hidden");bar.innerHTML="";queueKbSync();return}
+  bar.classList.remove("hidden");
+  bar.innerHTML=pendingTags.map(tag=>{const[bg,fg]=tagColor(tag);
+    return `<span class="pending-tag" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(tag)}<button type="button" data-del-pending-tag="${esc(tag)}" aria-label="태그 빼기">✕</button></span>`}).join("");
+  bar.querySelectorAll("[data-del-pending-tag]").forEach(b=>{
+    b.addEventListener("pointerdown",e=>{e.preventDefault();pendingTags=pendingTags.filter(t=>t!==b.dataset.delPendingTag);renderPendingTags();if(tagPickerEl)renderTagPicker();autoGrow()});
+  });
+  queueKbSync();
+}
+function addPendingTags(tags){
+  const inBody=new Set(extractTags(editorText($("#input"))));
+  tags.forEach(t=>{if(!pendingTags.includes(t)&&!inBody.has(t))pendingTags.push(t)});
+  renderPendingTags();autoGrow();
+}
+let plusMenuEl=null;
+function closePlusMenu(){if(plusMenuEl)plusMenuEl.remove();plusMenuEl=null;queueKbSync()}
+function togglePlusMenu(){
+  if(plusMenuEl){closePlusMenu();return}
+  closeTagPicker();
+  const menu=document.createElement("div");
+  menu.className="plus-menu";menu.id="plusMenu";
+  menu.innerHTML=`
+    <button type="button" class="plus-item" data-plus="tag"><span class="plus-ico">#</span>태그</button>
+    <label class="plus-item" data-plus="media" for="filePicker"><span class="plus-ico">${ICONS.photo}</span>사진/영상</label>
+    <button type="button" class="plus-item" data-plus="record"><span class="plus-ico">${ICONS.mic}</span>음성녹음</button>`;
+  $("#composer").appendChild(menu);
+  plusMenuEl=menu;
+  menu.querySelectorAll(".plus-item").forEach(item=>{
+    item.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation()});
+    item.addEventListener("click",e=>{
+      e.stopPropagation();
+      const kind=item.dataset.plus;
+      if(kind==="media"){pickerReturnFocus=document.activeElement===$("#input")?"#input":null;setTimeout(closePlusMenu,500);return}
+      e.preventDefault();closePlusMenu();
+      if(kind==="tag")toggleTagPicker($("#input"),document.querySelector(".composer-row"),autoGrow,{pending:true});
+      else if(kind==="record")startRecording();
+    });
+  });
+  queueKbSync();
+}
+/* 음성녹음: MediaRecorder → 첨부 대기 → 전송 시 글과 함께 저장 */
+let recorder=null,recordChunks=[],recordStart=0,recordTimer=null,recordStream=null;
+async function startRecording(){
+  if(recorder)return;
+  if(!navigator.mediaDevices||!window.MediaRecorder){toast("이 브라우저는 음성녹음을 지원하지 않아.");return}
+  try{recordStream=await navigator.mediaDevices.getUserMedia({audio:true})}
+  catch{toast("마이크 권한이 필요해.");return}
+  const mime=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch{return false}});
+  recorder=new MediaRecorder(recordStream,mime?{mimeType:mime}:undefined);
+  recordChunks=[];recordStart=Date.now();
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size)recordChunks.push(e.data)};
+  recorder.onstop=finishRecording;
+  recorder.start();
+  renderRecordBar();
+}
+function renderRecordBar(){
+  const bar=$("#recordBar");if(!bar)return;
+  bar.classList.remove("hidden");
+  bar.innerHTML=`<span class="record-dot"></span><span>녹음 중 <b id="recordTime">0:00</b></span><button type="button" id="recordCancel">취소</button><button type="button" id="recordStop" class="record-stop">완료</button>`;
+  const tick=()=>{const el=$("#recordTime");if(el)el.textContent=fmtDur((Date.now()-recordStart)/1000)};
+  clearInterval(recordTimer);recordTimer=setInterval(tick,500);tick();
+  bar.querySelectorAll("button").forEach(b=>b.addEventListener("pointerdown",e=>e.preventDefault()));
+  $("#recordStop").onclick=()=>{if(recorder&&recorder.state!=="inactive")recorder.stop()};
+  $("#recordCancel").onclick=()=>{recordChunks=[];if(recorder&&recorder.state!=="inactive")recorder.stop()};
+  queueKbSync();
+}
+async function finishRecording(){
+  clearInterval(recordTimer);
+  const bar=$("#recordBar");if(bar){bar.classList.add("hidden");bar.innerHTML=""}
+  const chunks=recordChunks;recordChunks=[];
+  const duration=(Date.now()-recordStart)/1000;
+  const mime=(recorder&&recorder.mimeType)||"audio/mp4";
+  recorder=null;
+  if(recordStream){recordStream.getTracks().forEach(t=>t.stop());recordStream=null}
+  queueKbSync();
+  if(!chunks.length)return;
+  const blob=new Blob(chunks,{type:mime});
+  const ext=mime.includes("webm")?"webm":mime.includes("ogg")?"ogg":"m4a";
+  const m={id:uid(),type:"audio",mime,name:`음성-${m.id||""}.${ext}`,duration:Math.round(duration)};
+  m.name=`음성-${m.id}.${ext}`;
+  await storeMediaBody(m,blob);
+  pendingMedia.push(m);renderAttachBar();autoGrow();
+  toast("음성녹음을 첨부했어.");
+}
+
 async function attachFiles(files){
   const list=[...files];if(!list.length)return;
   toast("첨부하는 중…");
@@ -3912,13 +4020,10 @@ function init(){
   };
   $("#searchBtn").onclick=()=>renderSearch();
   $("#settingsBtn").onclick=()=>renderSettings();
-  /* v148: + 메뉴 제거. + 버튼(label)이 바로 사진 선택창을 연다.
-     pointerdown에서 포커스 이동만 막아 키보드·위치를 유지하고,
-     click은 막지 않아 label 활성화로 iOS가 선택창을 연다. */
-  $("#plusBtn").addEventListener("pointerdown",e=>{e.preventDefault()});
-  $("#plusBtn").addEventListener("click",()=>{
-    pickerReturnFocus=document.activeElement===$("#input")?"#input":null;
-  });
+  /* v154: + 메뉴 복원 — 태그/사진·영상/음성녹음.
+     pointerdown에서 포커스 이동만 막아 키보드·위치를 유지한다. */
+  $("#plusBtn").addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation()});
+  $("#plusBtn").addEventListener("click",e=>{e.stopPropagation();togglePlusMenu()});
   /* v149: # 버튼 없음. 입력창에 #를 치면 태그 선택 바가 뜬다.
      이어서 태그 이름을 직접 치고 스페이스를 눌러도 기존처럼 변환된다. */
   $("#input").addEventListener("input",e=>{
@@ -3981,10 +4086,10 @@ function init(){
   // 작성 시트 자체는 여기서 닫지 않으므로 입력 중인 내용은 사라지지 않는다.
   document.addEventListener("pointerdown",e=>{
     if(!e.target.closest("#composePop,#composeDatePill,#composeTimePill"))closeComposePop();
-    if(!e.target.closest("#tagPicker,#composeTag"))closeTagPicker();
+    if(!e.target.closest("#tagPicker,#composeTag,#plusMenu,#plusBtn")){closeTagPicker();closePlusMenu()}
   });
   document.addEventListener("keydown",e=>{
-    if(e.key==="Escape"){closeComposePop();closeTagPicker();closeSheet();closeContextMenu()}
+    if(e.key==="Escape"){closeComposePop();closeTagPicker();closePlusMenu();closeSheet();closeContextMenu()}
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",applySettings);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncOnResume()});

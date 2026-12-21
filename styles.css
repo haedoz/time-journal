@@ -1435,3 +1435,22 @@ body.dark .tag-pick{
 .plus-menu .plus-item:active{background:var(--pill)}
 label.tool-btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
 
+
+/* v154: + 메뉴 / 태그 표시 / 음성녹음 */
+.composer{position:relative}
+.plus-menu{z-index:40}
+.plus-menu .plus-ico{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:50%;background:var(--pill);font-size:15px;font-weight:600}
+.pending-tag-bar{display:flex;flex-wrap:wrap;gap:6px;padding:0 4px 8px}
+.pending-tag{display:inline-flex;align-items:center;gap:5px;background:var(--tag-bg);color:var(--tag-fg);border-radius:999px;padding:4px 6px 4px 11px;font-size:calc(12.5px * var(--font-scale,1));line-height:1.3}
+.pending-tag button{width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font-size:10px;color:inherit;background:color-mix(in srgb,var(--tag-fg) 16%,transparent);padding:0}
+.record-bar{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:999px;padding:8px 10px 8px 16px;margin:0 0 8px;box-shadow:0 8px 24px rgba(0,0,0,.10);font-size:calc(13.5px * var(--font-scale,1))}
+.record-dot{width:10px;height:10px;border-radius:50%;background:#e5484d;flex:none;animation:record-pulse 1.1s ease-in-out infinite}
+@keyframes record-pulse{50%{opacity:.3}}
+.record-bar button{padding:6px 12px;border-radius:999px;background:var(--pill);font-size:calc(13px * var(--font-scale,1))}
+.record-bar .record-stop{background:var(--btn);color:#fff;margin-left:auto}
+.attach-audio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;height:100%;background:var(--pill);color:var(--muted)}
+.attach-audio svg{width:22px;height:22px}
+.attach-audio small{font-size:11px}
+.audio-player{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:18px;padding:8px 12px;margin-top:6px;max-width:min(340px,100%)}
+.audio-player svg{width:19px;height:19px;flex:none;color:var(--muted)}
+.audio-player audio{width:100%;height:34px;min-width:0}
