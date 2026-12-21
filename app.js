@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v151";
+const APP_VERSION="v152";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -520,26 +520,26 @@ const BASE_VARS={
 };
 const THEMES={
   mono:{label:"모노",
-    light:{"--accent":"#55565c","--bubble":"#f4f4f5","--btn":"#55565c"},
-    dark:{"--accent":"#ececec","--bubble":"#34373e","--btn":"#ececec"}},
+    light:{"--accent":"#4f5056","--bubble":"#e7e7e9","--btn":"#4f5056"},
+    dark:{"--accent":"#ececec","--bubble":"#30333a","--btn":"#ececec"}},
   peach:{label:"복숭아",
-    light:{"--accent":"#e79abe","--bubble":"#fdeef4","--btn":"#f0a6c2"},
-    dark:{"--accent":"#f4bdd3","--bubble":"#54394a","--btn":"#f4bdd3"}},
+    light:{"--accent":"#e58bb0","--bubble":"#fbe0ec","--btn":"#ee97b8"},
+    dark:{"--accent":"#f4bdd3","--bubble":"#5d3d50","--btn":"#f4bdd3"}},
   orange:{label:"오렌지",
-    light:{"--accent":"#e8a05c","--bubble":"#fef0dd","--btn":"#f0b27a"},
-    dark:{"--accent":"#f4c48f","--bubble":"#5a4028","--btn":"#f4c48f"}},
+    light:{"--accent":"#e3944d","--bubble":"#fde3c8","--btn":"#eda568"},
+    dark:{"--accent":"#f4c48f","--bubble":"#65462c","--btn":"#f4c48f"}},
   cream:{label:"크림",
-    light:{"--accent":"#dfb84f","--bubble":"#fef8d8","--btn":"#ecc95e"},
-    dark:{"--accent":"#f6e19a","--bubble":"#544a2a","--btn":"#f6e19a"}},
+    light:{"--accent":"#d8ad35","--bubble":"#fbf0bd","--btn":"#e6bf4e"},
+    dark:{"--accent":"#f6e19a","--bubble":"#5e512e","--btn":"#f6e19a"}},
   sage:{label:"세이지",
-    light:{"--accent":"#93b483","--bubble":"#eef6e6","--btn":"#a8c69a"},
-    dark:{"--accent":"#c2dcb2","--bubble":"#3d4f36","--btn":"#c2dcb2"}},
+    light:{"--accent":"#86aa76","--bubble":"#e2f0d5","--btn":"#9cbb8c"},
+    dark:{"--accent":"#c2dcb2","--bubble":"#43563c","--btn":"#c2dcb2"}},
   sky:{label:"하늘",
-    light:{"--accent":"#7fa8c9","--bubble":"#e9f4fc","--btn":"#9cc4e4"},
-    dark:{"--accent":"#b5d5ee","--bubble":"#344a5c","--btn":"#b5d5ee"}},
+    light:{"--accent":"#6f9dc2","--bubble":"#d9ecfa","--btn":"#8cb7dc"},
+    dark:{"--accent":"#b5d5ee","--bubble":"#385166","--btn":"#b5d5ee"}},
   lavender:{label:"라벤더",
-    light:{"--accent":"#a38fc7","--bubble":"#f1ebfa","--btn":"#bda9dd"},
-    dark:{"--accent":"#d3c2ea","--bubble":"#473d5e","--btn":"#d3c2ea"}}
+    light:{"--accent":"#9781bd","--bubble":"#e6dcf6","--btn":"#b09ad4"},
+    dark:{"--accent":"#d3c2ea","--bubble":"#4d4268","--btn":"#d3c2ea"}}
 };
 /* 폰트: 시스템 폰트 스택 + 커스텀 폰트 파일 업로드(기기 IndexedDB + 동기화 레포 별도 파일) */
 const FONTS={
