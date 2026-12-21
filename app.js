@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v158";
+const APP_VERSION="v159";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -2154,9 +2154,13 @@ function bindSwipeGestures(){
   const applyDrag=s=>{
     const a=s.anim;if(!a)return;
     const W=window.innerWidth;
-    let dx=s.dx;
-    if(dx&&Math.sign(dx)!==a.dir)dx*=0.18; /* 반대쪽으로 되밀면 고무줄처럼 살짝만 */
-    dx=Math.max(-W,Math.min(W,dx));
+    /* 방향 확정 지점만큼 빼서 페이지가 갑자기 튀지 않고 손가락을 따라간다 */
+    let dx=s.dx-(s.lockOffset||0);
+    if(s.pageId==="settingsPage")dx=Math.max(0,Math.min(W,dx)); /* 설정은 오른쪽(홈)으로만, 왼쪽 드리프트 없음 */
+    else{
+      if(dx&&Math.sign(dx)!==a.dir)dx*=0.18; /* 반대쪽으로 되밀면 고무줄처럼 살짝만 */
+      dx=Math.max(-W,Math.min(W,dx));
+    }
     s.shownDx=dx;
     if(a.kind!=="month"){
       /* 차분한 슬라이드: 위 페이지 하나만 움직이고 아래 화면은 제자리에 가려짐 */
@@ -2166,7 +2170,7 @@ function bindSwipeGestures(){
   };
   const beginAnim=(s,dx)=>{
     s.anim=planFor(s,dx);
-    if(!s.anim)return;
+    if(!s.anim)return false;
     if(s.anim.prepare)s.anim.prepare(); /* 다음 화면을 미리 그려 옆에 붙임(같은 프레임이라 안 보임) */
     if(s.anim.kind==="page"){
       /* 페이지가 열릴 땐 새 페이지가, 닫힐 땐 현재 페이지가 위에서 슬라이드 */
@@ -2177,6 +2181,7 @@ function bindSwipeGestures(){
     }
     animEls(s.anim).forEach(el=>{if(el){el.classList.add("swipe-surface");el.style.transition="none"}});
     applyDrag(s);
+    return true;
   };
   document.addEventListener("touchstart",e=>{
     start=null;
@@ -2185,7 +2190,7 @@ function bindSwipeGestures(){
     if(page?!page.contains(e.target):!e.target.closest("#app"))return;
     if(e.target.closest("input,textarea,select,[contenteditable='true'],#composer,.heat-scroll,.grass,.choice-row.scroll"))return;
     const t=e.touches[0];
-    start={x:t.clientX,y:t.clientY,dx:0,dy:0,shownDx:0,anim:null,
+    start={x:t.clientX,y:t.clientY,dx:0,dy:0,shownDx:0,anim:null,dead:false,lockOffset:0,
            pageId:page?page.id:"home",edge:t.clientX<=28,horizontal:false,
            inCalGrid:!!(page&&page.id==="calendarPage"&&e.target.closest(".cal-grid")),
            samples:[{x:t.clientX,t:performance.now()}]};
@@ -2197,12 +2202,18 @@ function bindSwipeGestures(){
     const now=performance.now();
     start.samples.push({x:t.clientX,t:now});
     while(start.samples.length>2&&now-start.samples[0].t>120)start.samples.shift();
+    if(start.dead){e.preventDefault();return} /* 허용되지 않은 방향으로 확정된 제스처는 끝까지 무효(되밀어도 갑자기 전환 안 됨) */
     if(!start.horizontal){
+      /* 설정은 긴 세로 목록이라 대각선 스크롤에 가로로 끌려가지 않게 더 엄격히 확정 */
+      const onSettings=start.pageId==="settingsPage";
+      const lockDist=onSettings?26:16,lockRatio=onSettings?2.2:1.5;
       if(Math.abs(dy)>16&&Math.abs(dy)>=Math.abs(dx)){start=null;return} /* 세로 스크롤 우선 */
-      if(Math.abs(dx)>16&&Math.abs(dx)>Math.abs(dy)*1.5){
+      if(onSettings&&Math.abs(dy)>20&&Math.abs(dx)<=Math.abs(dy)*1.2){start=null;return}
+      if(Math.abs(dx)>lockDist&&Math.abs(dx)>Math.abs(dy)*lockRatio){
         start.horizontal=true;
+        start.lockOffset=dx-Math.sign(dx)*2;
         /* v87: 위 페이지 하나만 손가락 따라 부드럽게 슬라이드 */
-        if(!swipeReducedMotion())beginAnim(start,dx);
+        if(!swipeReducedMotion()&&!beginAnim(start,dx))start.dead=true;
       }
     }
     if(start.horizontal){
@@ -2218,10 +2229,12 @@ function bindSwipeGestures(){
     if(t){s.dx=t.clientX-s.x;s.dy=t.clientY-s.y}
     if(!s.horizontal)return;
     if(Math.abs(s.dx)>12)suppressClickUntil=Date.now()+350;
+    if(s.dead)return;
     const W=window.innerWidth;
     /* 최근 120ms 속도(px/ms)로 튕기기 판정 */
     const sm=s.samples,first=sm[0],last=sm[sm.length-1];
-    const vel=last.t>first.t?(last.x-first.x)/(last.t-first.t):0;
+    /* 멈췄다 뗀 경우 예전 속도로 튕긴 걸로 판정하지 않는다 */
+    const vel=(performance.now()-last.t>80||last.t<=first.t)?0:(last.x-first.x)/(last.t-first.t);
     if(!s.anim){ /* 모션 줄이기 설정이거나 허용되지 않은 방향: 기존처럼 즉시 전환 */
       const a=planFor(s,s.dx);
       if(!a||cancelled||overlayOpen())return;
