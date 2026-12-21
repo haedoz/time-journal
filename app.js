@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v145";
+const APP_VERSION="v146";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1272,8 +1272,8 @@ function openCompose(opts={}){
         <div id="composeTags" class="compose-tags" contenteditable="true" role="textbox" aria-label="태그"></div>
       </div>
       <div class="compose-toolbar">
-        <button class="tool-btn" id="composeCamera" type="button" aria-label="사진 찍기">${ICONS.camera}</button>
-        <button class="tool-btn" id="composeLibrary" type="button" aria-label="보관함에서 선택">${ICONS.photo}</button>
+        <label class="tool-btn" id="composeCamera" for="cameraPicker" aria-label="사진 찍기">${ICONS.camera}</label>
+        <label class="tool-btn" id="composeLibrary" for="filePicker" aria-label="보관함에서 선택">${ICONS.photo}</label>
         <button class="tool-btn" id="composeMic" type="button" aria-label="음성 입력">${ICONS.mic}</button>
         <button class="tool-btn" id="composeTag" type="button" aria-label="태그">${ICONS.tag}</button>
         <span class="compose-tool-spacer"></span>
@@ -1311,8 +1311,10 @@ function openCompose(opts={}){
   };
   $("#composeDatePill").onclick=()=>toggleComposePop("date");
   $("#composeTimePill").onclick=()=>toggleComposePop("time");
-  $("#composeCamera").onclick=()=>$("#cameraPicker").click();
-  $("#composeLibrary").onclick=()=>$("#filePicker").click();
+  /* v146: 카메라/보관함은 label이라 탭 한 번에 선택창이 열린다(코드 .click() 없음).
+     돌아오면 작성 입력창으로 포커스를 돌려 키보드를 다시 올린다. */
+  $("#composeCamera").addEventListener("click",()=>{pickerReturnFocus="#composeInput"});
+  $("#composeLibrary").addEventListener("click",()=>{pickerReturnFocus="#composeInput"});
   /* v136: # 버튼 = 기존 태그 선택 바 토글 (직접 입력도 바 안에 있음) */
   {let tagHandledAt=0;
    $("#composeTag").addEventListener("pointerdown",e=>{
@@ -1810,6 +1812,7 @@ async function exportEntryImage(e){
 }
 
 /* + 메뉴 (아래 칸에 바로 쓰기) */
+let pickerReturnFocus=null;
 function closePlusMenu(){
   $("#plusMenu")?.classList.add("hidden");
 }
@@ -1818,27 +1821,39 @@ function openPlusMenu(){
   if(!menu.classList.contains("hidden")){closePlusMenu();return}
   menu.innerHTML=`
     <button type="button" data-plus="tag"><span class="plus-ico">${ICONS.tag}</span><span>태그</span></button>
-    <button type="button" data-plus="library"><span class="plus-ico">${ICONS.photo}</span><span>보관함에서 선택</span></button>
-    <button type="button" data-plus="camera"><span class="plus-ico">${ICONS.camera}</span><span>사진 찍기</span></button>`;
+    <label class="plus-item" for="filePicker" data-plus="library"><span class="plus-ico">${ICONS.photo}</span><span>보관함에서 선택</span></label>
+    <label class="plus-item" for="cameraPicker" data-plus="camera"><span class="plus-ico">${ICONS.camera}</span><span>사진 찍기</span></label>`;
   menu.classList.remove("hidden");
-  /* v137: pointerdown에서는 포커스 이동만 막고(키보드 유지), 실행은 click에서.
-     pointerdown에서 메뉴를 닫아 버튼을 없애면 뒤이은 click이 손가락 아래
-     뒤 글에 떨어져 편집 화면이 열리는 클릭 누수가 생긴다. */
-  menu.addEventListener("pointerdown",e=>e.stopPropagation());
-  menu.addEventListener("click",e=>e.stopPropagation());
+  /* v146: 보관함/사진 찍기는 label이라 탭 한 번에 iOS가 직접 파일 선택창을
+     연다. 예전에는 버튼 click에서 숨긴(display:none) 입력창을 코드로 눌렀는데,
+     iOS Safari가 그 .click()을 무시해 첫 탭에는 키보드만 내려가고 다시 눌러야
+     소스 시트가 떴다. label 항목은 pointerdown/click에서 preventDefault를 하면
+     네이티브 활성화 자체가 막히므로 전파만 막고, 메뉴는 선택창이 열린 뒤
+     (500ms 후)에 닫는다. 태그 버튼은 v137 방식(키보드 유지) 그대로. */
+  if(!menu.dataset.bound){
+    menu.dataset.bound="1";
+    menu.addEventListener("pointerdown",e=>e.stopPropagation());
+    menu.addEventListener("click",e=>e.stopPropagation());
+  }
   menu.querySelectorAll("[data-plus]").forEach(b=>{
-    b.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation()});
-    b.addEventListener("click",e=>{
-      e.preventDefault();e.stopPropagation();
-      closePlusMenu();
-      const act=b.dataset.plus;
-      if(act==="tag"){
+    const act=b.dataset.plus;
+    if(act==="tag"){
+      b.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation()});
+      b.addEventListener("click",e=>{
+        e.preventDefault();e.stopPropagation();
+        closePlusMenu();
         const input=$("#input");
         if(document.activeElement!==input)input.focus({preventScroll:true});
         toggleTagPicker(input,document.querySelector(".composer-row"),autoGrow);
-      }else if(act==="library")$("#filePicker").click();
-      else if(act==="camera")$("#cameraPicker").click();
-    });
+      });
+    }else{
+      b.addEventListener("pointerdown",e=>e.stopPropagation());
+      b.addEventListener("click",e=>{
+        e.stopPropagation();
+        pickerReturnFocus=document.activeElement===$("#input")?"#input":null;
+        setTimeout(closePlusMenu,500);
+      });
+    }
   });
 }
 
@@ -3929,10 +3944,18 @@ function init(){
   $("#fab").onclick=()=>openCompose();
   const bindPicker=(id,handler)=>{
     const el=$(id);
+    const restoreFocus=()=>{
+      if(!pickerReturnFocus)return;
+      const t=$(pickerReturnFocus);pickerReturnFocus=null;
+      if(t)setTimeout(()=>{if(document.activeElement!==t)t.focus({preventScroll:true})},60);
+    };
     el.addEventListener("change",()=>{
       if(el.files&&el.files.length)handler(el.files);
       el.value="";
+      restoreFocus();
     });
+    /* 선택을 취소해도 입력하던 곳으로 포커스를 돌려 키보드를 다시 올린다 */
+    el.addEventListener("cancel",restoreFocus);
   };
   bindPicker("#filePicker",attachFiles);
   bindPicker("#cameraPicker",attachFiles);

@@ -1420,3 +1420,17 @@ body.dark .tag-pick{
 .stack-bubble-row{width:100%;max-width:100%}
 .bubble{min-width:0}
 .time{flex:none}
+
+/* v146: 파일 입력창을 display:none으로 숨기면 iOS Safari가 코드로 누른
+   .click()을 조용히 무시할 수 있어(첫 탭에 키보드만 내려감), 화면에만
+   안 보이게 두고 렌더링은 유지한다. */
+.file-input-hidden{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
+/* v146: + 메뉴 보관함/사진 찍기는 label이라 버튼과 같은 모양으로 */
+.plus-menu .plus-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  padding:7px 9px;font-size:calc(13.5px * var(--font-scale,1));line-height:1.25;
+  border-radius:13px;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.plus-menu .plus-item{position:relative}
+.plus-menu>*+*::before{content:"";position:absolute;top:0;left:49px;right:9px;height:1px;
+  background:color-mix(in srgb,var(--line) 55%,transparent)}
+.plus-menu .plus-item:active{background:var(--pill)}
+label.tool-btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
