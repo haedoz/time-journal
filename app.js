@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v160";
+const APP_VERSION="v163";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -131,7 +131,7 @@ function threadedEntries(){
 }
 const entryById=id=>data.entries.find(e=>e.id===id);
 const extractTags=text=>[...new Set([...String(text).matchAll(/#([^\s#]+)/g)].map(m=>m[1]))];
-/* v151: 답글은 저장할 때 원글 태그가 글 밑에 자동으로 붙는다(입력창엔 안 보임) */
+/* 글에 적힌 태그 목록 */
 const entryTagList=e=>e?[...new Set([...extractTags(e.text||""),...(e.tags||[])])]:[];
 /* 태그 칩: 같은 태그는 항상 같은 색(해시), 태그마다 차분한 다른 색 */
 /* v155: 팔레트 8종 -> 16종. 앞 8종은 그대로라 기존 지정 색이 안 바뀐다. */
@@ -286,6 +286,19 @@ function youtubeId(url){
   }catch{}
   return null;
 }
+/* v163: 일반 사이트 링크도 OG 제목/설명/대표이미지를 보여준다.
+   브라우저 CORS 때문에 직접 HTML을 못 읽는 사이트가 많아 공개 프록시
+   (Microlink → AllOrigins)를 거쳐 메타만 가져오고 기기에 캐시한다.
+   둘 다 실패하면 기존 파비콘+도메인 카드 그대로 둔다. */
+let linkMetaCache={};
+try{linkMetaCache=JSON.parse(localStorage.getItem("shhDiary.linkMeta.v1")||"{}")}catch{}
+const linkFetching=new Set();
+function saveLinkMetaCache(){try{localStorage.setItem("shhDiary.linkMeta.v1",JSON.stringify(linkMetaCache))}catch{}}
+function linkHostPath(url){
+  let host=url,path="";
+  try{const u=new URL(url);host=u.hostname.replace(/^www\./,"");path=(u.pathname!=="/"||u.search)?decodeURIComponent(u.pathname+u.search):""}catch{}
+  return{host,path};
+}
 function linkCardHTML(url){
   const yt=youtubeId(url);
   if(yt){
@@ -294,17 +307,94 @@ function linkCardHTML(url){
       <img class="link-thumb" src="https://i.ytimg.com/vi/${encodeURIComponent(yt)}/hqdefault.jpg" alt="" loading="lazy">
       <span class="link-meta"><span class="link-title">${esc(title||"YouTube 영상")}</span><span class="link-domain">YouTube</span></span></a>`;
   }
-  let host=url,path="";
-  try{const u=new URL(url);host=u.hostname.replace(/^www\./,"");path=(u.pathname!=="/"||u.search)?decodeURIComponent(u.pathname+u.search):""}catch{}
-  return `<a class="link-card" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
-    <span class="link-favicon"><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64" alt="" loading="lazy"></span>
-    <span class="link-meta"><span class="link-title">${esc(host)}</span><span class="link-domain">${esc(path||host)}</span></span></a>`;
+  const{host,path}=linkHostPath(url);
+  const m=linkMetaCache[url];
+  const hasMeta=m&&(m.title||m.desc||m.image);
+  const thumb=hasMeta&&m.image
+    ?`<img class="link-thumb" src="${esc(m.image)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+    :`<span class="link-favicon"><img src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64" alt="" loading="lazy"></span>`;
+  return `<a class="link-card" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-link="${esc(url)}">
+    ${thumb}
+    <span class="link-meta"><span class="link-title">${esc(hasMeta&&m.title?m.title:host)}</span>${hasMeta&&m.desc?`<span class="link-desc">${esc(m.desc)}</span>`:""}<span class="link-domain">${esc(hasMeta&&m.site?m.site:(path||host))}</span></span></a>`;
+}
+function applyLinkMeta(url,m){
+  if(!m)return;
+  document.querySelectorAll(".link-card[data-link]").forEach(card=>{
+    if(card.dataset.link!==url)return;
+    const{host}=linkHostPath(url);
+    const titleEl=card.querySelector(".link-title"),domainEl=card.querySelector(".link-domain"),metaEl=card.querySelector(".link-meta");
+    if(titleEl&&m.title)titleEl.textContent=m.title;
+    if(domainEl)domainEl.textContent=m.site||host;
+    if(metaEl&&m.desc){
+      let descEl=card.querySelector(".link-desc");
+      if(!descEl){descEl=document.createElement("span");descEl.className="link-desc";metaEl.insertBefore(descEl,domainEl||null)}
+      descEl.textContent=m.desc;
+    }
+    if(m.image&&!card.querySelector(".link-thumb")){
+      const img=document.createElement("img");
+      img.className="link-thumb";img.alt="";img.loading="lazy";img.src=m.image;
+      img.onerror=()=>{img.remove()};
+      const fav=card.querySelector(".link-favicon");
+      if(fav)fav.replaceWith(img);else card.prepend(img);
+    }
+  });
+}
+function fetchWithTimeout(u,ms=8000){
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),ms);
+  return fetch(u,{signal:ctl.signal}).finally(()=>clearTimeout(t));
+}
+function cleanMetaText(v,max=300){return String(v||"").replace(/\s+/g," ").trim().slice(0,max)}
+function absHttpUrl(v,base){
+  try{const u=new URL(String(v||""),base);return /^https?:$/.test(u.protocol)?u.href:""}catch{return""}
+}
+async function fetchLinkMeta(url){
+  /* 1) Microlink: OG 메타를 JSON으로 주는 공개 API (CORS 허용) */
+  try{
+    const r=await fetchWithTimeout(`https://api.microlink.io/?url=${encodeURIComponent(url)}`);
+    if(r.ok){
+      const j=await r.json(),d=(j&&j.data)||{};
+      const m={title:cleanMetaText(d.title),desc:cleanMetaText(d.description),
+        image:absHttpUrl(d.image&&d.image.url,url),site:cleanMetaText(d.publisher||"",80)};
+      if(m.title||m.desc||m.image)return m;
+    }
+  }catch{}
+  /* 2) AllOrigins 프록시로 HTML 받아 OG 태그 직접 파싱 */
+  try{
+    const r=await fetchWithTimeout(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,10000);
+    if(r.ok){
+      const html=(await r.text()).slice(0,600000);
+      const doc=new DOMParser().parseFromString(html,"text/html");
+      const meta=(sel)=>{const el=doc.querySelector(sel);return el?el.getAttribute("content")||"":""};
+      const m={
+        title:cleanMetaText(meta('meta[property="og:title"]')||meta('meta[name="twitter:title"]')||(doc.title||"")),
+        desc:cleanMetaText(meta('meta[property="og:description"]')||meta('meta[name="description"]')||meta('meta[name="twitter:description"]')),
+        image:absHttpUrl(meta('meta[property="og:image"]')||meta('meta[name="twitter:image"]'),url),
+        site:cleanMetaText(meta('meta[property="og:site_name"]'),80)
+      };
+      if(m.title||m.desc||m.image)return m;
+    }
+  }catch{}
+  return null;
 }
 /* 유튜브 제목은 oEmbed로 받아 기기에 캐시한다. 실패하면 'YouTube 영상'으로 둔다. */
 let ytTitleCache={};
 try{ytTitleCache=JSON.parse(localStorage.getItem("shhDiary.ytTitles.v1")||"{}")}catch{}
 const ytFetching=new Set();
 function hydrateLinkCards(){
+  document.querySelectorAll(".link-card[data-link]").forEach(card=>{
+    const url=card.dataset.link;if(!url)return;
+    const cached=linkMetaCache[url];
+    if(cached&&(cached.title||cached.desc||cached.image)){applyLinkMeta(url,cached);return}
+    /* 실패 기록이 최근(6시간 이내)이면 프록시를 계속 두드리지 않는다 */
+    if(cached&&cached.failedAt&&Date.now()-cached.failedAt<6*3600*1000)return;
+    if(linkFetching.has(url))return;
+    linkFetching.add(url);
+    fetchLinkMeta(url).then(m=>{
+      if(m){linkMetaCache[url]={...m,at:Date.now()};applyLinkMeta(url,m)}
+      else linkMetaCache[url]={failedAt:Date.now()};
+      saveLinkMetaCache();
+    }).catch(()=>{}).finally(()=>linkFetching.delete(url));
+  });
   document.querySelectorAll(".link-card[data-yt]").forEach(card=>{
     const id=card.dataset.yt,titleEl=card.querySelector(".link-title");
     if(!id||!titleEl)return;
@@ -1240,7 +1330,7 @@ function openLightbox(entry,startIndex=0){
   box.addEventListener("pointercancel",endPointer);
   show(idx);
 }
-function bindEntryRows(root){
+function bindEntryRows(root,onTap=null){
   root.querySelectorAll(".entry-row").forEach(row=>{
     if(row.dataset.bound)return;row.dataset.bound="1";
     const id=row.dataset.id;let timer=null,long=false,downX=0,downY=0;
@@ -1256,6 +1346,8 @@ function bindEntryRows(root){
       if(cell){openLightbox(entry,Number(cell.dataset.mediaIndex)||0);return}
       if(e.target.closest("a,audio,.audio-player"))return; /* 링크·음성 재생은 그쪽으로 */
       if(entry.secret&&!entry._revealed){revealSecret(entry);return}
+      /* v162: 검색에서는 탭 = 미리보기 펼치기/전체 보기. 편집은 길게 누르기 메뉴로만. */
+      if(onTap){onTap(entry);return}
       /* 게시물 클릭 = 바로 편집. 하단 입력창에 포커스가 있어도 거기에 싣지 않고
          항상 전체 화면 편집 시트로 연다. */
       closePages();
@@ -1302,14 +1394,8 @@ function renderAttachBar(){
 function autoGrow(){const t=$("#input");const text=editorText(t);const has=!!text.trim()||pendingMedia.length>0||pendingTags.length>0;$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has);const multi=text.includes("\n")||t.scrollHeight>48;document.querySelector(".composer-row")?.classList.toggle("multiline",multi);queueKbSync()}
 function addEntry(text,media=[],opts={}){
   const now=new Date().toISOString();
-  let body=text.trim();
-  /* v151: 답글이면 원글 태그를 저장 시점에 글 밑에 붙인다.
-     입력창에는 태그 알약이 보이지 않고, 이미 단 태그는 중복하지 않는다. */
-  if(replyTo){
-    const present=new Set(extractTags(body));
-    const inherit=entryTagList(replyTo).filter(tag=>!present.has(tag));
-    if(inherit.length)body=(body?body+"\n":"")+inherit.map(tag=>"#"+tag).join(" ");
-  }
+  const body=text.trim();
+  /* v161: 답글에 원글 태그를 붙이지 않는다. 검색에서 원글과 함께 따라 나온다. */
   const e={id:uid(),text:body,media,tags:extractTags(body),secret:false,replyTo:replyTo?replyTo.id:null,createdAt:opts.createdAt||now,updatedAt:now};
   data.entries.push(e);replyTo=null;renderReplyBar();markDirty();renderHome();return e;
 }
@@ -1615,7 +1701,7 @@ function openCompose(opts={}){
   const tagEl=$("#composeTags");
   const split=splitComposeText(opts.entry?normalizeComposeText(opts.entry.text||""):"");
   setEditor(input,split.body);
-  /* v151: 답글 원글 태그는 태그 줄에 미리 붙이지 않는다(저장할 때 자동) */
+  /* v161: 답글에 원글 태그를 붙이지 않는다 */
   const initialTags=opts.entry?split.tags:[];
   tagEl.innerHTML=initialTags.map(t=>tagChipHTML(t,true)).join("\u00a0")+(initialTags.length?"\u00a0":"");
   syncComposeTagArea();
@@ -2504,6 +2590,8 @@ function saveRecentSearch(q){
 }
 let selectedSearchTags=new Set();
 let searchShowAll=false;
+let searchExpandedThreads=new Set();
+let lastSearchKey="";
 function renderSearch(query="",show=true){
   searchShowAll=false;
   const page=show?showPage("searchPage"):$("#searchPage");
@@ -2522,6 +2610,8 @@ function renderSearch(query="",show=true){
   const run=q=>{
     const body=$("#searchBody",page),tagsBox=$("#searchTags",page);
     q=q.trim();
+    const searchKey=q+"|"+[...selectedSearchTags].sort().join(",")+"|"+searchShowAll;
+    if(searchKey!==lastSearchKey){lastSearchKey=searchKey;searchExpandedThreads=new Set()}
     /* 태그 칩은 검색 중에도 상단에 고정 */
     const tagCount=new Map();
     data.entries.forEach(e=>(e.tags||[]).forEach(t=>tagCount.set(t,(tagCount.get(t)||0)+1)));
@@ -2567,13 +2657,43 @@ function renderSearch(query="",show=true){
         if(isTag)return et.some(t=>t.includes(needle));
         return (e.text||"").toLowerCase().includes(needle)||et.some(t=>t.includes(needle));
       });
+      /* v161: 원글이 검색되면 답글도 따라 나오되, 검색에 안 걸린 답글은
+         미리보기로 접어 두고 누르면 전체가 보인다. */
+      const hitIds=new Set(hits.map(e=>e.id));
+      const childrenOf=new Map();
+      data.entries.forEach(e=>{if(e.replyTo&&entryById(e.replyTo)){if(!childrenOf.has(e.replyTo))childrenOf.set(e.replyTo,[]);childrenOf.get(e.replyTo).push(e)}});
+      const rootOf=e=>{let cur=e,guard=0;while(cur.replyTo&&entryById(cur.replyTo)&&guard++<50)cur=entryById(cur.replyTo);return cur};
+      const descendants=root=>{const out=[],seen=new Set([root.id]);const walk=e=>{(childrenOf.get(e.id)||[]).slice().sort(byCreatedAsc).forEach(c=>{if(seen.has(c.id))return;seen.add(c.id);out.push(c);walk(c)})};walk(root);return out};
+      const groups=[],groupSeen=new Set();
+      hits.forEach(e=>{const r=rootOf(e);if(!groupSeen.has(r.id)){groupSeen.add(r.id);groups.push(r)}});
+      const previewText=e=>e.secret?"비밀 일기":((e.text||"").replace(/#[^\s#]+/g,"").trim()||(e.media&&e.media.length?"사진":""));
       let html="",lastKey="";
-      hits.forEach(e=>{
-        const k=dateKey(e.createdAt);
+      groups.forEach(root=>{
+        const k=dateKey(root.createdAt);
         if(k!==lastKey){html+=`<div class="result-date">${fmtDayLabel(k)}</div>`;lastKey=k}
-        html+=entryHTML(e,{depth:e.replyTo&&entryById(e.replyTo)?1:0});
+        const replies=descendants(root);
+        const matchedReplies=replies.filter(e=>hitIds.has(e.id));
+        const otherReplies=replies.filter(e=>!hitIds.has(e.id));
+        const expanded=searchExpandedThreads.has(root.id);
+        if(hitIds.has(root.id)||searchShowAll||expanded)html+=entryHTML(root,{depth:0});
+        else html+=`<button class="thread-context" type="button" data-expand-thread="${root.id}"><span class="thread-context-label">원글</span><span class="thread-context-text">${esc(previewText(root).slice(0,60))}</span></button>`;
+        matchedReplies.forEach(e=>{html+=entryHTML(e,{depth:1,lineAbove:true})});
+        if(otherReplies.length){
+          if(expanded){
+            otherReplies.forEach(e=>{html+=entryHTML(e,{depth:1,lineAbove:true})});
+            html+=`<button class="thread-preview" type="button" data-expand-thread="${root.id}">답글 접기</button>`;
+          }else{
+            const snippets=otherReplies.slice(0,2).map(e=>esc(previewText(e).slice(0,40))).filter(Boolean).join(" · ");
+            html+=`<button class="thread-preview" type="button" data-expand-thread="${root.id}"><span class="thread-preview-count">답글 ${otherReplies.length}개</span>${snippets?`<span class="thread-preview-text">${snippets}</span>`:""}<span class="thread-preview-more">전체 보기</span></button>`;
+          }
+        }
       });
       body.innerHTML=`<div class="search-results">${hits.length?html:'<div class="empty">검색 결과가 없어.</div>'}</div>`;
+      body.querySelectorAll("[data-expand-thread]").forEach(b=>b.onclick=()=>{
+        const id=b.dataset.expandThread;
+        if(searchExpandedThreads.has(id))searchExpandedThreads.delete(id);else searchExpandedThreads.add(id);
+        run(input.value);
+      });
     }
     body.querySelectorAll("[data-recent]").forEach(b=>b.onclick=()=>{
       searchShowAll=false;input.value=b.dataset.recent;run(input.value);
@@ -2582,7 +2702,14 @@ function renderSearch(query="",show=true){
       store.set(LS.recent,JSON.stringify(recentSearches().filter(x=>x!==b.dataset.delRecent)));
       run(input.value);
     });
-    bindEntryRows(body);
+    /* v162: 검색 결과 탭은 편집이 아니라 그 묶음 펼치기/접기. 편집은 길게 누르기. */
+    bindEntryRows(body,entry=>{
+      let root=entry,guard=0;
+      while(root.replyTo&&entryById(root.replyTo)&&guard++<50)root=entryById(root.replyTo);
+      if(searchExpandedThreads.has(root.id))searchExpandedThreads.delete(root.id);
+      else searchExpandedThreads.add(root.id);
+      run(input.value);
+    });
   };
   let timer;
   input.addEventListener("input",()=>{searchShowAll=false;clearTimeout(timer);timer=setTimeout(()=>run(input.value),180)});

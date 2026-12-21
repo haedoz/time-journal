@@ -1015,11 +1015,12 @@ img,video{max-width:100%}
 /* 링크 미리보기 카드 */
 .link-card{display:flex;align-items:stretch;gap:0;margin-top:8px;background:color-mix(in srgb,var(--bg) 72%,var(--card));border-radius:14px;overflow:hidden;text-decoration:none;color:var(--ink);white-space:normal;max-width:100%}
 .link-card:active{opacity:.75}
-.link-thumb{width:104px;flex:none;object-fit:cover;display:block}
+.link-thumb{width:104px;min-height:76px;flex:none;object-fit:cover;display:block}
 .link-favicon{width:64px;flex:none;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 55%,var(--card))}
 .link-favicon img{width:28px;height:28px;display:block}
-.link-meta{display:flex;flex-direction:column;justify-content:center;gap:3px;padding:10px 13px;min-width:0}
+.link-meta{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:10px 13px;min-width:0}
 .link-title{font-weight:600;font-size:calc(13.5px * var(--font-scale,1));line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.link-desc{color:var(--muted);font-size:calc(12.5px * var(--font-scale,1));line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 .link-domain{color:var(--muted);font-size:calc(12px * var(--font-scale,1));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .entry-row{cursor:pointer}
 .entry-row .collage-cell{cursor:zoom-in}
@@ -1461,3 +1462,10 @@ label.tool-btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .audio-wave i{width:3px;border-radius:2px;background:color-mix(in srgb,var(--muted) 38%,transparent);flex:none}
 .audio-wave i.on{background:var(--accent)}
 .audio-dur{flex:none;font-size:calc(12px * var(--font-scale,1));color:var(--muted);font-variant-numeric:tabular-nums;min-width:30px;text-align:right}
+
+/* v161: 검색 답글 미리보기 */
+.thread-preview,.thread-context{display:flex;align-items:center;gap:8px;width:calc(100% - 24px);margin-left:24px;text-align:left;background:var(--card);border:0;border-radius:14px;padding:9px 12px;color:var(--muted);font-size:calc(13px * var(--font-scale,1));cursor:pointer}
+.thread-preview-count,.thread-context-label{flex:none;font-weight:600;color:var(--ink)}
+.thread-preview-text,.thread-context-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thread-preview-more{flex:none;color:var(--accent)}
+.thread-context{width:100%;margin-left:0}
