@@ -1398,3 +1398,12 @@ body.dark .tag-pick{
 .bubble-tag-row{display:flex;flex-wrap:wrap;gap:3px 2px;width:max-content;max-width:100%;margin-top:5px}
 .bubble-tag-row.only{margin-top:0}
 .bubble-tag-row .tag-pill{margin:0;flex:none}
+
+/* v143: 태그 직접 입력 팝업 */
+.tag-input-sheet .confirm-msg{margin-bottom:12px}
+.tag-input-row{display:flex;align-items:center;gap:2px;background:var(--pill);
+  border:1px solid var(--line);border-radius:14px;padding:0 14px;margin-bottom:14px}
+.tag-input-row span{color:var(--muted);font-size:16px;font-weight:600}
+.tag-input-row input{flex:1;min-width:0;border:0;background:none;outline:none;
+  color:inherit;font:inherit;font-size:16px;padding:12px 2px}
+.tag-input-row:focus-within{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}

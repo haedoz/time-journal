@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v141";
+const APP_VERSION="v143";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -281,13 +281,16 @@ function placeCaretAfter(node){
   r.setStartAfter(node);r.collapse(true);sel.removeAllRanges();sel.addRange(r);
 }
 function insertAtCursor(el,text){
-  el.focus();
+  /* v142: 태그 직접 입력(#)도 항상 맨 뒤에 — 먼저 고른 태그가 앞,
+     나중에 고른/입력한 태그가 뒤에 붙는다. (focus 시 커서가 맨 앞으로
+     돌아가 순서가 뒤집히던 문제) */
+  try{el.focus({preventScroll:true})}catch{el.focus()}
   const sel=getSelection();
-  if(!sel.rangeCount||!el.contains(sel.anchorNode)){
-    const r=document.createRange();r.selectNodeContents(el);r.collapse(false);
-    sel.removeAllRanges();sel.addRange(r);
-  }
-  document.execCommand("insertText",false,text);
+  const r=document.createRange();r.selectNodeContents(el);r.collapse(false);
+  sel.removeAllRanges();sel.addRange(r);
+  const cur=editorText(el);
+  const prefix=(cur&&!/[\s]$/.test(cur))?" ":"";
+  document.execCommand("insertText",false,prefix+text);
   el.dispatchEvent(new Event("input",{bubbles:true}));
 }
 function convertTagBeforeCaret(el,trailingSpace){
@@ -362,12 +365,12 @@ function tagsForPicker(){
   return[...m.values()].sort((a,b)=>b.count-a.count||b.last-a.last||a.tag.localeCompare(b.tag,"ko"));
 }
 function insertTagChip(el,tag){
+  /* v142: 커서 위치와 무관하게 항상 맨 뒤에 붙인다 — 먼저 선택한
+     태그가 앞, 나중에 선택한 태그가 뒤. */
   try{el.focus({preventScroll:true})}catch{el.focus()}
   const sel=getSelection();
-  if(!sel.rangeCount||!el.contains(sel.anchorNode)){
-    const r=document.createRange();r.selectNodeContents(el);r.collapse(false);
-    sel.removeAllRanges();sel.addRange(r);
-  }
+  const r=document.createRange();r.selectNodeContents(el);r.collapse(false);
+  sel.removeAllRanges();sel.addRange(r);
   const range=sel.getRangeAt(0);
   range.deleteContents();
   /* 앞 글자와 붙어 있으면 한 칸 띄운다 */
@@ -420,10 +423,8 @@ function renderTagPicker(){
       e.preventDefault();e.stopPropagation();
       if(b.hasAttribute("data-pick-close")){closeTagPicker();return}
       if(b.hasAttribute("data-pick-new")){
-        const cb=tagPickerTarget&&tagPickerTarget.onChange;
-        closeTagPicker();
-        insertAtCursor(el,"#");
-        if(cb)cb();
+        /* v143: 인라인 # 대신 팝업으로 입력받아 추가한다 */
+        openTagInputPopup(el,tagPickerTarget&&tagPickerTarget.onChange);
         return;
       }
       const tag=b.dataset.pickTag;
@@ -443,6 +444,42 @@ function toggleTagPicker(el,insertBefore,onChange){
   tagPickerEl=bar;tagPickerTarget={el,onChange};
   renderTagPicker();
   queueKbSync();
+}
+/* v143: 태그 직접 입력 팝업 — 본문에 #를 끼워 넣지 않고,
+   팝업에서 입력 후 '추가'를 누르면 맨 뒤에 알약으로 붙는다.
+   공백/쉼표로 여러 개를 한 번에 넣을 수도 있다. */
+function openTagInputPopup(el,onChange){
+  const body=openSheet(`
+    <h2 class="confirm-msg">태그 추가</h2>
+    <label class="tag-input-row"><span aria-hidden="true">#</span><input id="tagInputField" type="text" placeholder="태그 이름" autocomplete="off" autocapitalize="off" enterkeyhint="done"></label>
+    <div class="confirm-actions">
+      <button class="ghost-btn" id="tagInputNo" type="button">취소</button>
+      <button class="primary-btn" id="tagInputYes" type="button">추가</button>
+    </div>`,{center:true});
+  body.classList.add("confirm-sheet","tag-input-sheet");
+  const field=$("#tagInputField",body);
+  const refocus=()=>{try{el.focus({preventScroll:true})}catch{el.focus()}};
+  const cancel=()=>{closeSheet();refocus()};
+  /* 바깥 탭으로 닫을 때도 입력하던 곳으로 포커스를 돌려준다 */
+  const wrap=$("#sheet");
+  wrap.onclick=e=>{if(e.target===wrap)cancel()};
+  const submit=()=>{
+    const tags=[...new Set(field.value.split(/[\s#,]+/).map(t=>t.trim()).filter(Boolean))];
+    if(!tags.length){field.focus();return}
+    const present=new Set(extractTags(editorText(el)));
+    const fresh=tags.filter(t=>!present.has(t));
+    closeSheet();
+    if(!fresh.length){toast("이미 있는 태그야.");refocus();return}
+    fresh.forEach(t=>insertTagChip(el,t));
+    if(onChange)onChange();
+    if(tagPickerEl&&tagPickerTarget&&tagPickerTarget.el===el)renderTagPicker();
+  };
+  $("#tagInputNo",body).onclick=cancel;
+  $("#tagInputYes",body).onclick=submit;
+  field.addEventListener("keydown",e=>{
+    if(e.key==="Enter"&&!e.isComposing){e.preventDefault();submit()}
+  });
+  field.focus();
 }
 
 /* 꾸미기 테마: 배경·카드·글자 색은 기본(연회색/다크 회색)으로 모든 테마 공통 고정.
