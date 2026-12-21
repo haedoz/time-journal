@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v159";
+const APP_VERSION="v160";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -902,6 +902,78 @@ async function migrateAndHydrateMedia(){
   if(!appLocked){renderHome(false);refreshOpenPages()}
 }
 
+/* v160: 이미지 디코딩/형식 판별/깨진 사진 복구 */
+async function decodeImageBlob(blob){
+  if(window.createImageBitmap){try{return await createImageBitmap(blob)}catch{}}
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(blob);const img=new Image();
+    img.onload=()=>{URL.revokeObjectURL(url);resolve(img)};
+    img.onerror=e=>{URL.revokeObjectURL(url);reject(e)};
+    img.src=url;
+  });
+}
+async function sniffImageMime(blob){
+  try{
+    const b=new Uint8Array(await blob.slice(0,16).arrayBuffer());
+    if(b[0]===0xFF&&b[1]===0xD8)return"image/jpeg";
+    if(b[0]===0x89&&b[1]===0x50)return"image/png";
+    if(b[0]===0x47&&b[1]===0x49)return"image/gif";
+    if(b[0]===0x52&&b[8]===0x57)return"image/webp";
+    const brand=String.fromCharCode(...b.slice(4,12));
+    if(brand.includes("ftyp")&&(brand.includes("hei")||brand.includes("mif")))return"image/heic";
+  }catch{}
+  return"";
+}
+function findMediaById(id){
+  for(const e of data.entries||[]){const m=(e.media||[]).find(x=>x.id===id);if(m)return m}
+  return (typeof pendingMedia!=="undefined"?pendingMedia:[]).find(x=>x.id===id)||null;
+}
+const mediaRepairTried=new Set();
+/* 깨진 사진 복구: 동기화 레포에서 다시 받아 디코딩→JPEG 재인코딩해 저장.
+   레포 복사본이 없으면 기기 본문으로 같은 시도를 한다. */
+async function repairMediaImage(m){
+  if(!m||m.type==="video"||m.type==="audio"||mediaRepairTried.has(m.id))return;
+  mediaRepairTried.add(m.id);
+  let blob=null;
+  if(m.path&&typeof isConfigured==="function"&&isConfigured()){
+    try{
+      const res=await githubRequest(m.path);
+      if(res&&(res.content||res.sha)){
+        const bytes=res.content?b64ToBytes(res.content):await githubBlobBytes(res.sha);
+        blob=new Blob([bytes],{type:m.mime||"application/octet-stream"});
+      }
+    }catch(err){console.warn(err)}
+  }
+  if(!blob)blob=await mediaBlob(m).catch(()=>null);
+  if(!blob||!blob.size)return;
+  const sniffed=await sniffImageMime(blob);
+  try{
+    const bmp=await decodeImageBlob(blob);
+    const scale=Math.min(1,1400/Math.max(bmp.width,bmp.height));
+    const c=document.createElement("canvas");c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));
+    const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bmp,0,0,c.width,c.height);
+    if(bmp.close)bmp.close();
+    const jpeg=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));
+    if(!jpeg)return;
+    await storeMediaBody(m,jpeg);
+    m.mime="image/jpeg";m.name=String(m.name||"사진").replace(/\.[^.]+$/,"")+".jpg";
+    if(m.path){m.path="";markDirty()}else saveLocal();
+  }catch(err){
+    /* 디코딩 불가: mime만 잘못 적힌 경우를 위해 실제 형식으로 다시 저장해 본다 */
+    if(sniffed&&sniffed!==blob.type&&sniffed!=="image/heic"){
+      await storeMediaBody(m,new Blob([blob],{type:sniffed})).catch(()=>{});
+      m.mime=sniffed;saveLocal();
+    }else{console.warn("사진 복구 실패",m.name,err);return}
+  }
+  if(!appLocked){renderHome(false);refreshOpenPages();if(typeof composeState!=="undefined"&&composeState)renderComposeMedia()}
+}
+document.addEventListener("error",e=>{
+  const img=e.target;
+  if(img instanceof HTMLImageElement&&img.dataset.mediaId){
+    const m=findMediaById(img.dataset.mediaId);
+    if(m)repairMediaImage(m);
+  }
+},true);
 function mediaSrc(m){return m.dataUrl||mediaURLCache.get(m.id)||""}
 /* 동영상 썸네일: 첫 프레임(0.1초 지점)을 캔버스로 뽑아 poster(dataUrl)로 저장한다.
    iOS는 preload만으로는 프레임을 안 그려 흰 바탕+재생 버튼만 보이는 경우가 있어,
@@ -959,7 +1031,7 @@ function collageCellHTML(m,i,extra){
   }
   else if(!src){ensureMediaLoaded(m);inner=`<div class="media-loading">불러오는 중…</div>`}
   else if(m.type==="video"){ensureVideoPoster(m);inner=`<video src="${src}#t=0.1" muted playsinline preload="metadata"></video><span class="play-badge" aria-hidden="true">▶</span>`}
-  else inner=`<img src="${src}" alt="일기 사진" loading="lazy">`;
+  else inner=`<img src="${src}" alt="일기 사진" loading="lazy" data-media-id="${m.id}">`;
   const more=extra?`<span class="collage-more">${extra}개 더</span>`:"";
   return `<div class="collage-cell" data-media-index="${i}" role="button" aria-label="${m.type==="video"?"동영상":"사진"} 크게 보기">${inner}${more}</div>`;
 }
@@ -1112,7 +1184,7 @@ function openLightbox(entry,startIndex=0){
     if(!src){hydrateMedia(m).then(u=>{if(u&&box.isConnected)show(idx);else if(m.path)fetchMedia(m).then(()=>{if(box.isConnected)show(idx)})});stage.innerHTML=`<div class="lightbox-loading">불러오는 중…</div>`;return}
     stage.innerHTML=m.type==="video"
       ?`<video src="${src}"${m.poster?` poster="${m.poster}"`:""} controls autoplay playsinline></video>`
-      :`<img src="${src}" alt="일기 사진 크게 보기" draggable="false">`;
+      :`<img src="${src}" alt="일기 사진 크게 보기" draggable="false" data-media-id="${m.id}">`;
   }
   function onKey(e){
     if(e.key==="Escape")close();
@@ -1282,10 +1354,19 @@ function fileToMedia(file){
       r.readAsDataURL(file);
       return;
     }
-    if(file.size<900000){const r=new FileReader();r.onload=()=>resolve({id:uid(),type:"image",mime:file.type,name:file.name,dataUrl:r.result});r.onerror=reject;r.readAsDataURL(file);return}
-    const img=new Image();const url=URL.createObjectURL(file);
-    img.onload=()=>{const scale=Math.min(1,1400/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve({id:uid(),type:"image",mime:"image/jpeg",name:file.name,dataUrl:c.toDataURL("image/jpeg",.82)})};
-    img.onerror=reject;img.src=url;
+    /* v160: 작은 사진도 원본 그대로 저장하지 않는다. HEIC 등 브라우저가
+       못 그리는 형식이 그대로 들어가면 깨진 사진(물음표)이 된다.
+       디코딩으로 검증하고, 안전한 형식(jpeg/png/gif/webp)이 아니면 JPEG로 변환.
+       디코딩 자체가 안 되면 저장하지 않고 실패로 알린다. */
+    decodeImageBlob(file).then(bmp=>{
+      const safe=["image/jpeg","image/png","image/gif","image/webp"].includes(file.type);
+      if(safe&&file.size<900000){const r=new FileReader();r.onload=()=>resolve({id:uid(),type:"image",mime:file.type,name:file.name,dataUrl:r.result});r.onerror=reject;r.readAsDataURL(file);return}
+      const scale=Math.min(1,1400/Math.max(bmp.width,bmp.height));
+      const c=document.createElement("canvas");c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));
+      const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bmp,0,0,c.width,c.height);
+      if(bmp.close)bmp.close();
+      resolve({id:uid(),type:"image",mime:"image/jpeg",name:file.name.replace(/\.[^.]+$/,"")+".jpg",dataUrl:c.toDataURL("image/jpeg",.85)});
+    }).catch(reject);
   });
 }
 
@@ -1385,7 +1466,8 @@ async function finishRecording(){
 async function attachFiles(files){
   const list=[...files];if(!list.length)return;
   toast("첨부하는 중…");
-  const media=[];for(const f of list){try{media.push(await fileToMedia(f))}catch{}}
+  const media=[];let failed=0;for(const f of list){try{media.push(await fileToMedia(f))}catch{failed++}}
+  if(failed)toast("읽을 수 없는 사진 "+failed+"장은 건너뛰었어.");
   if(!media.length)return;
   for(const m of media)await storeMediaBody(m);
   if(composeState){composeState.media.push(...media);renderComposeMedia();updateComposeSend()}
