@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v154";
+const APP_VERSION="v156";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -83,7 +83,7 @@ function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.i
       st.customFonts=fonts;
       if(st.fontFamily==="custom"){const sel=legacy?fonts.find(f=>(legacy.path&&f.path===legacy.path)||(f.name===legacy.name&&f.updatedAt===legacy.updatedAt)):fonts[0];st.fontFamily=sel?sel.id:"default"}
       if(st.fontFamily!=="default"&&!fonts.some(f=>f.id===st.fontFamily))st.fontFamily="default";
-      st.customFont=fonts.find(f=>f.id===st.fontFamily)||null;}st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<8)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(st.design==="thread")st.design="timeline";if(!["chat","card","timeline"].includes(st.design))st.design="chat";st.dark={off:"light",device:"system",always:"dark"}[st.dark]||st.dark;if(!["light","dark","system"].includes(st.dark))st.dark="light";return st})()}}
+      st.customFont=fonts.find(f=>f.id===st.fontFamily)||null;}st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<17)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(st.design==="thread")st.design="timeline";if(!["chat","card","timeline"].includes(st.design))st.design="chat";st.dark={off:"light",device:"system",always:"dark"}[st.dark]||st.dark;if(!["light","dark","system"].includes(st.dark))st.dark="light";return st})()}}
 function localDataPayload(){
   const st=data.settings||{};
   const fonts=Array.isArray(st.customFonts)?st.customFonts:[];
@@ -134,8 +134,9 @@ const extractTags=text=>[...new Set([...String(text).matchAll(/#([^\s#]+)/g)].ma
 /* v151: 답글은 저장할 때 원글 태그가 글 밑에 자동으로 붙는다(입력창엔 안 보임) */
 const entryTagList=e=>e?[...new Set([...extractTags(e.text||""),...(e.tags||[])])]:[];
 /* 태그 칩: 같은 태그는 항상 같은 색(해시), 태그마다 차분한 다른 색 */
-const TAG_PALETTE=[["#f6e3e0","#9a5a52"],["#f3ead9","#8a6d3b"],["#e4efdf","#5c7a52"],["#dde9f2","#52748f"],["#e6e1f2","#6d5f96"],["#f2e2ec","#96587a"],["#dff0ee","#4f7d78"],["#ece7dd","#77694f"]];
-const TAG_COLOR_NAMES=["장미","황토","세이지","하늘","라벤더","핑크","민트","모래"];
+/* v155: 팔레트 8종 -> 16종. 앞 8종은 그대로라 기존 지정 색이 안 바뀐다. */
+const TAG_PALETTE=[["#f6e3e0","#9a5a52"],["#f3ead9","#8a6d3b"],["#e4efdf","#5c7a52"],["#dde9f2","#52748f"],["#e6e1f2","#6d5f96"],["#f2e2ec","#96587a"],["#dff0ee","#4f7d78"],["#ece7dd","#77694f"],["#fde8d7","#a05c2c"],["#fdf3c9","#8f7414"],["#e3f2e1","#4e7d46"],["#d8f0e8","#3f7d66"],["#dbeafe","#3d6396"],["#e9e4fb","#6555a3"],["#fbe3f1","#9c4a7c"],["#e8e8ea","#5c5c62"],["#3a3a3e","#f2f2f4"]];
+const TAG_COLOR_NAMES=["장미","황토","세이지","하늘","라벤더","핑크","민트","모래","살구","레몬","연두","청록","파랑","보라","자홍","회색","검정"];
 function tagColorIndex(tag){const custom=settings().tagColors&&settings().tagColors[tag];if(Number.isInteger(custom)&&TAG_PALETTE[custom])return custom;let h=0;for(const c of String(tag))h=(h*31+c.codePointAt(0))>>>0;return h%TAG_PALETTE.length}
 function tagColor(tag){return TAG_PALETTE[tagColorIndex(tag)]}
 function allTagsWithCount(){const m=new Map();data.entries.forEach(e=>{const tags=new Set([...(e.tags||[]),...extractTags(e.text||"")]);tags.forEach(t=>m.set(t,(m.get(t)||0)+1))});return[...m.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"ko"))}
@@ -175,6 +176,66 @@ function openTagColorsSheet(){
       </button>`}).join("")}
     </div>`:'<div class="empty">아직 태그가 없어. 일기에 #태그를 쓰면 여기에서 색을 정할 수 있어.</div>'}`);
   body.querySelectorAll("[data-tag-color-row]").forEach(b=>b.onclick=()=>openTagColorSheet(b.dataset.tagColorRow,{backToList:true}));
+}
+/* v155: 설정에서 태그 이름 수정 — 모든 글의 그 태그를 일괄 변경.
+   본문 속 #태그와 tags 배열 모두 바꾸고, 지정해 둔 색상은 새 이름으로 옮긴다. */
+function renameTag(oldTag,newTag){
+  const escRe=t=>String(t).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  const re=new RegExp("#"+escRe(oldTag)+"(?=[\\s#]|$)","g");
+  let changed=0;
+  data.entries.forEach(e=>{
+    let touched=false;
+    if(typeof e.text==="string"&&re.test(e.text)){e.text=e.text.replace(re,"#"+newTag);touched=true}
+    re.lastIndex=0;
+    if(Array.isArray(e.tags)&&e.tags.includes(oldTag)){e.tags=[...new Set(e.tags.map(t=>t===oldTag?newTag:t))];touched=true}
+    if(touched){e.updatedAt=new Date().toISOString();changed++}
+  });
+  const tagColors={...(settings().tagColors||{})};
+  if(Object.prototype.hasOwnProperty.call(tagColors,oldTag)){
+    if(!Object.prototype.hasOwnProperty.call(tagColors,newTag))tagColors[newTag]=tagColors[oldTag];
+    delete tagColors[oldTag];
+    settings().tagColors=tagColors;
+  }
+  if(typeof pendingTags!=="undefined")pendingTags=[...new Set(pendingTags.map(t=>t===oldTag?newTag:t))];
+  markDirty();renderHome(false);refreshOpenPages();
+  if(!$("#settingsPage").classList.contains("hidden"))renderSettings(false);
+  return changed;
+}
+function openTagRenamePopup(tag){
+  const body=openSheet(`
+    <h2 class="confirm-msg">태그 이름 수정</h2>
+    <label class="tag-input-row"><span aria-hidden="true">#</span><input id="tagRenameField" type="text" value="${esc(tag)}" autocomplete="off" autocapitalize="off" enterkeyhint="done"></label>
+    <div class="confirm-actions">
+      <button class="ghost-btn" id="tagRenameNo" type="button">취소</button>
+      <button class="primary-btn" id="tagRenameYes" type="button">바꾸기</button>
+    </div>`,{center:true});
+  body.classList.add("confirm-sheet","tag-input-sheet");
+  const field=$("#tagRenameField",body);
+  const submit=()=>{
+    const name=field.value.trim().replace(/^#+/,"");
+    if(!name||/[\s#,]/.test(name)){toast("공백 없이 한 단어로 써줘.");field.focus();return}
+    if(name===tag){openTagRenameSheet();return}
+    const exists=allTagsWithCount().some(([t])=>t===name);
+    const doRename=()=>{const n=renameTag(tag,name);toast(`#${tag} → #${name} · ${n}개 글 바꿨어.`);openTagRenameSheet()};
+    if(exists)confirmSheet(`#${name} 태그가 이미 있어. 하나로 합칠까?`,doRename,{confirmText:"합치기",danger:false});
+    else doRename();
+  };
+  $("#tagRenameNo",body).onclick=()=>openTagRenameSheet();
+  $("#tagRenameYes",body).onclick=submit;
+  field.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();submit()}});
+  field.focus();field.select();
+}
+function openTagRenameSheet(){
+  const tags=allTagsWithCount();
+  const body=openSheet(`<h2>태그 이름 수정</h2>
+    ${tags.length?`<div class="group" style="padding:2px 17px">
+      ${tags.map(([t,n])=>{const[bg,fg]=tagColor(t);return`<button class="row" type="button" data-tag-rename-row="${esc(t)}">
+        <span class="tag-color-dot" style="background:${bg};color:${fg}">#</span>
+        <span class="grow" style="color:${fg};font-weight:400">#${esc(t)}<span class="sub">${n}개 글</span></span>
+        <span class="chev">›</span>
+      </button>`}).join("")}
+    </div><p class="note" style="text-align:center;margin:12px 0 2px">이름을 바꾸면 모든 글에서 한꺼번에 바뀌어.</p>`:'<div class="empty">아직 태그가 없어.</div>'}`);
+  body.querySelectorAll("[data-tag-rename-row]").forEach(b=>b.onclick=()=>openTagRenamePopup(b.dataset.tagRenameRow));
 }
 function tagChipHTML(tag,removable=false){const[bg,fg]=tagColor(tag);return `<span class="tag-pill" data-tag="${esc(tag)}" contenteditable="false" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(tag)}${removable?'<button type="button" class="tag-x" aria-label="태그 삭제">×</button>':""}</span>`}
 /* 본문 속 #태그를 칩으로 한 번만 표시 (아래 태그 줄 중복 제거) */
@@ -3546,6 +3607,11 @@ function renderSettings(show=true){
         <span class="grow">태그 색상<span class="sub">태그 ${allTagsWithCount().length}개</span></span>
         <span class="chev">›</span>
       </button>
+      <button class="row" type="button" id="setTagRename">
+        <span class="row-ic">${ICONS.tag}</span>
+        <span class="grow">태그 이름 수정<span class="sub">모든 글에서 한꺼번에 변경</span></span>
+        <span class="chev">›</span>
+      </button>
     </div>
 
     <div class="group-label">라이트모드/다크모드</div>
@@ -3687,6 +3753,7 @@ function renderSettings(show=true){
   $("#setTheme",page).onclick=openThemeSheet;
   $("#setProfile",page).onclick=openProfileSheet;
   $("#setTagColors",page).onclick=openTagColorsSheet;
+  $("#setTagRename",page).onclick=openTagRenameSheet;
   page.querySelectorAll("[data-dark]").forEach(b=>b.onclick=()=>updateSettings({dark:b.dataset.dark}));
   page.querySelectorAll("[data-design]").forEach(b=>b.onclick=()=>updateSettings({design:b.dataset.design}));
   $("#setReplyLine",page).onclick=()=>updateSettings({replyLine:!settings().replyLine});
