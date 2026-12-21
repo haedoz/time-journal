@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v172";
+const APP_VERSION="v173";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -2738,8 +2738,9 @@ function renderSearch(query="",show=true){
         if(isTag)return et.some(t=>t.includes(needle));
         return (e.text||"").toLowerCase().includes(needle)||et.some(t=>t.includes(needle));
       });
-      /* v170: 답글은 검색에 걸렸든 아니든 한 줄씩 미리보기로만 보인다.
-         글(원글·답글 미리보기)을 누르면 달력의 그 글 위치로 이동한다. */
+      /* v173: 답글은 한 줄씩 다 보여주지 않는다. "댓글 N개" 표시 밑에
+         미리보기 하나만 붙인다(검색에 걸린 답글이 있으면 그 답글,
+         없으면 가장 최근 답글). 누르면 달력의 그 글 위치로 이동한다. */
       const hitIds=new Set(hits.map(e=>e.id));
       const childrenOf=new Map();
       data.entries.forEach(e=>{if(e.replyTo&&entryById(e.replyTo)){if(!childrenOf.has(e.replyTo))childrenOf.set(e.replyTo,[]);childrenOf.get(e.replyTo).push(e)}});
@@ -2765,10 +2766,13 @@ function renderSearch(query="",show=true){
         let group="";
         if(hitIds.has(root.id)||searchShowAll)group+=entryHTML(root,{depth:0});
         else group+=`<button class="thread-context" type="button" data-goto-entry="${root.id}"><span class="thread-context-label">원글</span><span class="thread-context-text">${esc(previewText(root))}</span><span class="reply-preview-time">${fmtTime(root.createdAt)}</span></button>`;
-        descendants(root).forEach(e=>{
-          const matched=hitIds.has(e.id);
-          group+=`<button class="reply-preview${matched?" matched":""}" type="button" data-goto-entry="${e.id}"><span class="reply-preview-mark">${ICONS.reply}</span><span class="reply-preview-text">${esc(previewText(e))}</span><span class="reply-preview-time">${fmtTime(e.createdAt)}</span></button>`;
-        });
+        const replies=descendants(root);
+        if(replies.length){
+          const preview=replies.find(e=>hitIds.has(e.id))||replies[replies.length-1];
+          const matched=hitIds.has(preview.id);
+          group+=`<div class="reply-count">댓글 ${replies.length}개</div>`;
+          group+=`<button class="reply-preview${matched?" matched":""}" type="button" data-goto-entry="${preview.id}"><span class="reply-preview-mark">${ICONS.reply}</span><span class="reply-preview-text">${esc(previewText(preview))}</span><span class="reply-preview-time">${fmtTime(preview.createdAt)}</span></button>`;
+        }
         html+=`<div class="search-thread">${group}</div>`;
       });
       body.innerHTML=`<div class="search-results">${hits.length?html:'<div class="empty">검색 결과가 없어.</div>'}</div>`;

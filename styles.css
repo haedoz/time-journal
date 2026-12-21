@@ -1474,6 +1474,9 @@ label.tool-btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .search-results{gap:10px}
 .result-date{margin:10px 0 -2px}
 .search-thread{display:flex;flex-direction:column;gap:10px;min-width:0}
+/* v173: 검색 댓글은 개수 표시 + 미리보기 하나만 */
+.reply-count{margin:2px 0 -4px 40px;color:var(--muted);
+  font-size:calc(12px * var(--font-scale,1));line-height:1.4}
 .thread-context{width:100%;margin-left:0;background:var(--card);border-radius:14px;
   padding:9px 12px;gap:8px;color:var(--muted);
   font-size:calc(13px * var(--font-scale,1));line-height:1.45}
