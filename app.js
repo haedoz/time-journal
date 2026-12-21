@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v134";
+const APP_VERSION="v136";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -331,6 +331,107 @@ function bindTagEditor(el,onChange){
   });
 }
 
+
+/* v136: 태그 선택 바 — # 버튼을 누르면 이미 쓴 태그를 자주 쓴 순
+   (동률이면 최근 쓴 순)으로 보여주고 눌러서 바로 넣는다.
+   이미 들어간 태그는 ✓ 표시, 다시 누르면 빠진다. 직접 입력도 가능. */
+function tagsForPicker(){
+  const m=new Map();
+  data.entries.forEach(e=>{
+    const tags=new Set([...(e.tags||[]),...extractTags(e.text||"")]);
+    const t=Date.parse(e.createdAt||"")||0;
+    tags.forEach(tag=>{
+      const cur=m.get(tag)||{tag,count:0,last:0};
+      cur.count++;if(t>cur.last)cur.last=t;
+      m.set(tag,cur);
+    });
+  });
+  return[...m.values()].sort((a,b)=>b.count-a.count||b.last-a.last||a.tag.localeCompare(b.tag,"ko"));
+}
+function insertTagChip(el,tag){
+  try{el.focus({preventScroll:true})}catch{el.focus()}
+  const sel=getSelection();
+  if(!sel.rangeCount||!el.contains(sel.anchorNode)){
+    const r=document.createRange();r.selectNodeContents(el);r.collapse(false);
+    sel.removeAllRanges();sel.addRange(r);
+  }
+  const range=sel.getRangeAt(0);
+  range.deleteContents();
+  /* 앞 글자와 붙어 있으면 한 칸 띄운다 */
+  let needSpace=false;
+  const node=range.startContainer;
+  if(node.nodeType===3&&range.startOffset>0)needSpace=!/[\s\u00a0]/.test(node.textContent[range.startOffset-1]);
+  else if(node.nodeType===1&&range.startOffset>0){
+    const prev=node.childNodes[range.startOffset-1];
+    needSpace=!!prev&&prev.tagName!=="BR";
+  }
+  const tmp=document.createElement("span");tmp.innerHTML=tagChipHTML(tag,true);
+  const chip=tmp.firstChild;
+  const space=document.createTextNode("\u00a0");
+  range.insertNode(space);
+  range.insertNode(chip);
+  if(needSpace)chip.parentNode.insertBefore(document.createTextNode(" "),chip);
+  placeCaretAfter(space);
+  el.dispatchEvent(new Event("input",{bubbles:true}));
+}
+function removeTagChip(el,tag){
+  el.querySelectorAll(`.tag-pill[data-tag="${CSS.escape(tag)}"]`).forEach(p=>{
+    const n=p.nextSibling;
+    if(n&&n.nodeType===3&&/^[\s\u00a0]$/.test(n.textContent))n.remove();
+    p.remove();
+  });
+  el.dispatchEvent(new Event("input",{bubbles:true}));
+}
+let tagPickerEl=null,tagPickerTarget=null;
+function closeTagPicker(){
+  if(tagPickerEl)tagPickerEl.remove();
+  tagPickerEl=null;tagPickerTarget=null;
+  queueKbSync();
+}
+function renderTagPicker(){
+  if(!tagPickerEl||!tagPickerTarget)return;
+  const {el}=tagPickerTarget;
+  const present=new Set(extractTags(editorText(el)));
+  const tags=tagsForPicker();
+  tagPickerEl.innerHTML=
+    `<button type="button" class="tag-pick tag-pick-new" data-pick-new>+ 직접 입력</button>`+
+    (tags.length
+      ? tags.map(({tag,count})=>{const[bg,fg]=tagColor(tag);const on=present.has(tag);
+          return `<button type="button" class="tag-pick${on?" on":""}" data-pick-tag="${esc(tag)}" aria-pressed="${on}" style="--tag-bg:${bg};--tag-fg:${fg}">${on?"✓ ":""}#${esc(tag)}<span class="tag-pick-count">${count}</span></button>`}).join("")
+      : `<span class="tag-pick-empty">아직 쓴 태그가 없어</span>`)+
+    `<button type="button" class="tag-pick-close" data-pick-close aria-label="태그 목록 닫기">✕</button>`;
+  tagPickerEl.querySelectorAll("button").forEach(b=>{
+    let handledAt=0;
+    b.addEventListener("pointerdown",e=>{
+      /* 포커스/키보드 유지한 채 한 번 탭으로 동작 */
+      e.preventDefault();handledAt=Date.now();
+      if(b.hasAttribute("data-pick-close")){closeTagPicker();return}
+      if(b.hasAttribute("data-pick-new")){
+        const cb=tagPickerTarget&&tagPickerTarget.onChange;
+        closeTagPicker();
+        insertAtCursor(el,"#");
+        if(cb)cb();
+        return;
+      }
+      const tag=b.dataset.pickTag;
+      if(present.has(tag))removeTagChip(el,tag);
+      else insertTagChip(el,tag);
+      if(tagPickerTarget&&tagPickerTarget.onChange)tagPickerTarget.onChange();
+      renderTagPicker();
+    });
+    b.onclick=e=>{if(Date.now()-handledAt<700)e.preventDefault()};
+  });
+}
+function toggleTagPicker(el,insertBefore,onChange){
+  if(tagPickerEl&&tagPickerTarget&&tagPickerTarget.el===el){closeTagPicker();return}
+  closeTagPicker();
+  const bar=document.createElement("div");
+  bar.className="tag-picker";bar.id="tagPicker";
+  insertBefore.parentNode.insertBefore(bar,insertBefore);
+  tagPickerEl=bar;tagPickerTarget={el,onChange};
+  renderTagPicker();
+  queueKbSync();
+}
 
 /* 꾸미기 테마: 배경·카드·글자 색은 기본(연회색/다크 회색)으로 모든 테마 공통 고정.
    테마 선택은 말풍선(--bubble)·버튼(--btn)·포인트(--accent) 색만 바꾼다. */
@@ -921,7 +1022,23 @@ function renderSelectBar(){
 function exitSelect(){selecting=false;selected.clear();renderSelectBar();renderHome(false)}
 
 /* composer */
-function autoGrow(){const t=$("#input");const text=editorText(t);const has=!!text.trim();$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has);const multi=text.includes("\n")||t.scrollHeight>48;document.querySelector(".composer-row")?.classList.toggle("multiline",multi);queueKbSync()}
+/* v135: 홈 입력창 첨부 대기 사진 — 전송 눌러야 글과 함께 저장된다 */
+let pendingMedia=[];
+function renderAttachBar(){
+  const bar=$("#attachBar");if(!bar)return;
+  if(!pendingMedia.length){bar.classList.add("hidden");bar.innerHTML="";queueKbSync();return}
+  bar.classList.remove("hidden");
+  bar.innerHTML=pendingMedia.map((m,i)=>{
+    const src=m.type==="video"?(m.poster||""):mediaSrc(m);
+    const inner=src?`<img src="${src}" alt="첨부 사진">`:`<span class="attach-loading">…</span>`;
+    return `<div class="attach-thumb">${inner}${m.type==="video"?'<span class="attach-play">▶</span>':""}<button class="attach-del" data-del-attach="${i}" type="button" aria-label="첨부 삭제">✕</button></div>`;
+  }).join("");
+  bar.querySelectorAll("[data-del-attach]").forEach(b=>{
+    b.addEventListener("pointerdown",e=>{e.preventDefault();pendingMedia.splice(Number(b.dataset.delAttach),1);renderAttachBar();autoGrow()});
+  });
+  queueKbSync();
+}
+function autoGrow(){const t=$("#input");const text=editorText(t);const has=!!text.trim()||pendingMedia.length>0;$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has);const multi=text.includes("\n")||t.scrollHeight>48;document.querySelector(".composer-row")?.classList.toggle("multiline",multi);queueKbSync()}
 function addEntry(text,media=[],opts={}){
   const now=new Date().toISOString();
   const e={id:uid(),text:text.trim(),media,tags:extractTags(text),secret:false,replyTo:replyTo?replyTo.id:null,createdAt:opts.createdAt||now,updatedAt:now};
@@ -939,10 +1056,12 @@ function renderReplyBar(){
   $("#replyCancel").onclick=()=>{replyTo=null;renderReplyBar()};
 }
 function submitInput(){
-  const t=$("#input");const text=editorText(t).trim();if(!text)return;
-  if(editingId){const e=entryById(editingId);if(e){e.text=text;e.tags=extractTags(text);e.updatedAt=new Date().toISOString()}editingId=null;markDirty();renderHome(false);toast("수정했어.")}
-  else addEntry(text);
-  setEditor(t,"");autoGrow();
+  const t=$("#input");const text=editorText(t).trim();
+  if(!text&&!pendingMedia.length)return;
+  const media=pendingMedia;pendingMedia=[];
+  if(editingId){const e=entryById(editingId);if(e){e.text=text;e.tags=extractTags(text);if(media.length)e.media=[...(e.media||[]),...media];e.updatedAt=new Date().toISOString()}editingId=null;markDirty();renderHome(false);toast("수정했어.")}
+  else addEntry(text,media);
+  setEditor(t,"");renderAttachBar();closeTagPicker();autoGrow();
 }
 function fileToMedia(file){
   return new Promise((resolve,reject)=>{
@@ -975,7 +1094,12 @@ async function attachFiles(files){
   if(!media.length)return;
   for(const m of media)await storeMediaBody(m);
   if(composeState){composeState.media.push(...media);renderComposeMedia();updateComposeSend()}
-  else{addEntry("",media);toast("추가했어.")}
+  else{
+    /* v135: 홈에서는 바로 저장하지 않고 입력창 위에 첨부로 대기.
+       글 입력 후 전송을 눌러야 사진+글이 함께 저장된다. */
+    pendingMedia.push(...media);renderAttachBar();autoGrow();
+    const input=$("#input");if(input&&document.activeElement!==input)input.focus({preventScroll:true});
+  }
 }
 
 /* +로 쓰기: 전체 화면 작성 시트 (원본 스크린샷)
@@ -1080,7 +1204,13 @@ function openCompose(opts={}){
   $("#composeTimePill").onclick=()=>toggleComposePop("time");
   $("#composeCamera").onclick=()=>$("#cameraPicker").click();
   $("#composeLibrary").onclick=()=>$("#filePicker").click();
-  $("#composeTag").onclick=()=>insertAtCursor(input,"#");
+  /* v136: # 버튼 = 기존 태그 선택 바 토글 (직접 입력도 바 안에 있음) */
+  {let tagHandledAt=0;
+   $("#composeTag").addEventListener("pointerdown",e=>{
+     e.preventDefault();tagHandledAt=Date.now();
+     toggleTagPicker(input,$(".compose-toolbar"),updateComposeSend);
+   });
+   $("#composeTag").onclick=e=>{if(Date.now()-tagHandledAt<700)e.preventDefault()};}
   $("#composeMic").onclick=e=>startDictation(input,e.currentTarget,updateComposeSend);
   $("#composeSend").onclick=submitCompose;
   const cbody=$(".compose-body");
@@ -1101,6 +1231,7 @@ function openCompose(opts={}){
   pinComposeBodyToBottom();
 }
 function closeCompose(){
+  closeTagPicker();
   closeComposePop();
   composeState=null;
   const page=$("#composePage");
@@ -1579,14 +1710,22 @@ function openPlusMenu(){
     <button type="button" data-plus="library"><span class="plus-ico">${ICONS.photo}</span><span>보관함에서 선택</span></button>
     <button type="button" data-plus="camera"><span class="plus-ico">${ICONS.camera}</span><span>사진 찍기</span></button>`;
   menu.classList.remove("hidden");
-  menu.querySelectorAll("[data-plus]").forEach(b=>b.onclick=()=>{
-    closePlusMenu();
-    const act=b.dataset.plus;
-    if(act==="tag"){
-      const input=$("#input");
-      insertAtCursor(input,"#");autoGrow();
-    }else if(act==="library")$("#filePicker").click();
-    else if(act==="camera")$("#cameraPicker").click();
+  menu.querySelectorAll("[data-plus]").forEach(b=>{
+    /* v135: pointerdown에서 처리해 입력창 포커스/키보드를 유지한 채 한 번 탭으로 동작.
+       뒤이은 click은 중복 실행되지 않게 막는다. */
+    let handledAt=0;
+    b.addEventListener("pointerdown",e=>{
+      e.preventDefault();handledAt=Date.now();
+      closePlusMenu();
+      const act=b.dataset.plus;
+      if(act==="tag"){
+        const input=$("#input");
+        if(document.activeElement!==input)input.focus({preventScroll:true});
+        toggleTagPicker(input,document.querySelector(".composer-row"),autoGrow);
+      }else if(act==="library")$("#filePicker").click();
+      else if(act==="camera")$("#cameraPicker").click();
+    });
+    b.onclick=e=>{if(Date.now()-handledAt<700)e.preventDefault()};
   });
 }
 
@@ -3642,7 +3781,13 @@ function init(){
   };
   $("#searchBtn").onclick=()=>renderSearch();
   $("#settingsBtn").onclick=()=>renderSettings();
-  $("#plusBtn").onclick=openPlusMenu;
+  /* v135: + 버튼도 pointerdown으로 열어 키보드가 내려가지 않게(한 번 탭으로 메뉴 열림).
+     뒤이은 click이 메뉴를 다시 토글하지 않게 막는다. */
+  let plusHandledAt=0;
+  $("#plusBtn").addEventListener("pointerdown",e=>{
+    e.preventDefault();plusHandledAt=Date.now();openPlusMenu();
+  });
+  $("#plusBtn").onclick=e=>{if(Date.now()-plusHandledAt<700)e.preventDefault();else openPlusMenu()};
   /* v134: 전송 버튼 탭 시 입력창 포커스를 유지해 한 번에 저장.
      기존에는 탭 순간 blur로 키보드가 내려가며 버튼 위치가 밀려 클릭이 씹혔고,
      두 번째 탭에야 저장됐다. pointerdown에서 기본 동작(포커스 이동)을 막고
@@ -3687,9 +3832,10 @@ function init(){
   document.addEventListener("pointerdown",e=>{
     if(!e.target.closest("#composePop,#composeDatePill,#composeTimePill"))closeComposePop();
     if(!e.target.closest("#plusMenu,#plusBtn"))closePlusMenu();
+    if(!e.target.closest("#tagPicker,#plusMenu,#plusBtn,#composeTag"))closeTagPicker();
   });
   document.addEventListener("keydown",e=>{
-    if(e.key==="Escape"){closeComposePop();closePlusMenu();closeSheet();closeContextMenu()}
+    if(e.key==="Escape"){closeComposePop();closePlusMenu();closeTagPicker();closeSheet();closeContextMenu()}
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",applySettings);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncOnResume()});

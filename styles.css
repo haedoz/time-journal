@@ -1270,3 +1270,80 @@ body.write-fab #home{padding-bottom:104px}
 .composer-row.multiline .plus-btn{margin-bottom:2px}
 .input-pill #input{max-height:124px;white-space:pre-wrap;word-break:break-word}
 .input-pill .mic-btn,.input-pill .send-btn{margin-bottom:3px}
+
+
+/* v135: 답글 말풍선 가로로 더 넓게 (82% → 92%, 들여쓰기만큼은 제외) */
+.entry-row.is-reply .bubble,
+.home.design-card .entry-row.is-reply .bubble{max-width:calc(92% - var(--depth)*var(--indent-step))}
+@media(min-width:700px){
+  .entry-row.is-reply .bubble,
+  .home.design-card .entry-row.is-reply .bubble{max-width:calc(88% - var(--depth)*var(--indent-step))}
+}
+@media(min-width:1024px){
+  .entry-row.is-reply .bubble,
+  .home.design-card .entry-row.is-reply .bubble{max-width:calc(86% - var(--depth)*var(--indent-step))}
+}
+/* v135: 홈 입력창 첨부 미리보기 — 전송 전까지 입력창 위에 대기 */
+.attach-bar{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none}
+.attach-bar::-webkit-scrollbar{display:none}
+.attach-thumb{position:relative;width:58px;height:58px;border-radius:13px;overflow:hidden;background:var(--pill);flex:none;box-shadow:0 2px 8px rgba(60,55,45,.10)}
+.attach-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.attach-loading{display:grid;place-items:center;width:100%;height:100%;color:var(--muted)}
+.attach-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;background:rgba(20,20,20,.45);color:#fff;display:grid;place-items:center;font-size:9px;padding-left:2px;pointer-events:none}
+.attach-del{position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:rgba(20,20,20,.55);color:#fff;font-size:10px;line-height:1;display:grid;place-items:center;padding:0}
+
+
+/* v136: 태그 알약 디자인 — 본문 텍스트와 다르게 라운드 배경으로.
+   말풍선·카드·타임라인·검색·입력창·작성 시트·통계 모두 같은 모양. */
+.tag-pill{
+  background:var(--tag-bg);color:var(--tag-fg);
+  border-radius:999px;padding:1px 8px 2px;margin:0 2px;
+  font-size:.82em;line-height:1.45;vertical-align:baseline;
+}
+body.dark .tag-pill{
+  background:color-mix(in srgb,var(--tag-bg) 30%,var(--card));
+  color:color-mix(in srgb,var(--tag-fg) 45%,#fff);
+}
+.tag-pill .tag-x{margin-left:2px;padding:0}
+#composeInput .tag-pill{margin:0 2px}
+.input-pill #input .tag-pill{padding:0 7px 1px}
+/* 검색 태그도 항상 알약 배경, 선택하면 진한 색으로 반전 */
+.tag-chip{background:var(--tag-bg);color:var(--tag-fg);border-radius:999px;padding:6px 11px}
+body.dark .tag-chip{
+  background:color-mix(in srgb,var(--tag-bg) 30%,var(--card));
+  color:color-mix(in srgb,var(--tag-fg) 45%,#fff);
+}
+.tag-chip.selected,body.dark .tag-chip.selected{background:var(--tag-fg);color:#fff}
+.tag-chip.tag-all{background:var(--pill);color:var(--muted)}
+.tag-chip.tag-all.selected{background:var(--ink);color:var(--bg)}
+/* 태그 선택 바 */
+.tag-picker{
+  display:flex;align-items:center;gap:6px;overflow-x:auto;
+  padding:2px 2px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+}
+.tag-picker::-webkit-scrollbar{display:none}
+.compose-inner .tag-picker{padding:8px 2px 2px}
+.tag-pick{
+  flex:none;display:inline-flex;align-items:center;gap:4px;
+  background:var(--tag-bg);color:var(--tag-fg);
+  border-radius:999px;padding:6px 11px;
+  font-size:calc(13px * var(--font-scale,1));font-weight:400;line-height:1.3;
+  -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;
+}
+body.dark .tag-pick{
+  background:color-mix(in srgb,var(--tag-bg) 30%,var(--card));
+  color:color-mix(in srgb,var(--tag-fg) 45%,#fff);
+}
+.tag-pick.on{background:var(--tag-fg);color:#fff}
+.tag-pick-count{font-size:.82em;opacity:.6}
+.tag-pick-new{
+  background:none;color:var(--muted);
+  border:1px dashed color-mix(in srgb,var(--muted) 55%,transparent);
+  padding:5px 11px;
+}
+.tag-pick-empty{flex:none;color:var(--muted);font-size:calc(12.5px * var(--font-scale,1));padding:6px 2px}
+.tag-pick-close{
+  flex:none;width:28px;height:28px;border-radius:50%;
+  background:var(--pill);color:var(--muted);font-size:12px;
+  display:grid;place-items:center;padding:0;margin-left:auto;
+}
