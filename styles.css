@@ -1408,29 +1408,15 @@ body.dark .tag-pick{
   color:inherit;font:inherit;font-size:16px;padding:12px 2px}
 .tag-input-row:focus-within{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
 
-/* v144: 말풍선 최대 너비를 화면 거의 가득으로 — 짧은 글이 두 줄로
-   꺾이지 않게. 시간 표시 자리(약 42px)만 남기고 나머지를 다 쓴다.
-   stack-bubble-row가 내용 너비로 쪼그라들던 것도 행 전체 너비로 고정. */
-.entry-row{width:100%}
-.stack-bubble-row{width:100%}
-.bubble,.entry-stack .bubble,.stack-bubble-row .bubble,
-.home.design-card .bubble{
-  max-width:calc(100% - 42px);
-  word-break:keep-all;overflow-wrap:anywhere;
-}
-.entry-row.is-reply .bubble,
-.home.design-card .entry-row.is-reply .bubble{
-  max-width:calc(100% - 42px);
-}
-@media(min-width:700px){
-  .bubble,.entry-stack .bubble,.stack-bubble-row .bubble,
-  .home.design-card .bubble,
-  .entry-row.is-reply .bubble,
-  .home.design-card .entry-row.is-reply .bubble{max-width:88%}
-}
-@media(min-width:1024px){
-  .bubble,.entry-stack .bubble,.stack-bubble-row .bubble,
-  .home.design-card .bubble,
-  .entry-row.is-reply .bubble,
-  .home.design-card .entry-row.is-reply .bubble{max-width:84%}
-}
+/* v145: v144 말풍선 넓히기 되돌림(v143 너비 복귀) + 가로 넘침 차단.
+   #home은 overflow-y:auto라 overflow-x가 auto로 계산돼 가로 스크롤이
+   생길 수 있어 clip으로 잠근다. 들여쓴 답글 행은 margin만큼 너비를
+   줄여 시간 표시까지 화면 안에 들어오게 한다. */
+#home{overflow-x:clip;overscroll-behavior-x:none}
+.home:not(.design-timeline) .entry-row{width:auto;max-width:calc(100% - var(--depth)*var(--indent-step))}
+/* 사진+글: stack 행이 내용 너비로 쪼그라들어 말풍선 max-width(82%)의
+   기준이 좁아지던 것만 고친다 — 행은 전체 너비, 말풍선 너비는 원래대로.
+   그래야 짧은 글이 한 줄로 들어간다. */
+.stack-bubble-row{width:100%;max-width:100%}
+.bubble{min-width:0}
+.time{flex:none}
