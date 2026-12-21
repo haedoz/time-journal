@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v152";
+const APP_VERSION="v153";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -520,8 +520,8 @@ const BASE_VARS={
 };
 const THEMES={
   mono:{label:"모노",
-    light:{"--accent":"#4f5056","--bubble":"#e7e7e9","--btn":"#4f5056"},
-    dark:{"--accent":"#ececec","--bubble":"#30333a","--btn":"#ececec"}},
+    light:{"--accent":"#55565c","--bubble":"#ffffff","--btn":"#55565c"},
+    dark:{"--accent":"#ececec","--bubble":"#2e3138","--btn":"#ececec"}},
   peach:{label:"복숭아",
     light:{"--accent":"#e58bb0","--bubble":"#fbe0ec","--btn":"#ee97b8"},
     dark:{"--accent":"#f4bdd3","--bubble":"#5d3d50","--btn":"#f4bdd3"}},
