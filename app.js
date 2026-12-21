@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v147";
+const APP_VERSION="v148";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1811,54 +1811,8 @@ async function exportEntryImage(e){
   }
 }
 
-/* + 메뉴 (아래 칸에 바로 쓰기) */
+/* 사진 선택 후 포커스 복귀 대상 */
 let pickerReturnFocus=null;
-function closePlusMenu(){
-  $("#plusMenu")?.classList.add("hidden");
-}
-function openPlusMenu(){
-  const menu=$("#plusMenu");
-  if(!menu.classList.contains("hidden")){closePlusMenu();return}
-  menu.innerHTML=`
-    <button type="button" data-plus="tag"><span class="plus-ico">${ICONS.tag}</span><span>태그</span></button>
-    <label class="plus-item" for="filePicker" data-plus="library"><span class="plus-ico">${ICONS.photo}</span><span>보관함에서 선택</span></label>
-    <label class="plus-item" for="cameraPicker" data-plus="camera"><span class="plus-ico">${ICONS.camera}</span><span>사진 찍기</span></label>`;
-  menu.classList.remove("hidden");
-  /* v147: 보관함/사진 찍기는 label이라 click에서 iOS가 직접 파일 선택창을
-     연다. 단, pointerdown에서 포커스 이동을 막지 않으면 입력창이 blur돼
-     키보드가 내려가고, 그 애니메이션 동안 메뉴가 아래로 밀려 손가락을
-     뗄 때 click이 메뉴 항목이 아닌 다른 곳에 떨어진다. 그래서 첫 탭에는
-     키보드만 내려가고 다시 눌러야 소스 시트가 떴다. 태그 항목과 같은
-     방식으로 pointerdown에서만 preventDefault해 포커스·키보드·메뉴 위치를
-     유지하고, 뒤이은 click은 막지 않아 label 활성화가 그대로 일어난다.
-     메뉴는 선택창이 열린 뒤(500ms 후)에 닫는다. */
-  if(!menu.dataset.bound){
-    menu.dataset.bound="1";
-    menu.addEventListener("pointerdown",e=>e.stopPropagation());
-    menu.addEventListener("click",e=>e.stopPropagation());
-  }
-  menu.querySelectorAll("[data-plus]").forEach(b=>{
-    const act=b.dataset.plus;
-    if(act==="tag"){
-      b.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation()});
-      b.addEventListener("click",e=>{
-        e.preventDefault();e.stopPropagation();
-        closePlusMenu();
-        const input=$("#input");
-        if(document.activeElement!==input)input.focus({preventScroll:true});
-        toggleTagPicker(input,document.querySelector(".composer-row"),autoGrow);
-      });
-    }else{
-      b.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation()});
-      b.addEventListener("click",e=>{
-        e.stopPropagation();
-        pickerReturnFocus=document.activeElement===$("#input")?"#input":null;
-        setTimeout(closePlusMenu,500);
-      });
-    }
-  });
-}
-
 /* 전체 화면 페이지 공통 */
 const PAGES=["calendarPage","searchPage","statsPage","settingsPage"];
 function showPage(id){
@@ -1916,7 +1870,6 @@ function bindSwipeGestures(){
     !!document.querySelector(".lightbox,#ctxMenu")||
     !$("#sheet").classList.contains("hidden")||
     !$("#lock").classList.contains("hidden")||
-    !$("#plusMenu").classList.contains("hidden")||
     !!document.querySelector("#composePage:not(.hidden)");
   const openPage=()=>PAGES.map(id=>$("#"+id)).find(el=>el&&!el.classList.contains("hidden"));
   document.addEventListener("click",e=>{
@@ -3914,13 +3867,20 @@ function init(){
   };
   $("#searchBtn").onclick=()=>renderSearch();
   $("#settingsBtn").onclick=()=>renderSettings();
-  /* v135: + 버튼도 pointerdown으로 열어 키보드가 내려가지 않게(한 번 탭으로 메뉴 열림).
-     뒤이은 click이 메뉴를 다시 토글하지 않게 막는다. */
-  let plusHandledAt=0;
-  $("#plusBtn").addEventListener("pointerdown",e=>{
-    e.preventDefault();plusHandledAt=Date.now();openPlusMenu();
+  /* v148: + 메뉴 제거. + 버튼(label)이 바로 사진 선택창을 연다.
+     pointerdown에서 포커스 이동만 막아 키보드·위치를 유지하고,
+     click은 막지 않아 label 활성화로 iOS가 선택창을 연다. */
+  $("#plusBtn").addEventListener("pointerdown",e=>{e.preventDefault()});
+  $("#plusBtn").addEventListener("click",()=>{
+    pickerReturnFocus=document.activeElement===$("#input")?"#input":null;
   });
-  $("#plusBtn").onclick=e=>{if(Date.now()-plusHandledAt<700)e.preventDefault();else openPlusMenu()};
+  /* 태그는 입력창 옆 # 버튼으로 따로 연다 */
+  $("#tagBtn").addEventListener("pointerdown",e=>{e.preventDefault()});
+  $("#tagBtn").onclick=()=>{
+    const input=$("#input");
+    if(document.activeElement!==input)input.focus({preventScroll:true});
+    toggleTagPicker(input,document.querySelector(".composer-row"),autoGrow);
+  };
   /* v134: 전송 버튼 탭 시 입력창 포커스를 유지해 한 번에 저장.
      기존에는 탭 순간 blur로 키보드가 내려가며 버튼 위치가 밀려 클릭이 씹혔고,
      두 번째 탭에야 저장됐다. pointerdown에서 기본 동작(포커스 이동)을 막고
@@ -3972,11 +3932,10 @@ function init(){
   // 작성 시트 자체는 여기서 닫지 않으므로 입력 중인 내용은 사라지지 않는다.
   document.addEventListener("pointerdown",e=>{
     if(!e.target.closest("#composePop,#composeDatePill,#composeTimePill"))closeComposePop();
-    if(!e.target.closest("#plusMenu,#plusBtn"))closePlusMenu();
-    if(!e.target.closest("#tagPicker,#plusMenu,#plusBtn,#composeTag"))closeTagPicker();
+    if(!e.target.closest("#tagPicker,#tagBtn,#composeTag"))closeTagPicker();
   });
   document.addEventListener("keydown",e=>{
-    if(e.key==="Escape"){closeComposePop();closePlusMenu();closeTagPicker();closeSheet();closeContextMenu()}
+    if(e.key==="Escape"){closeComposePop();closeTagPicker();closeSheet();closeContextMenu()}
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",applySettings);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncOnResume()});
