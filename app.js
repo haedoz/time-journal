@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v173";
+const APP_VERSION="v174";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1142,12 +1142,12 @@ function mediaCollageHTML(media,inBubble=false){
   const cells=media.slice(0,shown).map((m,i)=>collageCellHTML(m,i,(n>4&&i===shown-1)?n-shown:0)).join("");
   return `<div class="collage collage-${Math.min(n,4)}${inBubble?" in-bubble":""}">${cells}</div>`;
 }
-function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null}={}){
+function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hideQuote=false}={}){
   const parent=e.replyTo?entryById(e.replyTo):null;
   /* 답장은 원글보다 한 단계 들여쓰기(tab). 중첩 답장은 단계별로 더 들어가되 최대 3단계까지만. */
   const d=depth==null?(parent?1:0):depth;
   const indent=Math.min(d,3);
-  const quote=parent?`<div class="reply-quote">${ICONS.reply}<span class="reply-quote-text">${esc(parent.secret?"비밀 일기":(parent.text||"사진").slice(0,80))}</span></div>`:"";
+  const quote=parent&&!hideQuote?`<div class="reply-quote">${ICONS.reply}<span class="reply-quote-text">${esc(parent.secret?"비밀 일기":(parent.text||"사진").slice(0,80))}</span></div>`:"";
   const line=parent&&settings().replyLine&&(lineAbove||prevId===parent.id)?`<div class="reply-line" aria-hidden="true"></div>`:"";
   const visualMedia=(e.media||[]).filter(m=>m.type!=="audio");
   const audioHTML=e.secret?"":(e.media||[]).filter(m=>m.type==="audio").map(m=>{
@@ -2461,7 +2461,7 @@ function refreshOpenPages(){
 /* 달력: 42칸 고정, 기록 점, 선택 날짜 일기(답글 묶음) */
 let calCursor=(()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),1)})();
 let calSelected=dateKey(new Date());
-let calHighlightId=null; /* 검색에서 넘어온 글 위치 표시 (원글+답글 전체) */
+let calHighlightId=null; /* 검색에서 넘어온 글 위치 표시 (해당 글만) */
 /* 연/월 선택 창: 제목(2026년 12월)을 누르면 뜨고, 월을 고르면 그 달로 이동.
    바깥 클릭·Esc 닫힘은 openSheet/전역 핸들러가 처리한다. */
 function openYearMonthSheet(){
@@ -2599,36 +2599,19 @@ function renderCalendar(show=true){
     requestAnimationFrame(()=>{
       const row=page.querySelector(`.entry-row[data-id="${String(hid).replace(/"/g,'\\"')}"]`);
       if(!row){page.classList.remove("cal-jump");return}
-      /* 누른 글만이 아니라 원글+답글 묶음 전체에 하이라이트 */
-      const target=entryById(hid);
-      let root=target,guard=0;
-      while(root&&root.replyTo&&entryById(root.replyTo)&&guard++<50)root=entryById(root.replyTo);
-      const threadIds=new Set(root?[String(root.id)]:[String(hid)]);
-      if(root){
-        const childrenOf=new Map();
-        data.entries.forEach(e=>{if(e.replyTo){if(!childrenOf.has(e.replyTo))childrenOf.set(e.replyTo,[]);childrenOf.get(e.replyTo).push(e)}});
-        const walk=e=>{(childrenOf.get(e.id)||[]).forEach(c=>{if(threadIds.has(String(c.id)))return;threadIds.add(String(c.id));walk(c)})};
-        walk(root);
-      }
-      const rows=[...page.querySelectorAll(".entry-row")].filter(r=>threadIds.has(r.dataset.id));
+      /* v174: 하이라이트는 누른 글 해당 부분만. 댓글까지 통째로 칠하지 않는다.
+         테두리 없이 테마 포인트색(--highlight)이 연하게 깜박인다. */
       const inner=page.querySelector(".page-inner");
-      /* v172: 행마다 따로 칠하지 않는다. 원글+답글 전체를 감싸는
-         하이라이트 덩어리 하나만 뒤에 깔아 통째로 깜박이게 한다. */
-      const lumpRows=rows.length?rows:[row];
       if(inner){
         const innerRect=inner.getBoundingClientRect();
-        const entries=page.querySelector(".cal-entries");
-        const entriesRect=entries?entries.getBoundingClientRect():null;
-        const rects=lumpRows.map(r=>r.getBoundingClientRect());
+        const r=row.getBoundingClientRect();
         const lump=document.createElement("div");
         lump.className="cal-highlight-lump";
         lump.setAttribute("aria-hidden","true");
-        const left=(entriesRect?entriesRect.left:Math.min(...rects.map(r=>r.left)))-innerRect.left-6;
-        const right=(entriesRect?entriesRect.right:Math.max(...rects.map(r=>r.right)))-innerRect.left+6;
-        lump.style.left=left+"px";
-        lump.style.width=(right-left)+"px";
-        lump.style.top=(Math.min(...rects.map(r=>r.top))-innerRect.top-6)+"px";
-        lump.style.height=(Math.max(...rects.map(r=>r.bottom))-Math.min(...rects.map(r=>r.top))+12)+"px";
+        lump.style.left=(r.left-innerRect.left-6)+"px";
+        lump.style.width=(r.width+12)+"px";
+        lump.style.top=(r.top-innerRect.top-6)+"px";
+        lump.style.height=(r.height+12)+"px";
         inner.prepend(lump);
         setTimeout(()=>lump.remove(),2700);
       }
@@ -2738,49 +2721,16 @@ function renderSearch(query="",show=true){
         if(isTag)return et.some(t=>t.includes(needle));
         return (e.text||"").toLowerCase().includes(needle)||et.some(t=>t.includes(needle));
       });
-      /* v173: 답글은 한 줄씩 다 보여주지 않는다. "댓글 N개" 표시 밑에
-         미리보기 하나만 붙인다(검색에 걸린 답글이 있으면 그 답글,
-         없으면 가장 최근 답글). 누르면 달력의 그 글 위치로 이동한다. */
-      const hitIds=new Set(hits.map(e=>e.id));
-      const childrenOf=new Map();
-      data.entries.forEach(e=>{if(e.replyTo&&entryById(e.replyTo)){if(!childrenOf.has(e.replyTo))childrenOf.set(e.replyTo,[]);childrenOf.get(e.replyTo).push(e)}});
-      const rootOf=e=>{let cur=e,guard=0;while(cur.replyTo&&entryById(cur.replyTo)&&guard++<50)cur=entryById(cur.replyTo);return cur};
-      const descendants=root=>{const out=[],seen=new Set([root.id]);const walk=e=>{(childrenOf.get(e.id)||[]).slice().sort(byCreatedAsc).forEach(c=>{if(seen.has(c.id))return;seen.add(c.id);out.push(c);walk(c)})};walk(root);return out};
-      const groups=[],groupSeen=new Set();
-      hits.forEach(e=>{const r=rootOf(e);if(!groupSeen.has(r.id)){groupSeen.add(r.id);groups.push(r)}});
-      const previewText=e=>{
-        if(e.secret)return "비밀 일기";
-        const t=(e.text||"").replace(/#[^\s#]+/g,"").replace(/\s+/g," ").trim();
-        if(t)return t;
-        const types=(e.media||[]).map(m=>m.type);
-        if(types.includes("video"))return "영상";
-        if(types.includes("audio"))return "음성녹음";
-        if(types.length)return "사진";
-        return "내용 없음";
-      };
+      /* v174: 미리보기 없이 검색에 걸린 글만 결과로 보여준다.
+         답글이 걸리면 "댓글" 표시만 붙이고 원글 맥락은 붙이지 않는다. */
       let html="",lastKey="";
-      groups.forEach(root=>{
-        const k=dateKey(root.createdAt);
+      hits.forEach(e=>{
+        const k=dateKey(e.createdAt);
         if(k!==lastKey){html+=`<div class="result-date">${fmtDayLabel(k)}</div>`;lastKey=k}
-        /* 원글+답글 미리보기 한 묶음 */
-        let group="";
-        if(hitIds.has(root.id)||searchShowAll)group+=entryHTML(root,{depth:0});
-        else group+=`<button class="thread-context" type="button" data-goto-entry="${root.id}"><span class="thread-context-label">원글</span><span class="thread-context-text">${esc(previewText(root))}</span><span class="reply-preview-time">${fmtTime(root.createdAt)}</span></button>`;
-        const replies=descendants(root);
-        if(replies.length){
-          const preview=replies.find(e=>hitIds.has(e.id))||replies[replies.length-1];
-          const matched=hitIds.has(preview.id);
-          group+=`<div class="reply-count">댓글 ${replies.length}개</div>`;
-          group+=`<button class="reply-preview${matched?" matched":""}" type="button" data-goto-entry="${preview.id}"><span class="reply-preview-mark">${ICONS.reply}</span><span class="reply-preview-text">${esc(previewText(preview))}</span><span class="reply-preview-time">${fmtTime(preview.createdAt)}</span></button>`;
-        }
-        html+=`<div class="search-thread">${group}</div>`;
+        const isReply=!!(e.replyTo&&entryById(e.replyTo));
+        html+=`<div class="search-hit">${isReply?`<div class="search-reply-badge">${ICONS.reply}<span>댓글</span></div>`:""}${entryHTML(e,{depth:isReply?1:0,hideQuote:true})}</div>`;
       });
       body.innerHTML=`<div class="search-results">${hits.length?html:'<div class="empty">검색 결과가 없어.</div>'}</div>`;
-      body.querySelectorAll("[data-goto-entry]").forEach(b=>b.onclick=()=>{
-        saveRecentSearch(input.value);
-        const entry=entryById(b.dataset.gotoEntry);
-        if(entry)gotoEntryInCalendar(entry);
-      });
     }
     body.querySelectorAll("[data-recent]").forEach(b=>b.onclick=()=>{
       searchShowAll=false;input.value=b.dataset.recent;saveRecentSearch(input.value);run(input.value);

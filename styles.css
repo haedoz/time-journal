@@ -1514,3 +1514,9 @@ label.tool-btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
     100%{background-color:transparent}
   }
 }
+
+/* v174: 검색은 걸린 글만. 답글이면 작은 "댓글" 표시만 붙는다. */
+.search-hit{display:flex;flex-direction:column;gap:4px;min-width:0}
+.search-reply-badge{display:inline-flex;align-items:center;gap:4px;margin-left:40px;
+  color:var(--muted);font-size:calc(11.5px * var(--font-scale,1));line-height:1.4}
+.search-reply-badge svg{width:13px;height:13px}
