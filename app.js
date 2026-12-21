@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v156";
+const APP_VERSION="v157";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1336,9 +1336,13 @@ async function finishRecording(){
   if(!chunks.length)return;
   const blob=new Blob(chunks,{type:mime});
   const ext=mime.includes("webm")?"webm":mime.includes("ogg")?"ogg":"m4a";
-  const m={id:uid(),type:"audio",mime,name:`음성-${m.id||""}.${ext}`,duration:Math.round(duration)};
-  m.name=`음성-${m.id}.${ext}`;
-  await storeMediaBody(m,blob);
+  const id=uid();
+  const m={id,type:"audio",mime,name:`음성-${id}.${ext}`,duration:Math.round(duration)};
+  const stored=await storeMediaBody(m,blob);
+  if(!stored){ /* IndexedDB 저장이 실패해도 첨부가 사라지지 않게 본문을 들고 있는다 */
+    cacheMediaBlob(m,blob);
+    m.dataUrl=await blobToDataUrl(blob);
+  }
   pendingMedia.push(m);renderAttachBar();autoGrow();
   toast("음성녹음을 첨부했어.");
 }
