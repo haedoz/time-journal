@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v163";
+const APP_VERSION="v164";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -291,9 +291,18 @@ function youtubeId(url){
    (Microlink → AllOrigins)를 거쳐 메타만 가져오고 기기에 캐시한다.
    둘 다 실패하면 기존 파비콘+도메인 카드 그대로 둔다. */
 let linkMetaCache={};
-try{linkMetaCache=JSON.parse(localStorage.getItem("shhDiary.linkMeta.v1")||"{}")}catch{}
+try{linkMetaCache=JSON.parse(localStorage.getItem("shhDiary.linkMeta.v2")||"{}")}catch{}
+/* v164: v1 실패 캐시(6시간)가 성공 가능한 링크까지 막아 무효화.
+   성공한 메타만 v2로 옮긴다. */
+try{
+  const old=JSON.parse(localStorage.getItem("shhDiary.linkMeta.v1")||"{}");
+  let moved=false;
+  for(const k in old){if(old[k]&&(old[k].title||old[k].desc||old[k].image)&&!linkMetaCache[k]){linkMetaCache[k]=old[k];moved=true}}
+  localStorage.removeItem("shhDiary.linkMeta.v1");
+  if(moved)localStorage.setItem("shhDiary.linkMeta.v2",JSON.stringify(linkMetaCache));
+}catch{}
 const linkFetching=new Set();
-function saveLinkMetaCache(){try{localStorage.setItem("shhDiary.linkMeta.v1",JSON.stringify(linkMetaCache))}catch{}}
+function saveLinkMetaCache(){try{localStorage.setItem("shhDiary.linkMeta.v2",JSON.stringify(linkMetaCache))}catch{}}
 function linkHostPath(url){
   let host=url,path="";
   try{const u=new URL(url);host=u.hostname.replace(/^www\./,"");path=(u.pathname!=="/"||u.search)?decodeURIComponent(u.pathname+u.search):""}catch{}
@@ -350,7 +359,7 @@ function absHttpUrl(v,base){
 async function fetchLinkMeta(url){
   /* 1) Microlink: OG 메타를 JSON으로 주는 공개 API (CORS 허용) */
   try{
-    const r=await fetchWithTimeout(`https://api.microlink.io/?url=${encodeURIComponent(url)}`);
+    const r=await fetchWithTimeout(`https://api.microlink.io/?url=${encodeURIComponent(url)}`,15000);
     if(r.ok){
       const j=await r.json(),d=(j&&j.data)||{};
       const m={title:cleanMetaText(d.title),desc:cleanMetaText(d.description),
@@ -385,8 +394,8 @@ function hydrateLinkCards(){
     const url=card.dataset.link;if(!url)return;
     const cached=linkMetaCache[url];
     if(cached&&(cached.title||cached.desc||cached.image)){applyLinkMeta(url,cached);return}
-    /* 실패 기록이 최근(6시간 이내)이면 프록시를 계속 두드리지 않는다 */
-    if(cached&&cached.failedAt&&Date.now()-cached.failedAt<6*3600*1000)return;
+    /* 실패 기록이 최근(5분 이내)이면 잠시 쉬었다가 다시 시도한다 */
+    if(cached&&cached.failedAt&&Date.now()-cached.failedAt<5*60*1000)return;
     if(linkFetching.has(url))return;
     linkFetching.add(url);
     fetchLinkMeta(url).then(m=>{
