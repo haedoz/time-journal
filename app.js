@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v164";
+const APP_VERSION="v165";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -4016,7 +4016,7 @@ function renderSettings(show=true){
       </div>
     </div>
 
-    <p class="note" style="text-align:center;margin-top:26px">일기 ${APP_VERSION}</p>
+    <p class="note" style="text-align:center;margin-top:26px">모먼트 ${APP_VERSION}</p>
   </div>`;
   bindBack(page);
   $("#setStats",page).onclick=()=>renderStats();
