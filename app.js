@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v150";
+const APP_VERSION="v151";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -62,7 +62,7 @@ let config=loadJSON(LS.config,{name:"",token:"",repoFullName:SYNC_REPO,branch:"m
 config.repoFullName=SYNC_REPO; /* 동기화 레포는 내부 기본값으로 고정하고 화면에는 노출하지 않는다. */
 let remoteSha=store.get(LS.sha)||"";
 let dirty=store.get(LS.dirty)==="1";
-let replyTo=null,replyInheritedTags=[], editingId=null, selecting=false, selected=new Set(), syncing=false, lastSyncAt="";
+let replyTo=null, editingId=null, selecting=false, selected=new Set(), syncing=false, lastSyncAt="";
 let syncState=dirty?"pending":"idle", pushTimer=null, pushRetryDelay=0, dataRev=0, lastPullAt=0;
 let appLocked=false,syncDeferred=false,afterUnlockWork=null,lastLockMascotSrc="";
 const mediaURLCache=new Map();
@@ -131,7 +131,7 @@ function threadedEntries(){
 }
 const entryById=id=>data.entries.find(e=>e.id===id);
 const extractTags=text=>[...new Set([...String(text).matchAll(/#([^\s#]+)/g)].map(m=>m[1]))];
-/* v150: 답글은 원글 태그를 자동으로 따라간다(순서는 원글 본문 순서) */
+/* v151: 답글은 저장할 때 원글 태그가 글 밑에 자동으로 붙는다(입력창엔 안 보임) */
 const entryTagList=e=>e?[...new Set([...extractTags(e.text||""),...(e.tags||[])])]:[];
 /* 태그 칩: 같은 태그는 항상 같은 색(해시), 태그마다 차분한 다른 색 */
 const TAG_PALETTE=[["#f6e3e0","#9a5a52"],["#f3ead9","#8a6d3b"],["#e4efdf","#5c7a52"],["#dde9f2","#52748f"],["#e6e1f2","#6d5f96"],["#f2e2ec","#96587a"],["#dff0ee","#4f7d78"],["#ece7dd","#77694f"]];
@@ -1120,8 +1120,16 @@ function renderAttachBar(){
 function autoGrow(){const t=$("#input");const text=editorText(t);const has=!!text.trim()||pendingMedia.length>0;$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has);const multi=text.includes("\n")||t.scrollHeight>48;document.querySelector(".composer-row")?.classList.toggle("multiline",multi);queueKbSync()}
 function addEntry(text,media=[],opts={}){
   const now=new Date().toISOString();
-  const e={id:uid(),text:text.trim(),media,tags:extractTags(text),secret:false,replyTo:replyTo?replyTo.id:null,createdAt:opts.createdAt||now,updatedAt:now};
-  data.entries.push(e);replyTo=null;replyInheritedTags=[];renderReplyBar();markDirty();renderHome();return e;
+  let body=text.trim();
+  /* v151: 답글이면 원글 태그를 저장 시점에 글 밑에 붙인다.
+     입력창에는 태그 알약이 보이지 않고, 이미 단 태그는 중복하지 않는다. */
+  if(replyTo){
+    const present=new Set(extractTags(body));
+    const inherit=entryTagList(replyTo).filter(tag=>!present.has(tag));
+    if(inherit.length)body=(body?body+"\n":"")+inherit.map(tag=>"#"+tag).join(" ");
+  }
+  const e={id:uid(),text:body,media,tags:extractTags(body),secret:false,replyTo:replyTo?replyTo.id:null,createdAt:opts.createdAt||now,updatedAt:now};
+  data.entries.push(e);replyTo=null;renderReplyBar();markDirty();renderHome();return e;
 }
 function renderReplyBar(){
   const bar=$("#replyBar");
@@ -1132,7 +1140,7 @@ function renderReplyBar(){
   const preview=replyTo.secret?"비밀 일기":(replyTo.text||"사진");
   bar.classList.remove("hidden");queueKbSync();
   bar.innerHTML=`${thumb}<span class="reply-bar-text"><span class="reply-bar-label">답글 다는 중</span><span class="reply-bar-preview">${esc(preview.slice(0,80))}</span></span><button id="replyCancel" class="reply-bar-x" type="button" aria-label="답글 취소">✕</button>`;
-  $("#replyCancel").onclick=()=>{replyTo=null;const t=$("#input");replyInheritedTags.forEach(tag=>removeTagChip(t,tag));replyInheritedTags=[];renderReplyBar();autoGrow()};
+  $("#replyCancel").onclick=()=>{replyTo=null;renderReplyBar();autoGrow()};
 }
 function submitInput(){
   const t=$("#input");const text=editorText(t).trim();
@@ -1317,8 +1325,8 @@ function openCompose(opts={}){
   const tagEl=$("#composeTags");
   const split=splitComposeText(opts.entry?normalizeComposeText(opts.entry.text||""):"");
   setEditor(input,split.body);
-  /* v150: 답글 작성 시 원글 태그를 태그 줄에 미리 붙인다(✕로 지울 수 있음) */
-  const initialTags=opts.entry?split.tags:entryTagList(replyTo);
+  /* v151: 답글 원글 태그는 태그 줄에 미리 붙이지 않는다(저장할 때 자동) */
+  const initialTags=opts.entry?split.tags:[];
   tagEl.innerHTML=initialTags.map(t=>tagChipHTML(t,true)).join("\u00a0")+(initialTags.length?"\u00a0":"");
   syncComposeTagArea();
   /* v127: 에디터 DOM에 남은 빈 줄(<br> 연속/빈 div)을 실제로 제거한다.
@@ -1731,18 +1739,8 @@ function openContextMenu(id,anchor){
       if(settings().writeMode==="fab")openCompose();
       else{
         renderReplyBar();
-        /* v150: 원글 태그를 입력창에 미리 붙인다(알약 ✕로 지울 수 있음).
-           이미 있던 태그는 건드리지 않고, 취소하면 자동으로 붙인 것만 뺀다. */
+        /* v151: 원글 태그는 입력창에 붙이지 않는다. 저장할 때 글 밑에 자동 */
         const t=$("#input");
-        replyInheritedTags.forEach(tag=>removeTagChip(t,tag));replyInheritedTags=[];
-        const present=new Set(extractTags(editorText(t))),wasEmpty=!editorText(t).trim();
-        replyInheritedTags=entryTagList(e).filter(tag=>!present.has(tag));
-        replyInheritedTags.forEach(tag=>insertTagChip(t,tag));
-        if(wasEmpty&&replyInheritedTags.length){
-          /* 글은 태그 앞에 쓰게 커서를 맨 앞으로 */
-          try{const r=document.createRange();r.selectNodeContents(t);r.collapse(true);
-            const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}catch(err){}
-        }
         t.focus();autoGrow();
       }
     }else if(act==="copy"){
