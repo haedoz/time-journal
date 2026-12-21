@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v174";
+const APP_VERSION="v175";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1142,11 +1142,12 @@ function mediaCollageHTML(media,inBubble=false){
   const cells=media.slice(0,shown).map((m,i)=>collageCellHTML(m,i,(n>4&&i===shown-1)?n-shown:0)).join("");
   return `<div class="collage collage-${Math.min(n,4)}${inBubble?" in-bubble":""}">${cells}</div>`;
 }
-function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hideQuote=false}={}){
+function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hideQuote=false,noIndent=false}={}){
   const parent=e.replyTo?entryById(e.replyTo):null;
-  /* 답장은 원글보다 한 단계 들여쓰기(tab). 중첩 답장은 단계별로 더 들어가되 최대 3단계까지만. */
+  /* 답장은 원글보다 한 단계 들여쓰기(tab). 중첩 답장은 단계별로 더 들어가되 최대 3단계까지만.
+     noIndent(검색): 들여쓰기만 빼고 답글 색상(is-reply)은 유지한다. */
   const d=depth==null?(parent?1:0):depth;
-  const indent=Math.min(d,3);
+  const indent=noIndent?0:Math.min(d,3);
   const quote=parent&&!hideQuote?`<div class="reply-quote">${ICONS.reply}<span class="reply-quote-text">${esc(parent.secret?"비밀 일기":(parent.text||"사진").slice(0,80))}</span></div>`:"";
   const line=parent&&settings().replyLine&&(lineAbove||prevId===parent.id)?`<div class="reply-line" aria-hidden="true"></div>`:"";
   const visualMedia=(e.media||[]).filter(m=>m.type!=="audio");
@@ -2714,7 +2715,8 @@ function renderSearch(query="",show=true){
     }else{
       const isTag=q.startsWith("#");
       const needle=(isTag?q.slice(1):q).toLowerCase();
-      const hits=sortedEntries().slice().reverse().filter(e=>{
+      /* v175: 검색 결과는 오래된 것 위로 시간순(홈 정렬 설정과 무관). */
+      const hits=[...data.entries].sort(byCreatedAsc).filter(e=>{
         const et=(e.tags||[]).map(t=>t.toLowerCase());
         if(![...selectedSearchTags].every(t=>et.includes(t.toLowerCase())))return false; /* 여러 태그 AND */
         if(!q)return true;
@@ -2728,7 +2730,7 @@ function renderSearch(query="",show=true){
         const k=dateKey(e.createdAt);
         if(k!==lastKey){html+=`<div class="result-date">${fmtDayLabel(k)}</div>`;lastKey=k}
         const isReply=!!(e.replyTo&&entryById(e.replyTo));
-        html+=`<div class="search-hit">${isReply?`<div class="search-reply-badge">${ICONS.reply}<span>댓글</span></div>`:""}${entryHTML(e,{depth:isReply?1:0,hideQuote:true})}</div>`;
+        html+=`<div class="search-hit">${isReply?`<div class="search-reply-badge">${ICONS.reply}<span>댓글</span></div>`:""}${entryHTML(e,{depth:isReply?1:0,hideQuote:true,noIndent:true})}</div>`;
       });
       body.innerHTML=`<div class="search-results">${hits.length?html:'<div class="empty">검색 결과가 없어.</div>'}</div>`;
     }
