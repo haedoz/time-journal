@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v148";
+const APP_VERSION="v149";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -398,6 +398,23 @@ function removeTagChip(el,tag){
   });
   el.dispatchEvent(new Event("input",{bubbles:true}));
 }
+/* v149: 홈 입력창에 #를 쳐서 선택 바를 연 경우, 태그를 고르면
+   쳐 둔 #(+쓰던 글자)를 지우고 그 자리에 태그가 붙게 한다. */
+function stripTrailingHashToken(el){
+  const find=node=>{
+    for(let i=node.childNodes.length-1;i>=0;i--){
+      const n=node.childNodes[i];
+      if(n.nodeType===3)return n;
+      if(n.nodeType===1&&!n.classList.contains("tag-pill")){
+        const hit=find(n);if(hit)return hit;
+      }
+    }
+    return null;
+  };
+  const node=find(el);
+  if(!node)return;
+  node.textContent=node.textContent.replace(/(^|[\s\u00a0])#[^\s#]*$/,"$1");
+}
 let tagPickerEl=null,tagPickerTarget=null;
 function closeTagPicker(){
   if(tagPickerEl)tagPickerEl.remove();
@@ -424,31 +441,41 @@ function renderTagPicker(){
       if(b.hasAttribute("data-pick-close")){closeTagPicker();return}
       if(b.hasAttribute("data-pick-new")){
         /* v143: 인라인 # 대신 팝업으로 입력받아 추가한다 */
-        openTagInputPopup(el,tagPickerTarget&&tagPickerTarget.onChange);
+        const strip=tagPickerTarget&&tagPickerTarget.replaceHash;
+        if(tagPickerTarget)tagPickerTarget.replaceHash=false;
+        openTagInputPopup(el,tagPickerTarget&&tagPickerTarget.onChange,strip?()=>stripTrailingHashToken(el):null);
         return;
       }
       const tag=b.dataset.pickTag;
-      if(present.has(tag))removeTagChip(el,tag);
+      const wasReplaceHash=!!(tagPickerTarget&&tagPickerTarget.replaceHash);
+      if(wasReplaceHash){
+        stripTrailingHashToken(el);
+        tagPickerTarget.replaceHash=false;
+      }
+      /* # 뒤에 태그 이름을 다 쳐 둔 경우 present에 잡히지만 알약은 없다.
+         그때는 지우는 게 아니라 알약으로 바꿔 넣는다. */
+      const hasChip=!!el.querySelector(`.tag-pill[data-tag="${CSS.escape(tag)}"]`);
+      if(present.has(tag)&&(!wasReplaceHash||hasChip))removeTagChip(el,tag);
       else insertTagChip(el,tag);
       if(tagPickerTarget&&tagPickerTarget.onChange)tagPickerTarget.onChange();
       renderTagPicker();
     });
   });
 }
-function toggleTagPicker(el,insertBefore,onChange){
+function toggleTagPicker(el,insertBefore,onChange,opts){
   if(tagPickerEl&&tagPickerTarget&&tagPickerTarget.el===el){closeTagPicker();return}
   closeTagPicker();
   const bar=document.createElement("div");
   bar.className="tag-picker";bar.id="tagPicker";
   insertBefore.parentNode.insertBefore(bar,insertBefore);
-  tagPickerEl=bar;tagPickerTarget={el,onChange};
+  tagPickerEl=bar;tagPickerTarget={el,onChange,replaceHash:!!(opts&&opts.replaceHash)};
   renderTagPicker();
   queueKbSync();
 }
 /* v143: 태그 직접 입력 팝업 — 본문에 #를 끼워 넣지 않고,
    팝업에서 입력 후 '추가'를 누르면 맨 뒤에 알약으로 붙는다.
    공백/쉼표로 여러 개를 한 번에 넣을 수도 있다. */
-function openTagInputPopup(el,onChange){
+function openTagInputPopup(el,onChange,beforeInsert){
   const body=openSheet(`
     <h2 class="confirm-msg">태그 추가</h2>
     <label class="tag-input-row"><span aria-hidden="true">#</span><input id="tagInputField" type="text" placeholder="태그 이름" autocomplete="off" autocapitalize="off" enterkeyhint="done"></label>
@@ -470,6 +497,7 @@ function openTagInputPopup(el,onChange){
     const fresh=tags.filter(t=>!present.has(t));
     closeSheet();
     if(!fresh.length){toast("이미 있는 태그야.");refocus();return}
+    if(beforeInsert)beforeInsert();
     fresh.forEach(t=>insertTagChip(el,t));
     if(onChange)onChange();
     if(tagPickerEl&&tagPickerTarget&&tagPickerTarget.el===el)renderTagPicker();
@@ -3874,13 +3902,17 @@ function init(){
   $("#plusBtn").addEventListener("click",()=>{
     pickerReturnFocus=document.activeElement===$("#input")?"#input":null;
   });
-  /* 태그는 입력창 옆 # 버튼으로 따로 연다 */
-  $("#tagBtn").addEventListener("pointerdown",e=>{e.preventDefault()});
-  $("#tagBtn").onclick=()=>{
+  /* v149: # 버튼 없음. 입력창에 #를 치면 태그 선택 바가 뜬다.
+     이어서 태그 이름을 직접 치고 스페이스를 눌러도 기존처럼 변환된다. */
+  $("#input").addEventListener("input",e=>{
+    if(e.data!=="#"||e.isComposing)return;
     const input=$("#input");
-    if(document.activeElement!==input)input.focus({preventScroll:true});
-    toggleTagPicker(input,document.querySelector(".composer-row"),autoGrow);
-  };
+    if(tagPickerEl&&tagPickerTarget&&tagPickerTarget.el===input){
+      tagPickerTarget.replaceHash=true;
+      return;
+    }
+    toggleTagPicker(input,document.querySelector(".composer-row"),autoGrow,{replaceHash:true});
+  });
   /* v134: 전송 버튼 탭 시 입력창 포커스를 유지해 한 번에 저장.
      기존에는 탭 순간 blur로 키보드가 내려가며 버튼 위치가 밀려 클릭이 씹혔고,
      두 번째 탭에야 저장됐다. pointerdown에서 기본 동작(포커스 이동)을 막고
@@ -3932,7 +3964,7 @@ function init(){
   // 작성 시트 자체는 여기서 닫지 않으므로 입력 중인 내용은 사라지지 않는다.
   document.addEventListener("pointerdown",e=>{
     if(!e.target.closest("#composePop,#composeDatePill,#composeTimePill"))closeComposePop();
-    if(!e.target.closest("#tagPicker,#tagBtn,#composeTag"))closeTagPicker();
+    if(!e.target.closest("#tagPicker,#composeTag"))closeTagPicker();
   });
   document.addEventListener("keydown",e=>{
     if(e.key==="Escape"){closeComposePop();closeTagPicker();closeSheet();closeContextMenu()}
