@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v170";
+const APP_VERSION="v171";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -2284,6 +2284,7 @@ function swipeAnimate(pairs,dur,done){
 /* 달력 달 넘기기: 스와이프와 버튼 모두 애니메이션 없이 즉시 전환한다. */
 function changeCalendarMonth(delta){
   calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+delta,1);
+  $("#calendarPage").classList.remove("cal-jump");
   renderCalendar(false);
 }
 /* 스와이프 제스처 (혜린 지정):
@@ -2460,7 +2461,7 @@ function refreshOpenPages(){
 /* 달력: 42칸 고정, 기록 점, 선택 날짜 일기(답글 묶음) */
 let calCursor=(()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),1)})();
 let calSelected=dateKey(new Date());
-let calHighlightId=null; /* v170: 검색에서 넘어온 글 위치 표시 */
+let calHighlightId=null; /* v171: 검색에서 넘어온 글 위치 표시 (원글+답글 전체) */
 /* 연/월 선택 창: 제목(2026년 12월)을 누르면 뜨고, 월을 고르면 그 달로 이동.
    바깥 클릭·Esc 닫힘은 openSheet/전역 핸들러가 처리한다. */
 function openYearMonthSheet(){
@@ -2516,6 +2517,9 @@ function openYearMonthSheet(){
 }
 function renderCalendar(show=true){
   const page=show?showPage("calendarPage"):$("#calendarPage");
+  /* 검색 이동용 하단 여백은 달력을 새로 열 때(하이라이트 없을 때)만 걷는다.
+     데이터 새로고침(show=false) 때 걷으면 상단에 맞춰 둔 글이 튄다. */
+  if(show&&!calHighlightId)page.classList.remove("cal-jump");
   const y=calCursor.getFullYear(),m=calCursor.getMonth();
   const weekStart=settings().weekStart;
   const first=new Date(y,m,1);
@@ -2574,12 +2578,14 @@ function renderCalendar(show=true){
   $("#calNext",page).onclick=()=>changeCalendarMonth(1);
   $("#calTitle",page).onclick=openYearMonthSheet;
   $("#calToday",page).onclick=()=>{
+    page.classList.remove("cal-jump");
     const n=new Date();
     calCursor=new Date(n.getFullYear(),n.getMonth(),1);
     calSelected=dateKey(n);
     renderCalendar(false);
   };
   page.querySelectorAll("[data-cal-day]").forEach(b=>b.onclick=()=>{
+    page.classList.remove("cal-jump");
     calSelected=b.dataset.calDay;
     const[yy,mm]=calSelected.split("-").map(Number);
     calCursor=new Date(yy,mm-1,1);
@@ -2588,12 +2594,30 @@ function renderCalendar(show=true){
   bindEntryRows(page);
   if(calHighlightId){
     const hid=calHighlightId;calHighlightId=null;
+    /* 글이 목록 끝에 있어도 화면 상단까지 올라갈 수 있게 하단 여백을 둔다 */
+    page.classList.add("cal-jump");
     requestAnimationFrame(()=>{
       const row=page.querySelector(`.entry-row[data-id="${String(hid).replace(/"/g,'\\"')}"]`);
-      if(!row)return;
-      row.classList.add("cal-highlight");
-      row.scrollIntoView({block:"center",behavior:"smooth"});
-      setTimeout(()=>row.classList.remove("cal-highlight"),2600);
+      if(!row){page.classList.remove("cal-jump");return}
+      /* v171: 누른 글만이 아니라 원글+답글 묶음 전체에 하이라이트 */
+      const target=entryById(hid);
+      let root=target,guard=0;
+      while(root&&root.replyTo&&entryById(root.replyTo)&&guard++<50)root=entryById(root.replyTo);
+      const threadIds=new Set(root?[String(root.id)]:[String(hid)]);
+      if(root){
+        const childrenOf=new Map();
+        data.entries.forEach(e=>{if(e.replyTo){if(!childrenOf.has(e.replyTo))childrenOf.set(e.replyTo,[]);childrenOf.get(e.replyTo).push(e)}});
+        const walk=e=>{(childrenOf.get(e.id)||[]).forEach(c=>{if(threadIds.has(String(c.id)))return;threadIds.add(String(c.id));walk(c)})};
+        walk(root);
+      }
+      const rows=[...page.querySelectorAll(".entry-row")].filter(r=>threadIds.has(r.dataset.id));
+      (rows.length?rows:[row]).forEach(r=>r.classList.add("cal-highlight"));
+      /* 누른 글이 화면 상단에 오게 (안전영역 아래 여백만 남긴다) */
+      const inner=page.querySelector(".page-inner");
+      const topPad=inner?parseFloat(getComputedStyle(inner).paddingTop)||14:14;
+      const top=page.scrollTop+row.getBoundingClientRect().top-page.getBoundingClientRect().top-topPad-6;
+      page.scrollTo({top:Math.max(0,top),behavior:swipeReducedMotion()?"auto":"smooth"});
+      setTimeout(()=>rows.forEach(r=>r.classList.remove("cal-highlight")),2700);
     });
   }
 }
@@ -2719,12 +2743,15 @@ function renderSearch(query="",show=true){
       groups.forEach(root=>{
         const k=dateKey(root.createdAt);
         if(k!==lastKey){html+=`<div class="result-date">${fmtDayLabel(k)}</div>`;lastKey=k}
-        if(hitIds.has(root.id)||searchShowAll)html+=entryHTML(root,{depth:0});
-        else html+=`<button class="thread-context" type="button" data-goto-entry="${root.id}"><span class="thread-context-label">원글</span><span class="thread-context-text">${esc(previewText(root))}</span><span class="reply-preview-time">${fmtTime(root.createdAt)}</span></button>`;
+        /* v171: 원글+답글 미리보기를 한 묶음으로 — 간격·연결선이 묶음 안에서만 이어진다 */
+        let group="";
+        if(hitIds.has(root.id)||searchShowAll)group+=entryHTML(root,{depth:0});
+        else group+=`<button class="thread-context" type="button" data-goto-entry="${root.id}"><span class="thread-context-label">원글</span><span class="thread-context-text">${esc(previewText(root))}</span><span class="reply-preview-time">${fmtTime(root.createdAt)}</span></button>`;
         descendants(root).forEach(e=>{
           const matched=hitIds.has(e.id);
-          html+=`<button class="reply-preview${matched?" matched":""}" type="button" data-goto-entry="${e.id}"><span class="reply-preview-mark">${ICONS.reply}</span><span class="reply-preview-text">${esc(previewText(e))}</span><span class="reply-preview-time">${fmtTime(e.createdAt)}</span></button>`;
+          group+=`<button class="reply-preview${matched?" matched":""}" type="button" data-goto-entry="${e.id}"><span class="reply-preview-mark">${ICONS.reply}</span><span class="reply-preview-text">${esc(previewText(e))}</span><span class="reply-preview-time">${fmtTime(e.createdAt)}</span></button>`;
         });
+        html+=`<div class="search-thread">${group}</div>`;
       });
       body.innerHTML=`<div class="search-results">${hits.length?html:'<div class="empty">검색 결과가 없어.</div>'}</div>`;
       body.querySelectorAll("[data-goto-entry]").forEach(b=>b.onclick=()=>{
