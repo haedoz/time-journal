@@ -1,8 +1,8 @@
 "use strict";
-const APP_VERSION="v167";
+const APP_VERSION="v169";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
-const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
+const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const DAYS=["일","월","화","수","목","금","토"];
@@ -54,7 +54,7 @@ const ICONS={
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>'
 };
 
-const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"light",theme:"mono",fontFamily:"default",customFont:null,customFonts:[],profileImage:"",tagColors:{},pinEnabled:false,pinHash:""};
+const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"light",theme:"mono",fontFamily:"default",customFont:null,customFonts:[],profileImage:"",tagColors:{},tagPaletteV2:false,pinEnabled:false,pinHash:""};
 let data=loadData();
 const SYNC_REPO="haedoz/diary-data";
 let config=loadJSON(LS.config,{name:"",token:"",repoFullName:SYNC_REPO,branch:"main",folder:"shh-diary"});
@@ -83,7 +83,7 @@ function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.i
       st.customFonts=fonts;
       if(st.fontFamily==="custom"){const sel=legacy?fonts.find(f=>(legacy.path&&f.path===legacy.path)||(f.name===legacy.name&&f.updatedAt===legacy.updatedAt)):fonts[0];st.fontFamily=sel?sel.id:"default"}
       if(st.fontFamily!=="default"&&!fonts.some(f=>f.id===st.fontFamily))st.fontFamily="default";
-      st.customFont=fonts.find(f=>f.id===st.fontFamily)||null;}st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<17)):{};if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(st.design==="thread")st.design="timeline";if(!["chat","card","timeline"].includes(st.design))st.design="chat";st.dark={off:"light",device:"system",always:"dark"}[st.dark]||st.dark;if(!["light","dark","system"].includes(st.dark))st.dark="light";return st})()}}
+      st.customFont=fonts.find(f=>f.id===st.fontFamily)||null;}st.tagColors=(st.tagColors&&typeof st.tagColors==="object"&&!Array.isArray(st.tagColors))?Object.fromEntries(Object.entries(st.tagColors).filter(([k,v])=>typeof k==="string"&&Number.isInteger(v)&&v>=0&&v<17)):{};if(!st.tagPaletteV2){const remap=[0,1,4,6,8,9,5,10,1,2,3,5,7,8,9,10,11];st.tagColors=Object.fromEntries(Object.entries(st.tagColors).map(([k,v])=>[k,remap[v]]));st.tagPaletteV2=true}if(!st.designResetV11){st.design="chat";st.designResetV11=true}if(st.design==="thread")st.design="timeline";if(!["chat","card","timeline"].includes(st.design))st.design="chat";st.dark={off:"light",device:"system",always:"dark"}[st.dark]||st.dark;if(!["light","dark","system"].includes(st.dark))st.dark="light";return st})()}}
 function localDataPayload(){
   const st=data.settings||{};
   const fonts=Array.isArray(st.customFonts)?st.customFonts:[];
@@ -134,9 +134,9 @@ const extractTags=text=>[...new Set([...String(text).matchAll(/#([^\s#]+)/g)].ma
 /* 글에 적힌 태그 목록 */
 const entryTagList=e=>e?[...new Set([...extractTags(e.text||""),...(e.tags||[])])]:[];
 /* 태그 칩: 같은 태그는 항상 같은 색(해시), 태그마다 차분한 다른 색 */
-/* v155: 팔레트 8종 -> 16종. 앞 8종은 그대로라 기존 지정 색이 안 바뀐다. */
-const TAG_PALETTE=[["#f6e3e0","#9a5a52"],["#f3ead9","#8a6d3b"],["#e4efdf","#5c7a52"],["#dde9f2","#52748f"],["#e6e1f2","#6d5f96"],["#f2e2ec","#96587a"],["#dff0ee","#4f7d78"],["#ece7dd","#77694f"],["#fde8d7","#a05c2c"],["#fdf3c9","#8f7414"],["#e3f2e1","#4e7d46"],["#d8f0e8","#3f7d66"],["#dbeafe","#3d6396"],["#e9e4fb","#6555a3"],["#fbe3f1","#9c4a7c"],["#e8e8ea","#5c5c62"],["#3a3a3e","#f2f2f4"]];
-const TAG_COLOR_NAMES=["장미","황토","세이지","하늘","라벤더","핑크","민트","모래","살구","레몬","연두","청록","파랑","보라","자홍","회색","검정"];
+/* v169: 겹치는 색 정리, 확실히 다른 12종. 기존 지정은 가장 가까운 색으로 매핑. */
+const TAG_PALETTE=[["#fde3e0","#b03a2e"],["#fdeeda","#b05e14"],["#fdf3c4","#8f7414"],["#e6f4d7","#5a7d1e"],["#dcf2e3","#2e7d4f"],["#d9f2ef","#0f766e"],["#dff0fb","#2b6ea6"],["#e0e7fb","#3b4fa0"],["#ece4fb","#6d4fa0"],["#fbe3f1","#a03a78"],["#e8e8ea","#5c5c62"],["#3a3a3e","#f2f2f4"]];
+const TAG_COLOR_NAMES=["빨강","주황","노랑","연두","초록","청록","하늘","파랑","보라","자홍","회색","검정"];
 function tagColorIndex(tag){const custom=settings().tagColors&&settings().tagColors[tag];if(Number.isInteger(custom)&&TAG_PALETTE[custom])return custom;let h=0;for(const c of String(tag))h=(h*31+c.codePointAt(0))>>>0;return h%TAG_PALETTE.length}
 function tagColor(tag){return TAG_PALETTE[tagColorIndex(tag)]}
 function allTagsWithCount(){const m=new Map();data.entries.forEach(e=>{const tags=new Set([...(e.tags||[]),...extractTags(e.text||"")]);tags.forEach(t=>m.set(t,(m.get(t)||0)+1))});return[...m.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"ko"))}
@@ -2588,9 +2588,21 @@ function renderCalendar(show=true){
 }
 
 /* 검색: 글·#태그, 태그 칩, 최근 검색 */
+let recentMigrated=false;
 function recentSearches(){
+  if(!recentMigrated){
+    recentMigrated=true;
+    if(store.get(LS.recent)==null){
+      /* v168: 태그 칩을 눌러 쌓인 #태그 항목은 최근 검색이 아니므로 버리고,
+         직접 검색했던 기록만 옮긴다. */
+      const old=loadJSON(LS.recentV1,[]);
+      const kept=Array.isArray(old)?old.filter(x=>typeof x==="string"&&x.trim()&&!x.trim().startsWith("#")):[];
+      store.set(LS.recent,JSON.stringify(kept.slice(0,10)));
+    }
+    store.del(LS.recentV1);
+  }
   const v=loadJSON(LS.recent,[]);
-  return Array.isArray(v)?v.filter(x=>typeof x==="string"):[];
+  return Array.isArray(v)?v.filter(x=>typeof x==="string"&&x.trim()):[];
 }
 function saveRecentSearch(q){
   q=q.trim();if(!q)return;
@@ -2646,14 +2658,14 @@ function renderSearch(query="",show=true){
       const t=b.dataset.tag;
       searchShowAll=false;
       if(selectedSearchTags.has(t))selectedSearchTags.delete(t);
-      else{selectedSearchTags.add(t);saveRecentSearch("#"+t)}
+      else selectedSearchTags.add(t); /* 태그 선택은 최근 검색에 남기지 않는다 */
       run(input.value);
       };
     });
     if(!q&&!selectedSearchTags.size&&!searchShowAll){
       const recent=recentSearches();
       body.innerHTML=`
-        ${recent.length?`<div class="section-label">최근 검색</div>
+        ${recent.length?`<div class="section-label">최근 검색 <button type="button" data-clear-recent style="float:right;color:var(--muted);font-size:12px;padding:0">전체 삭제</button></div>
         ${recent.map(r=>`<div class="recent-item"><button type="button" data-recent="${esc(r)}" style="flex:1;text-align:left;padding:0">${esc(r)}</button><button type="button" data-del-recent="${esc(r)}" aria-label="최근 검색 삭제" style="color:var(--muted);padding:0 4px">✕</button></div>`).join("")}`:""}
         ${!tags.length&&!recent.length?'<div class="empty">글 내용이나 #태그로 검색할 수 있어.</div>':""}`;
     }else{
@@ -2705,7 +2717,10 @@ function renderSearch(query="",show=true){
       });
     }
     body.querySelectorAll("[data-recent]").forEach(b=>b.onclick=()=>{
-      searchShowAll=false;input.value=b.dataset.recent;run(input.value);
+      searchShowAll=false;input.value=b.dataset.recent;saveRecentSearch(input.value);run(input.value);
+    });
+    body.querySelectorAll("[data-clear-recent]").forEach(b=>b.onclick=()=>{
+      store.set(LS.recent,"[]");run(input.value);
     });
     body.querySelectorAll("[data-del-recent]").forEach(b=>b.onclick=()=>{
       store.set(LS.recent,JSON.stringify(recentSearches().filter(x=>x!==b.dataset.delRecent)));
@@ -2713,6 +2728,7 @@ function renderSearch(query="",show=true){
     });
     /* v162: 검색 결과 탭은 편집이 아니라 그 묶음 펼치기/접기. 편집은 길게 누르기. */
     bindEntryRows(body,entry=>{
+      saveRecentSearch(input.value); /* 결과를 눌러 본 검색은 실제 검색 기록으로 남긴다 */
       let root=entry,guard=0;
       while(root.replyTo&&entryById(root.replyTo)&&guard++<50)root=entryById(root.replyTo);
       if(searchExpandedThreads.has(root.id))searchExpandedThreads.delete(root.id);
@@ -2725,6 +2741,9 @@ function renderSearch(query="",show=true){
   input.addEventListener("keydown",e=>{
     if(e.key==="Enter"&&!e.isComposing){saveRecentSearch(input.value);run(input.value)}
   });
+  /* 엔터를 안 눌러도, 검색어를 치고 입력창을 벗어나면 실제 검색 기록으로 남긴다.
+     타이핑 도중 부분 검색어는 남기지 않는다. */
+  input.addEventListener("blur",()=>saveRecentSearch(input.value));
   run(query);
   if(show)setTimeout(()=>input.focus(),60);
 }
