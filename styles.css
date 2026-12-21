@@ -1407,3 +1407,30 @@ body.dark .tag-pick{
 .tag-input-row input{flex:1;min-width:0;border:0;background:none;outline:none;
   color:inherit;font:inherit;font-size:16px;padding:12px 2px}
 .tag-input-row:focus-within{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+
+/* v144: 말풍선 최대 너비를 화면 거의 가득으로 — 짧은 글이 두 줄로
+   꺾이지 않게. 시간 표시 자리(약 42px)만 남기고 나머지를 다 쓴다.
+   stack-bubble-row가 내용 너비로 쪼그라들던 것도 행 전체 너비로 고정. */
+.entry-row{width:100%}
+.stack-bubble-row{width:100%}
+.bubble,.entry-stack .bubble,.stack-bubble-row .bubble,
+.home.design-card .bubble{
+  max-width:calc(100% - 42px);
+  word-break:keep-all;overflow-wrap:anywhere;
+}
+.entry-row.is-reply .bubble,
+.home.design-card .entry-row.is-reply .bubble{
+  max-width:calc(100% - 42px);
+}
+@media(min-width:700px){
+  .bubble,.entry-stack .bubble,.stack-bubble-row .bubble,
+  .home.design-card .bubble,
+  .entry-row.is-reply .bubble,
+  .home.design-card .entry-row.is-reply .bubble{max-width:88%}
+}
+@media(min-width:1024px){
+  .bubble,.entry-stack .bubble,.stack-bubble-row .bubble,
+  .home.design-card .bubble,
+  .entry-row.is-reply .bubble,
+  .home.design-card .entry-row.is-reply .bubble{max-width:84%}
+}
