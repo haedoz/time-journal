@@ -57,8 +57,8 @@ body.dark .check.on{color:#191919}
 .collage-more{position:absolute;inset:0;background:linear-gradient(rgba(20,20,20,.32),rgba(20,20,20,.52));color:#fff;display:grid;place-items:center;font-size:calc(19px * var(--font-scale,1));font-weight:700;pointer-events:none}
 /* 라이트박스: 넘기기·다운로드·닫기 */
 .lightbox{position:fixed;inset:0;z-index:90;background:#0b0b0c;display:grid;place-items:center;touch-action:none}
-.lightbox-stage{position:absolute;inset:0;display:grid;place-items:center;padding:64px 14px}
-.lightbox-stage img,.lightbox-stage video{max-width:100%;max-height:100%;border-radius:14px;object-fit:contain}
+.lightbox-stage{position:absolute;inset:0;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);place-items:center;padding:64px 14px}
+.lightbox-stage img,.lightbox-stage video{display:block;max-width:min(100%,calc(100vw - 28px));max-height:min(100%,calc(100dvh - 128px));min-height:0;margin:auto;border-radius:14px;object-fit:contain}
 .lightbox-loading{color:#ddd;font-size:calc(14px * var(--font-scale,1))}
 .lightbox-top{position:absolute;top:0;left:0;right:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;color:#fff}
 .lightbox-count{font-size:calc(13px * var(--font-scale,1));color:rgba(255,255,255,.85);min-width:44px}
