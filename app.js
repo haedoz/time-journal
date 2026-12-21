@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v169";
+const APP_VERSION="v170";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1354,9 +1354,9 @@ function bindEntryRows(root,onTap=null){
       const cell=e.target.closest(".collage-cell");
       if(cell){openLightbox(entry,Number(cell.dataset.mediaIndex)||0);return}
       if(e.target.closest("a,audio,.audio-player"))return; /* 링크·음성 재생은 그쪽으로 */
-      if(entry.secret&&!entry._revealed){revealSecret(entry);return}
-      /* v162: 검색에서는 탭 = 미리보기 펼치기/전체 보기. 편집은 길게 누르기 메뉴로만. */
+      /* v170: 검색에서는 탭 = 달력의 그 글 위치로 이동. 편집은 길게 누르기 메뉴로만. */
       if(onTap){onTap(entry);return}
+      if(entry.secret&&!entry._revealed){revealSecret(entry);return}
       /* 게시물 클릭 = 바로 편집. 하단 입력창에 포커스가 있어도 거기에 싣지 않고
          항상 전체 화면 편집 시트로 연다. */
       closePages();
@@ -2460,6 +2460,7 @@ function refreshOpenPages(){
 /* 달력: 42칸 고정, 기록 점, 선택 날짜 일기(답글 묶음) */
 let calCursor=(()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),1)})();
 let calSelected=dateKey(new Date());
+let calHighlightId=null; /* v170: 검색에서 넘어온 글 위치 표시 */
 /* 연/월 선택 창: 제목(2026년 12월)을 누르면 뜨고, 월을 고르면 그 달로 이동.
    바깥 클릭·Esc 닫힘은 openSheet/전역 핸들러가 처리한다. */
 function openYearMonthSheet(){
@@ -2585,6 +2586,27 @@ function renderCalendar(show=true){
     renderCalendar(false);
   });
   bindEntryRows(page);
+  if(calHighlightId){
+    const hid=calHighlightId;calHighlightId=null;
+    requestAnimationFrame(()=>{
+      const row=page.querySelector(`.entry-row[data-id="${String(hid).replace(/"/g,'\\"')}"]`);
+      if(!row)return;
+      row.classList.add("cal-highlight");
+      row.scrollIntoView({block:"center",behavior:"smooth"});
+      setTimeout(()=>row.classList.remove("cal-highlight"),2600);
+    });
+  }
+}
+/* v170: 검색 결과 글 클릭 → 원글 날짜 달력으로 이동해 그 글 위치 하이라이트.
+   답글은 다른 날 썼어도 원글 날짜 아래 묶이므로 날짜는 원글 기준. */
+function gotoEntryInCalendar(entry){
+  let root=entry,guard=0;
+  while(root.replyTo&&entryById(root.replyTo)&&guard++<50)root=entryById(root.replyTo);
+  calSelected=dateKey(root.createdAt);
+  const[yy,mm]=calSelected.split("-").map(Number);
+  calCursor=new Date(yy,mm-1,1);
+  calHighlightId=entry.id;
+  renderCalendar(true);
 }
 
 /* 검색: 글·#태그, 태그 칩, 최근 검색 */
@@ -2611,8 +2633,6 @@ function saveRecentSearch(q){
 }
 let selectedSearchTags=new Set();
 let searchShowAll=false;
-let searchExpandedThreads=new Set();
-let lastSearchKey="";
 function renderSearch(query="",show=true){
   searchShowAll=false;
   const page=show?showPage("searchPage"):$("#searchPage");
@@ -2631,8 +2651,6 @@ function renderSearch(query="",show=true){
   const run=q=>{
     const body=$("#searchBody",page),tagsBox=$("#searchTags",page);
     q=q.trim();
-    const searchKey=q+"|"+[...selectedSearchTags].sort().join(",")+"|"+searchShowAll;
-    if(searchKey!==lastSearchKey){lastSearchKey=searchKey;searchExpandedThreads=new Set()}
     /* 태그 칩은 검색 중에도 상단에 고정 */
     const tagCount=new Map();
     data.entries.forEach(e=>(e.tags||[]).forEach(t=>tagCount.set(t,(tagCount.get(t)||0)+1)));
@@ -2678,8 +2696,8 @@ function renderSearch(query="",show=true){
         if(isTag)return et.some(t=>t.includes(needle));
         return (e.text||"").toLowerCase().includes(needle)||et.some(t=>t.includes(needle));
       });
-      /* v161: 원글이 검색되면 답글도 따라 나오되, 검색에 안 걸린 답글은
-         미리보기로 접어 두고 누르면 전체가 보인다. */
+      /* v170: 답글은 검색에 걸렸든 아니든 한 줄씩 미리보기로만 보인다.
+         글(원글·답글 미리보기)을 누르면 달력의 그 글 위치로 이동한다. */
       const hitIds=new Set(hits.map(e=>e.id));
       const childrenOf=new Map();
       data.entries.forEach(e=>{if(e.replyTo&&entryById(e.replyTo)){if(!childrenOf.has(e.replyTo))childrenOf.set(e.replyTo,[]);childrenOf.get(e.replyTo).push(e)}});
@@ -2687,33 +2705,32 @@ function renderSearch(query="",show=true){
       const descendants=root=>{const out=[],seen=new Set([root.id]);const walk=e=>{(childrenOf.get(e.id)||[]).slice().sort(byCreatedAsc).forEach(c=>{if(seen.has(c.id))return;seen.add(c.id);out.push(c);walk(c)})};walk(root);return out};
       const groups=[],groupSeen=new Set();
       hits.forEach(e=>{const r=rootOf(e);if(!groupSeen.has(r.id)){groupSeen.add(r.id);groups.push(r)}});
-      const previewText=e=>e.secret?"비밀 일기":((e.text||"").replace(/#[^\s#]+/g,"").trim()||(e.media&&e.media.length?"사진":""));
+      const previewText=e=>{
+        if(e.secret)return "비밀 일기";
+        const t=(e.text||"").replace(/#[^\s#]+/g,"").replace(/\s+/g," ").trim();
+        if(t)return t;
+        const types=(e.media||[]).map(m=>m.type);
+        if(types.includes("video"))return "영상";
+        if(types.includes("audio"))return "음성녹음";
+        if(types.length)return "사진";
+        return "내용 없음";
+      };
       let html="",lastKey="";
       groups.forEach(root=>{
         const k=dateKey(root.createdAt);
         if(k!==lastKey){html+=`<div class="result-date">${fmtDayLabel(k)}</div>`;lastKey=k}
-        const replies=descendants(root);
-        const matchedReplies=replies.filter(e=>hitIds.has(e.id));
-        const otherReplies=replies.filter(e=>!hitIds.has(e.id));
-        const expanded=searchExpandedThreads.has(root.id);
-        if(hitIds.has(root.id)||searchShowAll||expanded)html+=entryHTML(root,{depth:0});
-        else html+=`<button class="thread-context" type="button" data-expand-thread="${root.id}"><span class="thread-context-label">원글</span><span class="thread-context-text">${esc(previewText(root).slice(0,60))}</span></button>`;
-        matchedReplies.forEach(e=>{html+=entryHTML(e,{depth:1,lineAbove:true})});
-        if(otherReplies.length){
-          if(expanded){
-            otherReplies.forEach(e=>{html+=entryHTML(e,{depth:1,lineAbove:true})});
-            html+=`<button class="thread-preview" type="button" data-expand-thread="${root.id}">답글 접기</button>`;
-          }else{
-            const snippets=otherReplies.slice(0,2).map(e=>esc(previewText(e).slice(0,40))).filter(Boolean).join(" · ");
-            html+=`<button class="thread-preview" type="button" data-expand-thread="${root.id}"><span class="thread-preview-count">답글 ${otherReplies.length}개</span>${snippets?`<span class="thread-preview-text">${snippets}</span>`:""}<span class="thread-preview-more">전체 보기</span></button>`;
-          }
-        }
+        if(hitIds.has(root.id)||searchShowAll)html+=entryHTML(root,{depth:0});
+        else html+=`<button class="thread-context" type="button" data-goto-entry="${root.id}"><span class="thread-context-label">원글</span><span class="thread-context-text">${esc(previewText(root))}</span><span class="reply-preview-time">${fmtTime(root.createdAt)}</span></button>`;
+        descendants(root).forEach(e=>{
+          const matched=hitIds.has(e.id);
+          html+=`<button class="reply-preview${matched?" matched":""}" type="button" data-goto-entry="${e.id}"><span class="reply-preview-mark">${ICONS.reply}</span><span class="reply-preview-text">${esc(previewText(e))}</span><span class="reply-preview-time">${fmtTime(e.createdAt)}</span></button>`;
+        });
       });
       body.innerHTML=`<div class="search-results">${hits.length?html:'<div class="empty">검색 결과가 없어.</div>'}</div>`;
-      body.querySelectorAll("[data-expand-thread]").forEach(b=>b.onclick=()=>{
-        const id=b.dataset.expandThread;
-        if(searchExpandedThreads.has(id))searchExpandedThreads.delete(id);else searchExpandedThreads.add(id);
-        run(input.value);
+      body.querySelectorAll("[data-goto-entry]").forEach(b=>b.onclick=()=>{
+        saveRecentSearch(input.value);
+        const entry=entryById(b.dataset.gotoEntry);
+        if(entry)gotoEntryInCalendar(entry);
       });
     }
     body.querySelectorAll("[data-recent]").forEach(b=>b.onclick=()=>{
@@ -2726,14 +2743,10 @@ function renderSearch(query="",show=true){
       store.set(LS.recent,JSON.stringify(recentSearches().filter(x=>x!==b.dataset.delRecent)));
       run(input.value);
     });
-    /* v162: 검색 결과 탭은 편집이 아니라 그 묶음 펼치기/접기. 편집은 길게 누르기. */
+    /* v170: 검색 결과 탭은 편집이 아니라 달력의 그 글 위치로 이동. 편집은 길게 누르기. */
     bindEntryRows(body,entry=>{
       saveRecentSearch(input.value); /* 결과를 눌러 본 검색은 실제 검색 기록으로 남긴다 */
-      let root=entry,guard=0;
-      while(root.replyTo&&entryById(root.replyTo)&&guard++<50)root=entryById(root.replyTo);
-      if(searchExpandedThreads.has(root.id))searchExpandedThreads.delete(root.id);
-      else searchExpandedThreads.add(root.id);
-      run(input.value);
+      gotoEntryInCalendar(entry);
     });
   };
   let timer;

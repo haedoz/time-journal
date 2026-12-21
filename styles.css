@@ -1469,3 +1469,12 @@ label.tool-btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .thread-preview-text,.thread-context-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .thread-preview-more{flex:none;color:var(--accent)}
 .thread-context{width:100%;margin-left:0}
+
+/* v170: 검색 답글 한 줄 미리보기 + 달력 위치 하이라이트 */
+.reply-preview{display:flex;align-items:center;gap:8px;width:calc(100% - 24px);margin-left:24px;margin-top:-4px;text-align:left;background:var(--card);border:0;border-radius:14px;padding:9px 12px;color:var(--muted);font-size:calc(13px * var(--font-scale,1));cursor:pointer}
+.reply-preview.matched{color:var(--ink)}
+.reply-preview-mark{flex:none;display:grid;place-items:center;color:var(--muted)}
+.reply-preview-mark svg{width:14px;height:14px}
+.reply-preview-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reply-preview-time{flex:none;color:var(--muted);font-size:calc(11.5px * var(--font-scale,1));font-variant-numeric:tabular-nums}
+.entry-row.cal-highlight{outline:2px solid var(--accent);outline-offset:3px;border-radius:18px;background:color-mix(in srgb,var(--accent) 14%,transparent)}

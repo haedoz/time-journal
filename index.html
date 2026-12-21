@@ -6,8 +6,8 @@
 <title>모먼트</title>
 <meta name="theme-color" content="#ececee">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png?v=169">
-<link rel="apple-touch-icon" href="icon-180.png?v=169">
+<link rel="icon" href="icon-192.png?v=170">
+<link rel="apple-touch-icon" href="icon-180.png?v=170">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="모먼트">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -37,7 +37,7 @@ html.boot-locked .pin-pad button{touch-action:manipulation;-webkit-touch-callout
 html.boot-locked .pin-pad button.pin-pressed{background:#dedee2;transform:scale(.96)}
 html.boot-locked.boot-dark .pin-pad button.pin-pressed{background:#3a3d44}
 </style>
-<link rel="stylesheet" href="styles.css?v=169">
+<link rel="stylesheet" href="styles.css?v=170">
 </head>
 <body>
 <div id="lock" class="lock hidden">
@@ -89,7 +89,7 @@ html.boot-locked.boot-dark .pin-pad button.pin-pressed{background:#3a3d44}
 <div id="app">
   <header class="topbar">
     <button id="datePill" class="date-pill" type="button"><span id="datePillText"></span></button>
-    <div class="mascot-wrap" id="homeMascot" title="모먼트"><img class="mascot-img" src="mascot.png?v=169" alt="모몽가"></div>
+    <div class="mascot-wrap" id="homeMascot" title="모먼트"><img class="mascot-img" src="mascot.png?v=170" alt="모몽가"></div>
     <div class="top-actions">
       <button id="searchBtn" class="circle-btn" type="button" aria-label="검색">🔍</button>
       <button id="settingsBtn" class="circle-btn" type="button" aria-label="설정">⚙️</button>
@@ -128,7 +128,7 @@ html.boot-locked.boot-dark .pin-pad button.pin-pressed{background:#3a3d44}
 <input type="file" id="backupPicker" class="file-input-hidden" accept="application/json,.json">
 <input type="file" id="profilePicker" class="file-input-hidden" accept="image/*">
 <input type="file" id="fontPicker" class="file-input-hidden" multiple accept=".woff2,.woff,.ttf,.otf,font/*">
-<script src="app.js?v=169"></script>
+<script src="app.js?v=170"></script>
 <script>
 (function(){var t=document.getElementById("datePillText");if(t){var n=new Date(),days=["일","월","화","수","목","금","토"];t.textContent=(n.getMonth()+1)+"월 "+n.getDate()+"일 ("+days[n.getDay()]+")";}
 window.__shhBoot=setTimeout(function(){if(!window.__shhReady){var h=document.getElementById("home");if(h&&!h.innerHTML)h.innerHTML='<div class="empty">앱 파일을 불러오지 못했어.<br><button class="ghost-btn" style="max-width:240px" onclick="location.reload(true)">새로고침</button></div>';}},4000);})();
