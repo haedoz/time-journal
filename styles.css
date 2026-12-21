@@ -1515,11 +1515,9 @@ label.tool-btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
   }
 }
 
-/* v174: 검색은 걸린 글만. 답글이면 작은 "댓글" 표시만 붙는다.
-   v175: 검색에서는 댓글 들여쓰기(tab) 없이 왼쪽 정렬, 회색 말풍선 색상으로만 구분. */
+/* v174: 검색은 걸린 글만.
+   v175: 검색에서는 댓글 들여쓰기(tab) 없이 왼쪽 정렬, 회색 말풍선 색상으로만 구분.
+   v176: "댓글" 표시도 제거. */
 .search-hit{display:flex;flex-direction:column;gap:4px;min-width:0}
 .search-results .entry-row{margin-left:0;max-width:100%}
 .search-results .entry-row.is-reply .bubble{max-width:82%}
-.search-reply-badge{display:inline-flex;align-items:center;gap:4px;margin-left:2px;
-  color:var(--muted);font-size:calc(11.5px * var(--font-scale,1));line-height:1.4}
-.search-reply-badge svg{width:13px;height:13px}

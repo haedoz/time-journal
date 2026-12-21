@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v175";
+const APP_VERSION="v176";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -2724,13 +2724,13 @@ function renderSearch(query="",show=true){
         return (e.text||"").toLowerCase().includes(needle)||et.some(t=>t.includes(needle));
       });
       /* v174: 미리보기 없이 검색에 걸린 글만 결과로 보여준다.
-         답글이 걸리면 "댓글" 표시만 붙이고 원글 맥락은 붙이지 않는다. */
+         v176: 답글 "댓글" 표시도 제거. 회색 말풍선 색상으로만 구분한다. */
       let html="",lastKey="";
       hits.forEach(e=>{
         const k=dateKey(e.createdAt);
         if(k!==lastKey){html+=`<div class="result-date">${fmtDayLabel(k)}</div>`;lastKey=k}
         const isReply=!!(e.replyTo&&entryById(e.replyTo));
-        html+=`<div class="search-hit">${isReply?`<div class="search-reply-badge">${ICONS.reply}<span>댓글</span></div>`:""}${entryHTML(e,{depth:isReply?1:0,hideQuote:true,noIndent:true})}</div>`;
+        html+=`<div class="search-hit">${entryHTML(e,{depth:isReply?1:0,hideQuote:true,noIndent:true})}</div>`;
       });
       body.innerHTML=`<div class="search-results">${hits.length?html:'<div class="empty">검색 결과가 없어.</div>'}</div>`;
     }
