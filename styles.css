@@ -1297,7 +1297,7 @@ body.write-fab #home{padding-bottom:104px}
    말풍선·카드·타임라인·검색·입력창·작성 시트·통계 모두 같은 모양. */
 .tag-pill{
   background:var(--tag-bg);color:var(--tag-fg);
-  border-radius:999px;padding:1px 8px 2px;margin:0 2px;
+  border-radius:999px;padding:1px 8px 2px;margin:0 1px;
   font-size:.82em;line-height:1.45;vertical-align:baseline;
 }
 body.dark .tag-pill{
@@ -1305,7 +1305,7 @@ body.dark .tag-pill{
   color:color-mix(in srgb,var(--tag-fg) 45%,#fff);
 }
 .tag-pill .tag-x{margin-left:2px;padding:0}
-#composeInput .tag-pill{margin:0 2px}
+#composeInput .tag-pill{margin:0 1px}
 .input-pill #input .tag-pill{padding:0 7px 1px}
 /* 검색 태그도 항상 알약 배경, 선택하면 진한 색으로 반전 */
 .tag-chip{background:var(--tag-bg);color:var(--tag-fg);border-radius:999px;padding:6px 11px}
@@ -1347,3 +1347,54 @@ body.dark .tag-pick{
   background:var(--pill);color:var(--muted);font-size:12px;
   display:grid;place-items:center;padding:0;margin-left:auto;
 }
+
+
+/* v139: 작성/편집 시트 순서 글 → 사진 → 태그.
+   태그 줄은 사진 아래. 비어 있으면 높이 0이라 빈 공간이 없고,
+   태그가 생기거나 포커스되면 나타난다. */
+.compose-tags{outline:none;line-height:1.55;white-space:pre-wrap;word-break:break-word;
+  font-size:calc(15px * var(--font-scale,1));min-height:0;margin-top:0}
+.compose-tags.has-tags,.compose-tags:focus{min-height:28px;margin-top:10px;padding-bottom:10px}
+.compose-body.has-media .compose-media{padding-bottom:0}
+.compose-tags .tag-pill{margin:0 1px}
+.compose-tags .tag-pill .tag-x{padding:0}
+
+/* v139: 시트 너비 화면 가득 — 왼쪽 쏠림 방지, 전송 버튼 오른쪽 끝.
+   넓은 화면(>=1024px)은 기존 가운데 컬럼(max-width) 유지. */
+.compose-page{left:0!important;right:0!important;width:100%!important;max-width:none!important}
+.compose-inner{width:100%!important;margin-left:auto;margin-right:auto}
+@media(max-width:1023px){
+  .compose-inner{max-width:none!important}
+}
+.compose-head,.compose-body,.compose-toolbar{width:100%!important;align-self:stretch!important}
+.compose-toolbar{justify-content:flex-start}
+.compose-tool-spacer{flex:1 1 auto;min-width:0}
+.compose-send{margin-left:auto;flex:none}
+
+/* v139: 편집 시트 삭제 버튼 + 확인 모달이 시트 위에 뜨게 */
+.compose-del{color:var(--red);flex:none}
+.compose-del svg{width:19px;height:19px}
+.sheet-backdrop{z-index:80}
+
+/* v139: 태그 선택 바 — 가로 스크롤로 잘리지 않게 여러 줄로 감싸
+   전부 보이게 하고, 카드 배경으로 다듬는다. */
+.tag-picker{
+  flex-wrap:wrap;overflow:visible;align-items:center;align-content:flex-start;
+  gap:7px;background:var(--card);border:1px solid color-mix(in srgb,var(--line) 55%,transparent);
+  border-radius:18px;padding:10px;margin:0 0 8px;
+  box-shadow:0 6px 18px rgba(60,55,45,.07);
+}
+.compose-inner .tag-picker{padding:10px;margin:8px 0 2px}
+.tag-pick{padding:6px 12px;line-height:1.35}
+.tag-pick-new{padding:5px 12px;background:var(--pill)}
+.tag-pick-close{margin-left:auto;align-self:center}
+
+/* v140: 말풍선 너비가 태그 한 줄까지 고려하게 — 끝 태그 행은
+   width:max-content라 말풍선이 태그 줄만큼 넓어지고, 최대 너비를
+   넘을 때만 태그가 다음 줄로 감긴다. */
+.bubble{width:fit-content}
+.home.design-timeline .bubble{width:auto}
+.home.design-timeline .entry-row.is-reply .bubble{width:fit-content}
+.bubble-tag-row{display:flex;flex-wrap:wrap;gap:3px 2px;width:max-content;max-width:100%;margin-top:5px}
+.bubble-tag-row.only{margin-top:0}
+.bubble-tag-row .tag-pill{margin:0;flex:none}

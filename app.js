@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v136";
+const APP_VERSION="v140";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -177,20 +177,33 @@ function openTagColorsSheet(){
 function tagChipHTML(tag,removable=false){const[bg,fg]=tagColor(tag);return `<span class="tag-pill" data-tag="${esc(tag)}" contenteditable="false" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(tag)}${removable?'<button type="button" class="tag-x" aria-label="태그 삭제">×</button>':""}</span>`}
 /* 본문 속 #태그를 칩으로 한 번만 표시 (아래 태그 줄 중복 제거) */
 function richTextHTML(text,removable=false){
-  const renderTags=t=>String(t||"").split(/(#[^\s#]+)/g).map(part=>{
+  /* v138: 태그 사이 공백 문자 제거(알약 마진과 중복돼 간격이 벌어짐) */
+  const renderTags=t=>String(t||"").replace(/(#[^\s#]+)[ \t]+(?=#)/g,"$1").split(/(#[^\s#]+)/g).map(part=>{
     const m=part.match(/^#([^\s#]+)$/);
     return m?tagChipHTML(m[1],removable):esc(part);
   }).join("");
   if(removable)return renderTags(text);
+  /* v140: 글 끝 태그들은 한 줄 태그 행으로 분리한다. 인라인 알약으로
+     두면 말풍선 너비가 본문 줄 기준으로만 잡혀, 본문보다 긴 태그 줄이
+     두 줄로 떨어졌다. 태그 행(width:max-content)이 너비 계산에 들어가
+     말풍선이 태그 한 줄만큼 넓어진다(최대 너비 넘으면 그때만 감김). */
+  const renderBody=t=>{
+    const s=String(t||"");
+    const m=s.match(/(?:^|\s)((?:#[^\s#]+)(?:\s+#[^\s#]+)*)\s*$/);
+    if(!m)return renderTags(s);
+    const before=s.slice(0,m.index).replace(/\s+$/,"");
+    const pills=m[1].trim().split(/\s+/).map(tag=>tagChipHTML(tag.slice(1))).join("");
+    return (before?renderTags(before):"")+`<span class="bubble-tag-row${before?"":" only"}">${pills}</span>`;
+  };
   /* 링크는 본문에서 빼고 아래 미리보기 카드로 보여준다(원본 앱 방식). */
   const urls=extractUrls(text);
-  if(!urls.length)return renderTags(text);
+  if(!urls.length)return renderBody(text);
   let body=String(text||"");
   urls.forEach(u=>{body=body.split(u).join("")});
   body=body.replace(/\n{3,}/g,"\n\n").trim();
   const cards=urls.slice(0,3).map(linkCardHTML).join("");
   setTimeout(hydrateLinkCards,0);
-  return (body?renderTags(body):"")+cards;
+  return (body?renderBody(body):"")+cards;
 }
 const URL_RE=/https?:\/\/[^\s<>"']+/g;
 function extractUrls(text){
@@ -401,10 +414,10 @@ function renderTagPicker(){
       : `<span class="tag-pick-empty">아직 쓴 태그가 없어</span>`)+
     `<button type="button" class="tag-pick-close" data-pick-close aria-label="태그 목록 닫기">✕</button>`;
   tagPickerEl.querySelectorAll("button").forEach(b=>{
-    let handledAt=0;
-    b.addEventListener("pointerdown",e=>{
-      /* 포커스/키보드 유지한 채 한 번 탭으로 동작 */
-      e.preventDefault();handledAt=Date.now();
+    /* v137: pointerdown은 포커스 유지용, 실행은 click에서(클릭 누수 방지) */
+    b.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation()});
+    b.addEventListener("click",e=>{
+      e.preventDefault();e.stopPropagation();
       if(b.hasAttribute("data-pick-close")){closeTagPicker();return}
       if(b.hasAttribute("data-pick-new")){
         const cb=tagPickerTarget&&tagPickerTarget.onChange;
@@ -419,7 +432,6 @@ function renderTagPicker(){
       if(tagPickerTarget&&tagPickerTarget.onChange)tagPickerTarget.onChange();
       renderTagPicker();
     });
-    b.onclick=e=>{if(Date.now()-handledAt<700)e.preventDefault()};
   });
 }
 function toggleTagPicker(el,insertBefore,onChange){
@@ -1155,6 +1167,51 @@ function pinComposeBodyToBottom(){
   },ms));
 }
 function cancelComposePin(){composePinCancelled=true;composePinBottomUntil=0}
+
+/* v139: 작성/편집 시트 순서 글 → 사진 → 태그.
+   태그는 본문 에디터에서 분리해 사진 아래 태그 줄(#composeTags)에 둔다.
+   저장할 때는 본문 뒤에 태그를 붙여 기존 텍스트 형식(#태그)을 유지한다. */
+function splitComposeText(text){
+  const tags=extractTags(text||"");
+  let body=String(text||"").replace(/#[^\s#]+/g,"");
+  body=body.split("\n").map(l=>l.replace(/[ \t]{2,}/g," ").replace(/^[ \t]+/,"").replace(/[ \t]+$/,"")).join("\n");
+  return {body:normalizeComposeText(body),tags};
+}
+function composeTagTokens(){
+  const tagEl=$("#composeTags"),input=$("#composeInput");
+  const fromArea=tagEl?editorText(tagEl).split(/\s+/).map(t=>t.replace(/^#+/,"")).filter(Boolean):[];
+  const fromBody=input?extractTags(editorText(input)):[];
+  return [...new Set([...fromArea,...fromBody])];
+}
+function composeFullText(){
+  const input=$("#composeInput");
+  const {body}=splitComposeText(input?editorText(input):"");
+  const tags=composeTagTokens();
+  const tagLine=tags.map(t=>"#"+t).join(" ");
+  return body&&tagLine?body+"\n"+tagLine:(body||tagLine);
+}
+function syncComposeTagArea(){
+  const tagEl=$("#composeTags");if(!tagEl)return;
+  tagEl.classList.toggle("has-tags",!!editorText(tagEl).trim());
+}
+/* 본문에서 알약으로 변환된 태그를 사진 아래 태그 줄로 옮긴다 */
+function relocateComposeTags(){
+  const input=$("#composeInput"),tagEl=$("#composeTags");
+  if(!input||!tagEl)return;
+  const pills=[...input.querySelectorAll(".tag-pill")];
+  if(pills.length){
+    const existing=new Set(extractTags(editorText(tagEl)));
+    pills.forEach(p=>{
+      const next=p.nextSibling;
+      if(next&&next.nodeType===3&&/^[\s\u00a0]$/.test(next.textContent))next.remove();
+      if(existing.has(p.dataset.tag)){p.remove();return}
+      existing.add(p.dataset.tag);
+      tagEl.appendChild(p);
+      tagEl.appendChild(document.createTextNode("\u00a0"));
+    });
+  }
+  syncComposeTagArea();
+}
 function openCompose(opts={}){
   const base=opts.entry?new Date(opts.entry.createdAt):new Date();
   composeState={date:new Date(base),media:opts.entry?[...(opts.entry.media||[])]:[],editId:opts.entry?opts.entry.id:null,calCursor:new Date(base.getFullYear(),base.getMonth(),1)};
@@ -1168,13 +1225,14 @@ function openCompose(opts={}){
           <button class="compose-pill" id="composeDatePill" type="button"><span id="composeDateText"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>
           <button class="compose-pill" id="composeTimePill" type="button"><span id="composeTimeText"></span></button>
         </div>
-        <span class="compose-head-spacer"></span>
+        ${opts.entry?`<button class="compose-x compose-del" id="composeDelete" type="button" aria-label="일기 삭제">${ICONS.trash}</button>`:'<span class="compose-head-spacer"></span>'}
       </div>
       <div class="compose-pop hidden" id="composePop"></div>
       <div class="compose-body">
         ${replyTo?`<div class="reply-quote compose-reply"><span class="compose-reply-label">답글 다는 중</span>${esc((replyTo.secret?"비밀 일기":(replyTo.text||"사진")).slice(0,80))}</div>`:""}
         <div id="composeInput" contenteditable="true" role="textbox" aria-multiline="true"></div>
         <div id="composeMedia" class="compose-media"></div>
+        <div id="composeTags" class="compose-tags" contenteditable="true" role="textbox" aria-label="태그"></div>
       </div>
       <div class="compose-toolbar">
         <button class="tool-btn" id="composeCamera" type="button" aria-label="사진 찍기">${ICONS.camera}</button>
@@ -1189,17 +1247,31 @@ function openCompose(opts={}){
   document.body.classList.add("compose-open");
   syncComposeSheetToViewport();startComposeWatch();
   const input=$("#composeInput");
-  setEditor(input,opts.entry?normalizeComposeText(opts.entry.text||""):"");
+  const tagEl=$("#composeTags");
+  const split=splitComposeText(opts.entry?normalizeComposeText(opts.entry.text||""):"");
+  setEditor(input,split.body);
+  tagEl.innerHTML=split.tags.map(t=>tagChipHTML(t,true)).join("\u00a0")+(split.tags.length?"\u00a0":"");
+  syncComposeTagArea();
   /* v127: 에디터 DOM에 남은 빈 줄(<br> 연속/빈 div)을 실제로 제거한다.
      정규화된 텍스트와 DOM 텍스트가 다르면 다시 세팅해 태그가 글 바로 아래 붙게 한다. */
   {const want=normalizeComposeText(editorText(input));
    if(editorText(input).trim()!==want)setEditor(input,want);
    input.querySelectorAll("div,p").forEach(d=>{if(!d.textContent.trim()&&!d.querySelector(".tag-pill"))d.remove()});
    let brs=[...input.querySelectorAll("br")];
-   brs.forEach((b,i)=>{const n=b.nextSibling;if(n&&n.tagName==="BR")b.remove()});}bindTagEditor(input,updateComposeSend);bindComposeCaretScroll(input);
+   brs.forEach((b,i)=>{const n=b.nextSibling;if(n&&n.tagName==="BR")b.remove()});}bindTagEditor(input,updateComposeSend);bindTagEditor(tagEl,updateComposeSend);bindComposeCaretScroll(input);
+  /* 본문에서 #태그 뒤 엔터를 쳐도 태그 줄로 내려보낸다 */
+  input.addEventListener("keydown",e=>{
+    if(e.key!=="Enter"||e.isComposing)return;
+    if(convertTagBeforeCaret(input,false)){e.preventDefault();relocateComposeTags();updateComposeSend()}
+  });
   updateComposePills();renderComposeMedia();updateComposeSend();
   
   $("#composeClose").onclick=closeCompose;
+  const delBtn=$("#composeDelete");
+  if(delBtn)delBtn.onclick=()=>{
+    const id=composeState&&composeState.editId;if(!id)return;
+    confirmSheet("이 일기를 삭제할까?",()=>{closeCompose();deleteEntry(id);toast("삭제했어.")});
+  };
   $("#composeDatePill").onclick=()=>toggleComposePop("date");
   $("#composeTimePill").onclick=()=>toggleComposePop("time");
   $("#composeCamera").onclick=()=>$("#cameraPicker").click();
@@ -1208,7 +1280,7 @@ function openCompose(opts={}){
   {let tagHandledAt=0;
    $("#composeTag").addEventListener("pointerdown",e=>{
      e.preventDefault();tagHandledAt=Date.now();
-     toggleTagPicker(input,$(".compose-toolbar"),updateComposeSend);
+     toggleTagPicker(tagEl,$(".compose-toolbar"),updateComposeSend);
    });
    $("#composeTag").onclick=e=>{if(Date.now()-tagHandledAt<700)e.preventDefault()};}
   $("#composeMic").onclick=e=>startDictation(input,e.currentTarget,updateComposeSend);
@@ -1217,7 +1289,7 @@ function openCompose(opts={}){
   if(cbody){cbody.ontouchmove=cancelComposePin;cbody.onwheel=cancelComposePin;
     /* v128: 에디터 최소높이 제거 대신 본문 빈 곳 클릭 시 입력 포커스 */
     cbody.addEventListener("click",e=>{
-      if(e.target.closest("#composeInput,.compose-media,button,a"))return;
+      if(e.target.closest("#composeInput,#composeTags,.compose-media,button,a"))return;
       input.focus();
       try{const r=document.createRange();r.selectNodeContents(input);r.collapse(false);
         const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}catch(err){}
@@ -1246,7 +1318,9 @@ function updateComposePills(){
 }
 function updateComposeSend(){
   const btn=$("#composeSend");if(!btn||!composeState)return;
-  const has=!!(editorText($("#composeInput")).trim()||composeState.media.length);
+  relocateComposeTags();
+  const tagEl=$("#composeTags");
+  const has=!!(editorText($("#composeInput")).trim()||(tagEl&&editorText(tagEl).trim())||composeState.media.length);
   btn.classList.toggle("ready",has);
 }
 function renderComposeMedia(){
@@ -1374,7 +1448,7 @@ function bindComposeMediaDrag(box){
 }
 function submitCompose(){
   if(!composeState)return;
-  const text=editorText($("#composeInput")).trim();
+  const text=composeFullText();
   if(!text&&!composeState.media.length)return;
   const createdAt=composeState.date.toISOString();
   if(composeState.editId){
@@ -1710,12 +1784,15 @@ function openPlusMenu(){
     <button type="button" data-plus="library"><span class="plus-ico">${ICONS.photo}</span><span>보관함에서 선택</span></button>
     <button type="button" data-plus="camera"><span class="plus-ico">${ICONS.camera}</span><span>사진 찍기</span></button>`;
   menu.classList.remove("hidden");
+  /* v137: pointerdown에서는 포커스 이동만 막고(키보드 유지), 실행은 click에서.
+     pointerdown에서 메뉴를 닫아 버튼을 없애면 뒤이은 click이 손가락 아래
+     뒤 글에 떨어져 편집 화면이 열리는 클릭 누수가 생긴다. */
+  menu.addEventListener("pointerdown",e=>e.stopPropagation());
+  menu.addEventListener("click",e=>e.stopPropagation());
   menu.querySelectorAll("[data-plus]").forEach(b=>{
-    /* v135: pointerdown에서 처리해 입력창 포커스/키보드를 유지한 채 한 번 탭으로 동작.
-       뒤이은 click은 중복 실행되지 않게 막는다. */
-    let handledAt=0;
-    b.addEventListener("pointerdown",e=>{
-      e.preventDefault();handledAt=Date.now();
+    b.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation()});
+    b.addEventListener("click",e=>{
+      e.preventDefault();e.stopPropagation();
       closePlusMenu();
       const act=b.dataset.plus;
       if(act==="tag"){
@@ -1725,7 +1802,6 @@ function openPlusMenu(){
       }else if(act==="library")$("#filePicker").click();
       else if(act==="camera")$("#cameraPicker").click();
     });
-    b.onclick=e=>{if(Date.now()-handledAt<700)e.preventDefault()};
   });
 }
 
@@ -3695,11 +3771,14 @@ function syncComposeSheetToViewport(){
   const vv=window.visualViewport,page=$("#composePage");
   if(!page||page.classList.contains("hidden"))return;
   if(!vv){page.style.top="0px";page.style.height="100dvh";return}
-  const top=Math.round(vv.offsetTop*10)/10,left=Math.round(vv.offsetLeft*10)/10;
-  const width=Math.round(vv.width*10)/10,height=Math.round(vv.height*10)/10;
+  /* v139: 너비/왼쪽은 CSS로 화면 가득 고정한다. vv.width를 쓰면
+     시트가 화면보다 좁아져 왼쪽으로 쏠리고 전송 버튼이 오른쪽 끝에
+     붙지 않았다. top/height만 키보드에 맞춘다. */
+  const top=Math.round(vv.offsetTop*10)/10;
+  const height=Math.round(vv.height*10)/10;
   if(page.__vvTop!==top){page.__vvTop=top;page.style.top=top+"px"}
-  if(page.__vvLeft!==left){page.__vvLeft=left;page.style.left=left+"px"}
-  if(page.__vvWidth!==width){page.__vvWidth=width;page.style.width=width+"px"}
+  if(page.style.left)page.style.left="";
+  if(page.style.width)page.style.width="";
   if(page.__vvHeight!==height){page.__vvHeight=height;page.style.height=height+"px"}
   const inner=$(".compose-inner",page);
   if(inner&&inner.style.paddingBottom)inner.style.paddingBottom="";
