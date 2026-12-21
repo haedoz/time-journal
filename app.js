@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v157";
+const APP_VERSION="v158";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -981,13 +981,17 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null}={})
   const visualMedia=(e.media||[]).filter(m=>m.type!=="audio");
   const audioHTML=e.secret?"":(e.media||[]).filter(m=>m.type==="audio").map(m=>{
     const src=mediaSrc(m);if(!src)ensureMediaLoaded(m);
-    return `<div class="audio-player">${ICONS.mic}<audio controls preload="metadata" src="${src}"></audio></div>`;
+    /* 파형 막대: id 해시로 결정적 높이 (같은 녹음은 항상 같은 모양) */
+    let h=0;for(const c of String(m.id||""))h=(h*31+c.charCodeAt(0))>>>0;
+    const bars=Array.from({length:28},(_,i)=>{h=(h*1103515245+12345)>>>0;return `<i style="height:${5+(h%15)}px"></i>`}).join("");
+    return `<div class="audio-player"><button type="button" class="audio-play" aria-label="음성 재생"><span class="audio-play-ico"></span></button><span class="audio-wave">${bars}</span><span class="audio-dur">${fmtDur(m.duration)}</span><audio preload="metadata" src="${src}"></audio></div>`;
   }).join("");
   let body;
   if(e.secret)body=`<div class="bubble secret-bubble">${ICONS.lock}<span>비밀 일기 · 눌러서 보기</span></div>`;
-  else if(visualMedia.length&&!e.text)body=(quote?`<div class="reply-media">${quote}${mediaCollageHTML(visualMedia)}</div>`:mediaCollageHTML(visualMedia))+audioHTML;
-  else if(!e.text&&audioHTML)body=quote?`<div class="reply-media">${quote}${audioHTML}</div>`:audioHTML;
-  else body=`<div class="bubble">${quote}${richTextHTML(e.text)}</div>`+audioHTML;
+  else if(visualMedia.length&&!e.text)body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}${audioHTML}</div>`;
+  else if(!e.text&&audioHTML)body=quote?`<div class="entry-stack">${quote}${audioHTML}</div>`:audioHTML;
+  else if(audioHTML)body=`<div class="entry-stack"><div class="bubble">${quote}${richTextHTML(e.text)}</div>${audioHTML}</div>`;
+  else body=`<div class="bubble">${quote}${richTextHTML(e.text)}</div>`;
   /* 사진+글: 콜라주는 말풍선 밖에 먼저, 글은 그 아래 말풍선으로 분리.
      시간은 글 말풍선 바로 옆에 붙인다(묶음이 가로로 꽉 차 시간을 오른쪽 끝으로 밀지 않게). */
   let timeInBody=false;
@@ -998,6 +1002,37 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null}={})
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
   return `<div class="entry-row ${selecting?"selecting":""}${d>0?" is-reply":""}" data-id="${e.id}" data-depth="${d}" style="--depth:${indent}">${line}${check}${body}${timeInBody?"":`<span class="time">${fmtTime(e.createdAt)}</span>`}</div>`;
 }
+/* 음성 플레이어: 재생/일시정지 + 파형 진행 표시 */
+document.addEventListener("click",e=>{
+  const btn=e.target.closest(".audio-play");if(!btn)return;
+  e.stopPropagation();
+  const wrap=btn.closest(".audio-player"),au=wrap&&wrap.querySelector("audio");if(!au)return;
+  document.querySelectorAll(".audio-player audio").forEach(o=>{if(o!==au&&!o.paused)o.pause()});
+  if(au.paused)au.play().catch(()=>{});else au.pause();
+});
+document.addEventListener("play",e=>{
+  const au=e.target;if(!(au instanceof HTMLAudioElement))return;
+  const wrap=au.closest(".audio-player");if(wrap)wrap.classList.add("playing");
+},true);
+document.addEventListener("pause",e=>{
+  const au=e.target;if(!(au instanceof HTMLAudioElement))return;
+  const wrap=au.closest(".audio-player");if(wrap)wrap.classList.remove("playing");
+},true);
+document.addEventListener("timeupdate",e=>{
+  const au=e.target;if(!(au instanceof HTMLAudioElement))return;
+  const wrap=au.closest(".audio-player");if(!wrap)return;
+  const bars=wrap.querySelectorAll(".audio-wave i");
+  const ratio=au.duration?au.currentTime/au.duration:0;
+  bars.forEach((b,i)=>b.classList.toggle("on",(i+1)/bars.length<=ratio));
+  const dur=wrap.querySelector(".audio-dur");
+  if(dur&&au.duration)dur.textContent=fmtDur(au.currentTime);
+},true);
+document.addEventListener("ended",e=>{
+  const au=e.target;if(!(au instanceof HTMLAudioElement))return;
+  const wrap=au.closest(".audio-player");if(!wrap)return;
+  wrap.classList.remove("playing");
+  wrap.querySelectorAll(".audio-wave i").forEach(b=>b.classList.remove("on"));
+},true);
 function renderHome(scrollBottom=true){
   const home=$("#home");const s=settings();
   home.className="home"+(s.design!=="chat"?" design-"+s.design:"");

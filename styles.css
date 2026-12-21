@@ -1451,6 +1451,13 @@ label.tool-btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .attach-audio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;height:100%;background:var(--pill);color:var(--muted)}
 .attach-audio svg{width:22px;height:22px}
 .attach-audio small{font-size:11px}
-.audio-player{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:18px;padding:8px 12px;margin-top:6px;max-width:min(340px,100%)}
-.audio-player svg{width:19px;height:19px;flex:none;color:var(--muted)}
-.audio-player audio{width:100%;height:34px;min-width:0}
+/* v158: 음성 플레이어 — 글 아래 길쭉한 알약 (재생 버튼+파형+길이) */
+.audio-player{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:999px;padding:7px 16px 7px 7px;width:min(300px,100%);box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.audio-player audio{display:none}
+.audio-play{width:36px;height:36px;flex:none;border-radius:50%;background:var(--btn);display:grid;place-items:center;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.audio-play-ico{width:0;height:0;border-left:11px solid #fff;border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}
+.audio-player.playing .audio-play-ico{width:11px;height:13px;border:0;margin:0;background:linear-gradient(to right,#fff 0 4px,transparent 4px 7px,#fff 7px 11px)}
+.audio-wave{display:flex;align-items:center;gap:2.5px;flex:1;min-width:0;height:22px}
+.audio-wave i{width:3px;border-radius:2px;background:color-mix(in srgb,var(--muted) 38%,transparent);flex:none}
+.audio-wave i.on{background:var(--accent)}
+.audio-dur{flex:none;font-size:calc(12px * var(--font-scale,1));color:var(--muted);font-variant-numeric:tabular-nums;min-width:30px;text-align:right}
