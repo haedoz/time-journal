@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v171";
+const APP_VERSION="v172";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -688,26 +688,26 @@ const BASE_VARS={
 };
 const THEMES={
   mono:{label:"모노",
-    light:{"--accent":"#55565c","--bubble":"#ffffff","--btn":"#55565c"},
-    dark:{"--accent":"#ececec","--bubble":"#2e3138","--btn":"#ececec"}},
+    light:{"--accent":"#55565c","--bubble":"#ffffff","--btn":"#55565c","--highlight":"#d9a441"},
+    dark:{"--accent":"#ececec","--bubble":"#2e3138","--btn":"#ececec","--highlight":"#e8c476"}},
   peach:{label:"복숭아",
-    light:{"--accent":"#e58bb0","--bubble":"#fbe0ec","--btn":"#ee97b8"},
-    dark:{"--accent":"#f4bdd3","--bubble":"#5d3d50","--btn":"#f4bdd3"}},
+    light:{"--accent":"#e58bb0","--bubble":"#fbe0ec","--btn":"#ee97b8","--highlight":"#e58bb0"},
+    dark:{"--accent":"#f4bdd3","--bubble":"#5d3d50","--btn":"#f4bdd3","--highlight":"#f4bdd3"}},
   orange:{label:"오렌지",
-    light:{"--accent":"#e3944d","--bubble":"#fde3c8","--btn":"#eda568"},
-    dark:{"--accent":"#f4c48f","--bubble":"#65462c","--btn":"#f4c48f"}},
+    light:{"--accent":"#e3944d","--bubble":"#fde3c8","--btn":"#eda568","--highlight":"#e3944d"},
+    dark:{"--accent":"#f4c48f","--bubble":"#65462c","--btn":"#f4c48f","--highlight":"#f4c48f"}},
   cream:{label:"크림",
-    light:{"--accent":"#d8ad35","--bubble":"#fbf0bd","--btn":"#e6bf4e"},
-    dark:{"--accent":"#f6e19a","--bubble":"#5e512e","--btn":"#f6e19a"}},
+    light:{"--accent":"#d8ad35","--bubble":"#fbf0bd","--btn":"#e6bf4e","--highlight":"#d8ad35"},
+    dark:{"--accent":"#f6e19a","--bubble":"#5e512e","--btn":"#f6e19a","--highlight":"#f6e19a"}},
   sage:{label:"세이지",
-    light:{"--accent":"#86aa76","--bubble":"#e2f0d5","--btn":"#9cbb8c"},
-    dark:{"--accent":"#c2dcb2","--bubble":"#43563c","--btn":"#c2dcb2"}},
+    light:{"--accent":"#86aa76","--bubble":"#e2f0d5","--btn":"#9cbb8c","--highlight":"#86aa76"},
+    dark:{"--accent":"#c2dcb2","--bubble":"#43563c","--btn":"#c2dcb2","--highlight":"#c2dcb2"}},
   sky:{label:"하늘",
-    light:{"--accent":"#6f9dc2","--bubble":"#d9ecfa","--btn":"#8cb7dc"},
-    dark:{"--accent":"#b5d5ee","--bubble":"#385166","--btn":"#b5d5ee"}},
+    light:{"--accent":"#6f9dc2","--bubble":"#d9ecfa","--btn":"#8cb7dc","--highlight":"#6f9dc2"},
+    dark:{"--accent":"#b5d5ee","--bubble":"#385166","--btn":"#b5d5ee","--highlight":"#b5d5ee"}},
   lavender:{label:"라벤더",
-    light:{"--accent":"#9781bd","--bubble":"#e6dcf6","--btn":"#b09ad4"},
-    dark:{"--accent":"#d3c2ea","--bubble":"#4d4268","--btn":"#d3c2ea"}}
+    light:{"--accent":"#9781bd","--bubble":"#e6dcf6","--btn":"#b09ad4","--highlight":"#9781bd"},
+    dark:{"--accent":"#d3c2ea","--bubble":"#4d4268","--btn":"#d3c2ea","--highlight":"#d3c2ea"}}
 };
 /* 폰트: 시스템 폰트 스택 + 커스텀 폰트 파일 업로드(기기 IndexedDB + 동기화 레포 별도 파일) */
 const FONTS={
@@ -2461,7 +2461,7 @@ function refreshOpenPages(){
 /* 달력: 42칸 고정, 기록 점, 선택 날짜 일기(답글 묶음) */
 let calCursor=(()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),1)})();
 let calSelected=dateKey(new Date());
-let calHighlightId=null; /* v171: 검색에서 넘어온 글 위치 표시 (원글+답글 전체) */
+let calHighlightId=null; /* 검색에서 넘어온 글 위치 표시 (원글+답글 전체) */
 /* 연/월 선택 창: 제목(2026년 12월)을 누르면 뜨고, 월을 고르면 그 달로 이동.
    바깥 클릭·Esc 닫힘은 openSheet/전역 핸들러가 처리한다. */
 function openYearMonthSheet(){
@@ -2599,7 +2599,7 @@ function renderCalendar(show=true){
     requestAnimationFrame(()=>{
       const row=page.querySelector(`.entry-row[data-id="${String(hid).replace(/"/g,'\\"')}"]`);
       if(!row){page.classList.remove("cal-jump");return}
-      /* v171: 누른 글만이 아니라 원글+답글 묶음 전체에 하이라이트 */
+      /* 누른 글만이 아니라 원글+답글 묶음 전체에 하이라이트 */
       const target=entryById(hid);
       let root=target,guard=0;
       while(root&&root.replyTo&&entryById(root.replyTo)&&guard++<50)root=entryById(root.replyTo);
@@ -2611,13 +2611,31 @@ function renderCalendar(show=true){
         walk(root);
       }
       const rows=[...page.querySelectorAll(".entry-row")].filter(r=>threadIds.has(r.dataset.id));
-      (rows.length?rows:[row]).forEach(r=>r.classList.add("cal-highlight"));
-      /* 누른 글이 화면 상단에 오게 (안전영역 아래 여백만 남긴다) */
       const inner=page.querySelector(".page-inner");
+      /* v172: 행마다 따로 칠하지 않는다. 원글+답글 전체를 감싸는
+         하이라이트 덩어리 하나만 뒤에 깔아 통째로 깜박이게 한다. */
+      const lumpRows=rows.length?rows:[row];
+      if(inner){
+        const innerRect=inner.getBoundingClientRect();
+        const entries=page.querySelector(".cal-entries");
+        const entriesRect=entries?entries.getBoundingClientRect():null;
+        const rects=lumpRows.map(r=>r.getBoundingClientRect());
+        const lump=document.createElement("div");
+        lump.className="cal-highlight-lump";
+        lump.setAttribute("aria-hidden","true");
+        const left=(entriesRect?entriesRect.left:Math.min(...rects.map(r=>r.left)))-innerRect.left-6;
+        const right=(entriesRect?entriesRect.right:Math.max(...rects.map(r=>r.right)))-innerRect.left+6;
+        lump.style.left=left+"px";
+        lump.style.width=(right-left)+"px";
+        lump.style.top=(Math.min(...rects.map(r=>r.top))-innerRect.top-6)+"px";
+        lump.style.height=(Math.max(...rects.map(r=>r.bottom))-Math.min(...rects.map(r=>r.top))+12)+"px";
+        inner.prepend(lump);
+        setTimeout(()=>lump.remove(),2700);
+      }
+      /* 누른 글이 화면 상단에 오게 (안전영역 아래 여백만 남긴다) */
       const topPad=inner?parseFloat(getComputedStyle(inner).paddingTop)||14:14;
       const top=page.scrollTop+row.getBoundingClientRect().top-page.getBoundingClientRect().top-topPad-6;
       page.scrollTo({top:Math.max(0,top),behavior:swipeReducedMotion()?"auto":"smooth"});
-      setTimeout(()=>rows.forEach(r=>r.classList.remove("cal-highlight")),2700);
     });
   }
 }
@@ -2743,7 +2761,7 @@ function renderSearch(query="",show=true){
       groups.forEach(root=>{
         const k=dateKey(root.createdAt);
         if(k!==lastKey){html+=`<div class="result-date">${fmtDayLabel(k)}</div>`;lastKey=k}
-        /* v171: 원글+답글 미리보기를 한 묶음으로 — 간격·연결선이 묶음 안에서만 이어진다 */
+        /* 원글+답글 미리보기 한 묶음 */
         let group="";
         if(hitIds.has(root.id)||searchShowAll)group+=entryHTML(root,{depth:0});
         else group+=`<button class="thread-context" type="button" data-goto-entry="${root.id}"><span class="thread-context-label">원글</span><span class="thread-context-text">${esc(previewText(root))}</span><span class="reply-preview-time">${fmtTime(root.createdAt)}</span></button>`;

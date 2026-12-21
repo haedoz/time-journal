@@ -1470,55 +1470,44 @@ label.tool-btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .thread-preview-more{flex:none;color:var(--accent)}
 .thread-context{width:100%;margin-left:0}
 
-/* v171: 검색 미리보기 — 흰 알약 버튼이 아니라 실제 답글 말풍선(회색) 톤으로.
-   원글+답글을 한 묶음으로 감싸 간격을 좁히고, 미리보기는 내용 너비만큼만. */
-.search-results{gap:16px}
-.result-date{margin:10px 0 -6px}
-.search-thread{display:flex;flex-direction:column;gap:6px;min-width:0}
-.thread-context{align-self:flex-start;width:fit-content;max-width:100%;margin:0;
-  background:var(--bubble,#fff);border-radius:16px;padding:8px 13px 8px 9px;gap:8px;
-  color:color-mix(in srgb,var(--ink) 62%,var(--muted));
-  font-size:calc(13px * var(--font-scale,1));line-height:1.45;
-  box-shadow:0 1px 3px rgba(60,55,45,.05);transition:transform .15s ease}
-.thread-context-label{background:var(--pill);border-radius:999px;padding:2px 8px;
-  font-size:calc(11px * var(--font-scale,1));font-weight:600;color:var(--muted)}
-.reply-preview{position:relative;align-self:flex-start;width:fit-content;max-width:calc(100% - 24px);
-  margin-left:24px;margin-top:0;text-align:left;background:#dedee2;border:0;
-  border-radius:6px 16px 16px 16px;padding:8px 13px 8px 11px;gap:7px;
-  color:color-mix(in srgb,var(--ink) 58%,var(--muted));
-  font-size:calc(13px * var(--font-scale,1));line-height:1.45;letter-spacing:-.1px;
-  box-shadow:0 1px 3px rgba(60,55,45,.05);cursor:pointer;transition:transform .15s ease}
-body.dark .reply-preview{background:#4c4e54}
-/* 원글에서 내려와 미리보기로 꺾이는 연결선 */
-.reply-preview::before{content:"";position:absolute;left:-14px;top:-7px;width:10px;height:16px;
-  border-left:1.5px solid color-mix(in srgb,var(--muted) 32%,transparent);
-  border-bottom:1.5px solid color-mix(in srgb,var(--muted) 32%,transparent);
-  border-bottom-left-radius:8px;pointer-events:none}
-.reply-preview.matched{color:var(--ink);font-weight:500}
-.reply-preview-mark{flex:none;display:grid;place-items:center;color:var(--muted);opacity:.75}
-.reply-preview.matched .reply-preview-mark{color:var(--accent);opacity:1}
-.reply-preview-mark svg{width:13px;height:13px}
+/* v172: 검색 답글 미리보기는 v170 한 줄 알약 디자인으로 되돌린다. */
+.search-results{gap:10px}
+.result-date{margin:10px 0 -2px}
+.search-thread{display:flex;flex-direction:column;gap:10px;min-width:0}
+.thread-context{width:100%;margin-left:0;background:var(--card);border-radius:14px;
+  padding:9px 12px;gap:8px;color:var(--muted);
+  font-size:calc(13px * var(--font-scale,1));line-height:1.45}
+.thread-context-label{flex:none;font-weight:600;color:var(--ink);background:none;border-radius:0;padding:0}
+.reply-preview{display:flex;align-items:center;gap:8px;width:calc(100% - 24px);
+  margin-left:24px;text-align:left;background:var(--card);border:0;border-radius:999px;
+  padding:11px 16px;color:var(--muted);font-size:calc(13.5px * var(--font-scale,1));
+  line-height:1.45;cursor:pointer}
+.reply-preview.matched{color:var(--ink)}
+.reply-preview-mark{flex:none;display:grid;place-items:center;color:var(--muted)}
+.reply-preview-mark svg{width:14px;height:14px}
 .reply-preview-text{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.reply-preview-time{flex:none;margin-left:2px;color:var(--muted);opacity:.85;
-  font-size:calc(11px * var(--font-scale,1));font-variant-numeric:tabular-nums}
-.reply-preview:active,.thread-context:active{transform:scale(.985)}
-.reply-preview:focus-visible,.thread-context:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px}
+.reply-preview-time{flex:none;color:var(--muted);opacity:.85;
+  font-size:calc(11.5px * var(--font-scale,1));font-variant-numeric:tabular-nums}
+.reply-preview:focus-visible,.thread-context:focus-visible{outline:2px solid color-mix(in srgb,var(--highlight,#d9a441) 65%,transparent);outline-offset:2px}
 
-/* v171: 달력 이동 하이라이트 — 테두리 없이 연한 색이 깜박이며 위치를 알린다.
-   원글+답글 행 전체에 같은 색을 입히고, 그림자 번짐이 행 사이 간격을 메워
-   한 묶음으로 이어져 보인다. */
+/* v172: 달력 이동 하이라이트 — 행마다 따로가 아니라 원글+답글 전체를 감싸는
+   덩어리 하나가 테마 포인트색(--highlight)으로 연하게 깜박인다. 회색 금지:
+   모노 테마 포인트는 따뜻한 앰버로 따로 지정했다. 테두리 없음. */
 #calendarPage.cal-jump .page-inner{padding-bottom:72dvh}
-.entry-row.cal-highlight{outline:none;border-radius:16px;animation:cal-highlight-pulse 2.7s ease-out both}
+#calendarPage .page-inner{position:relative}
+.cal-highlight-lump{position:absolute;z-index:0;border-radius:20px;pointer-events:none;
+  animation:cal-highlight-pulse 2.7s ease-out both}
+#calendarPage .cal-entries{position:relative;z-index:1}
 @keyframes cal-highlight-pulse{
-  0%{background-color:color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 20%,transparent)}
-  30%{background-color:color-mix(in srgb,var(--accent) 7%,transparent);box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 7%,transparent)}
-  55%{background-color:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 16%,transparent)}
-  80%{background-color:color-mix(in srgb,var(--accent) 6%,transparent);box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 6%,transparent)}
-  100%{background-color:transparent;box-shadow:0 0 0 7px transparent}
+  0%{background-color:color-mix(in srgb,var(--highlight,#d9a441) 30%,transparent)}
+  30%{background-color:color-mix(in srgb,var(--highlight,#d9a441) 10%,transparent)}
+  55%{background-color:color-mix(in srgb,var(--highlight,#d9a441) 24%,transparent)}
+  80%{background-color:color-mix(in srgb,var(--highlight,#d9a441) 8%,transparent)}
+  100%{background-color:transparent}
 }
 @media(prefers-reduced-motion:reduce){
   @keyframes cal-highlight-pulse{
-    0%,70%{background-color:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 14%,transparent)}
-    100%{background-color:transparent;box-shadow:0 0 0 7px transparent}
+    0%,70%{background-color:color-mix(in srgb,var(--highlight,#d9a441) 20%,transparent)}
+    100%{background-color:transparent}
   }
 }
