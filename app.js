@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v213";
+const APP_VERSION="v214";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -28,7 +28,8 @@ const ICONS={
  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 8.5A3.5 3.5 0 1 0 12 15.5 3.5 3.5 0 1 0 12 8.5z"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-2.6-1.5L14 2.5h-4L9.6 5a7.7 7.7 0 0 0-2.6 1.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.7 7.7 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.7 7.7 0 0 0 2.6-1.5l2.4 1 2-3.4z"/></svg>',
  mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
  tag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20 20 4M9 4H4v5M20 15v5h-5" opacity="0"/><path d="M10 3 8 21M16 3l-2 18M4 9h17M3 15h17"/></svg>',
- photo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="6" width="15" height="14" rx="2"/><path d="M18 6h1a2 2 0 0 1 2 2v10"/><circle cx="8.5" cy="11" r="1.6"/><path d="m4 18 4.5-4.5 3 3L15 13l3 3"/></svg>',
+ file:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg>',
+  photo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="6" width="15" height="14" rx="2"/><path d="M18 6h1a2 2 0 0 1 2 2v10"/><circle cx="8.5" cy="11" r="1.6"/><path d="m4 18 4.5-4.5 3 3L15 13l3 3"/></svg>',
  camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
  reply:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 7 4 12l5 5M4 12h9a7 7 0 0 1 7 7v1"/></svg>',
  edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
@@ -1275,7 +1276,7 @@ function markBrokenImage(img){
    GIF 애니메이션·PNG 투명도를 죽이지 않는다. HEIC 등 그 외 형식만
    디코딩이 될 때 JPEG로 재인코딩한다. 디코딩 자체가 안 되면 복구 불가. */
 async function repairMediaImage(m){
-  if(!m||m.type==="video"||m.type==="audio")return;
+  if(!m||m.type==="video"||m.type==="audio"||m.type==="file")return;
   const now=Date.now(),last=mediaRepairTried.get(m.id)||0;
   if(now-last<20000)return;
   mediaRepairTried.set(m.id,now);
@@ -1412,7 +1413,10 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hide
   const moodHTML=moodPillsHTML(moods);
   const quote=parent&&!hideQuote?`<div class="reply-quote">${ICONS.reply}<span class="reply-quote-text">${esc(parent.secret?"비밀 일기":(parent.text||"사진").slice(0,80))}</span></div>`:"";
   const line=parent&&settings().replyLine&&(lineAbove||prevId===parent.id)?`<div class="reply-line" aria-hidden="true"></div>`:"";
-  const visualMedia=(e.media||[]).filter(m=>m.type!=="audio");
+  const visualMedia=(e.media||[]).filter(m=>m.type!=="audio"&&m.type!=="file");
+  /* v214: 파일 첨부 카드 (이름·크기, 누르면 열기/다운로드) */
+  const fileHTML=e.secret?"":(e.media||[]).filter(m=>m.type==="file").map(m=>
+    `<button type="button" class="file-card" data-file-id="${m.id}" aria-label="파일 열기"><span class="file-ico">${ICONS.file}</span><span class="file-meta"><span class="file-name">${esc(m.name||"파일")}</span><span class="file-size">${m.size?fmtBytes(m.size):""}</span></span></button>`).join("");
   const audioHTML=e.secret?"":(e.media||[]).filter(m=>m.type==="audio").map(m=>{
     const src=mediaSrc(m);if(!src)ensureMediaLoaded(m);
     /* 파형 막대: id 해시로 결정적 높이 (같은 녹음은 항상 같은 모양) */
@@ -1422,20 +1426,38 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hide
   }).join("");
   let body;
   if(e.secret)body=`<div class="bubble secret-bubble">${ICONS.lock}<span>비밀 일기 · 눌러서 보기</span></div>`;
-  else if(visualMedia.length&&!e.text)body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}${moodHTML?`<span class="bubble-tag-row only">${moodHTML}</span>`:""}${audioHTML}</div>`;
-  else if(!e.text&&audioHTML)body=`<div class="entry-stack">${quote}${audioHTML}${moodHTML?`<span class="bubble-tag-row only">${moodHTML}</span>`:""}</div>`;
-  else if(audioHTML)body=`<div class="entry-stack"><div class="bubble">${quote}${richTextHTML(e.text,false,hideTags,moods)}</div>${audioHTML}</div>`;
+  else if(visualMedia.length&&!e.text)body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}${moodHTML?`<span class="bubble-tag-row only">${moodHTML}</span>`:""}${audioHTML}${fileHTML}</div>`;
+  else if(!e.text&&(audioHTML||fileHTML))body=`<div class="entry-stack">${quote}${audioHTML}${fileHTML}${moodHTML?`<span class="bubble-tag-row only">${moodHTML}</span>`:""}</div>`;
+  else if(audioHTML||fileHTML)body=`<div class="entry-stack"><div class="bubble">${quote}${richTextHTML(e.text,false,hideTags,moods)}</div>${audioHTML}${fileHTML}</div>`;
   else body=`<div class="bubble">${quote}${richTextHTML(e.text,false,hideTags,moods)}</div>`;
   /* 사진+글: 콜라주는 말풍선 밖에 먼저, 글은 그 아래 말풍선으로 분리.
      시간은 글 말풍선 바로 옆에 붙인다(묶음이 가로로 꽉 차 시간을 오른쪽 끝으로 밀지 않게). */
   let timeInBody=false;
   if(visualMedia.length&&e.text&&!e.secret){
-    body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text,false,hideTags,moods)}</div><span class="time">${fmtTime(e.createdAt)}</span></div>${audioHTML}</div>`;
+    body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text,false,hideTags,moods)}</div><span class="time">${fmtTime(e.createdAt)}</span></div>${audioHTML}${fileHTML}</div>`;
     timeInBody=true;
   }
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
   return `<div class="entry-row ${selecting?"selecting":""}${d>0?" is-reply":""}" data-id="${e.id}" data-depth="${d}" style="--depth:${indent}">${line}${check}${body}${timeInBody?"":`<span class="time">${fmtTime(e.createdAt)}</span>`}</div>`;
 }
+/* v214: 파일 카드 누르면 열기/다운로드. 본문이 아직 없으면
+   IndexedDB/동기화 레포에서 받아온 뒤 연다. */
+async function openFileMedia(m){
+  if(!m)return;
+  let src=mediaSrc(m);
+  if(!src)src=await hydrateMedia(m).catch(()=>"");
+  if(!src&&m.path)src=await fetchMedia(m).catch(()=>"");
+  if(!src){toast("파일을 불러오지 못했어요.");return}
+  const a=document.createElement("a");
+  a.href=src;a.download=m.name||"파일";a.target="_blank";a.rel="noopener";
+  document.body.appendChild(a);a.click();a.remove();
+}
+document.addEventListener("click",e=>{
+  const card=e.target.closest(".file-card");if(!card)return;
+  e.stopPropagation();
+  if(selecting)return; /* 선택 모드에서는 행 클릭이 선택 토글을 맡는다 */
+  openFileMedia(findMediaById(card.dataset.fileId));
+});
 /* 음성 플레이어: 재생/일시정지 + 파형 진행 표시 */
 document.addEventListener("click",e=>{
   const btn=e.target.closest(".audio-play");if(!btn)return;
@@ -1504,7 +1526,7 @@ function mediaFileName(m){
   return `일기-${m.id}.${ext}`;
 }
 function openLightbox(entry,startIndex=0){
-  const items=(entry&&entry.media)||[];
+  const items=((entry&&entry.media)||[]).filter(m=>m.type!=="audio"&&m.type!=="file");
   if(!items.length)return;
   document.querySelector(".lightbox")?.remove();
   let idx=Math.min(Math.max(startIndex,0),items.length-1);
@@ -1616,7 +1638,7 @@ function bindEntryRows(root,onTap=null){
       const entry=entryById(id);if(!entry)return;
       const cell=e.target.closest(".collage-cell");
       if(cell){openLightbox(entry,Number(cell.dataset.mediaIndex)||0);return}
-      if(e.target.closest("a,audio,.audio-player"))return; /* 링크·음성 재생은 그쪽으로 */
+      if(e.target.closest("a,audio,.audio-player,.file-card"))return; /* 링크·음성 재생은 그쪽으로 */
       /* v170: 검색에서는 탭 = 달력의 그 글 위치로 이동. 편집은 길게 누르기 메뉴로만. */
       if(onTap){onTap(entry);return}
       if(entry.secret&&!entry._revealed){revealSecret(entry);return}
@@ -1634,17 +1656,59 @@ async function revealSecret(entry){
   const row=document.querySelector(`.entry-row[data-id="${entry.id}"]`);
   if(row){const tmp={...entry,secret:false};row.outerHTML=entryHTML(tmp,{lineAbove:!!row.querySelector(".reply-line"),depth:+row.dataset.depth||0});bindEntryRows($("#home"))}
 }
-function toggleSelect(id){selected.has(id)?selected.delete(id):selected.add(id);renderHome(false);renderSelectBar()}
+/* v214: 여러 글 선택 삭제. 길게 누르기 메뉴 "선택"으로 들어가고,
+   홈·달력·검색 어디서든 체크 표시가 그 자리에서 갱신된다
+   (다시 그리지 않아 스크롤·검색 상태가 유지된다). */
+function syncSelectChecks(){
+  document.querySelectorAll(".entry-row[data-id]").forEach(row=>{
+    row.classList.toggle("selecting",selecting);
+    let check=row.querySelector(":scope > .check");
+    if(selecting){
+      if(!check){
+        check=document.createElement("button");
+        check.type="button";check.className="check";check.dataset.check=row.dataset.id;
+        check.setAttribute("aria-label","글 선택");
+        const line=row.querySelector(":scope > .reply-line");
+        if(line)line.after(check);else row.prepend(check);
+      }
+      const on=selected.has(row.dataset.id);
+      check.classList.toggle("on",on);
+      check.textContent=on?"✓":"";
+      check.setAttribute("aria-pressed",String(on));
+    }else if(check)check.remove();
+  });
+}
+function selectVisibleIds(){
+  const page=PAGES.map(id=>$("#"+id)).find(el=>el&&!el.classList.contains("hidden"));
+  const root=page||$("#home");
+  return[...new Set([...root.querySelectorAll(".entry-row[data-id]")].map(r=>r.dataset.id))];
+}
+function toggleSelect(id){selected.has(id)?selected.delete(id):selected.add(id);syncSelectChecks();renderSelectBar()}
 function renderSelectBar(){
   document.querySelector(".select-bar")?.remove();
   if(!selecting)return;
+  const visible=selectVisibleIds();
+  const allOn=visible.length>0&&visible.every(id=>selected.has(id));
   const bar=document.createElement("div");bar.className="select-bar";
-  bar.innerHTML=`<span style="padding:0 8px;color:var(--muted)">${selected.size}개 선택</span><button id="selCancel">취소</button><button id="selDelete" class="del">삭제</button>`;
+  bar.innerHTML=`<span class="sel-count">${selected.size}개 선택</span><button type="button" id="selAll">${allOn?"전체 해제":"전체 선택"}</button><button type="button" id="selCancel">취소</button><button type="button" id="selDelete" class="del">삭제</button>`;
   document.body.appendChild(bar);
+  $("#selAll").onclick=()=>{
+    if(allOn)visible.forEach(id=>selected.delete(id));
+    else visible.forEach(id=>selected.add(id));
+    syncSelectChecks();renderSelectBar();
+  };
   $("#selCancel").onclick=exitSelect;
-  $("#selDelete").onclick=()=>{if(!selected.size)return toast("삭제할 일기를 선택해 주세요.");confirmSheet(`${selected.size}개 일기를 삭제할까요?`,()=>{[...selected].forEach(id=>deleteEntry(id,true));exitSelect();markDirty();renderHome(false);toast("삭제했어요.")})};
+  $("#selDelete").onclick=()=>{
+    if(!selected.size)return toast("삭제할 일기를 선택해 주세요.");
+    const ids=[...selected];
+    confirmSheet(`${ids.length}개 일기를 삭제할까요?`,()=>{
+      ids.forEach(id=>deleteEntry(id,true));
+      exitSelect();markDirty();renderHome(false);refreshOpenPages();
+      toast("삭제했어요.");
+    });
+  };
 }
-function exitSelect(){selecting=false;selected.clear();renderSelectBar();renderHome(false)}
+function exitSelect(){selecting=false;selected.clear();syncSelectChecks();renderSelectBar()}
 
 /* 기분 선택 시트 — "😊행복" 형식, 여러 개 토글 선택, 선택 즉시 반영.
    바깥 탭이나 완료로 닫는다. */
@@ -1680,7 +1744,7 @@ function renderAttachBar(){
   bar.classList.remove("hidden");
   bar.innerHTML=pendingMedia.map((m,i)=>{
     const src=m.type==="video"?(m.poster||""):mediaSrc(m);
-    const inner=m.type==="audio"?`<span class="attach-audio">${ICONS.mic}<small>${fmtDur(m.duration)}</small></span>`:src?`<img src="${src}" alt="첨부 사진">`:`<span class="attach-loading">…</span>`;
+    const inner=m.type==="audio"?`<span class="attach-audio">${ICONS.mic}<small>${fmtDur(m.duration)}</small></span>`:m.type==="file"?`<span class="attach-file">${ICONS.file}<small>${esc((m.name||"파일").split(".").pop().slice(0,5).toUpperCase())}</small></span>`:src?`<img src="${src}" alt="첨부 사진">`:`<span class="attach-loading">…</span>`;
     return `<div class="attach-thumb">${inner}${m.type==="video"?'<span class="attach-play">▶</span>':""}<button class="attach-del" data-del-attach="${i}" type="button" aria-label="첨부 삭제">✕</button></div>`;
   }).join("");
   bar.querySelectorAll("[data-del-attach]").forEach(b=>{
@@ -1799,12 +1863,13 @@ function togglePlusMenu(){
     <button type="button" class="plus-item" data-plus="tag"><span class="plus-ico">#</span>태그</button>
     ${moodEnabled()?`<button type="button" class="plus-item" data-plus="mood"><span class="plus-ico">${(moodDef(pendingMoods[0])||{}).emoji||"🙂"}</span>기분${pendingMoods.length?` · ${(moodDef(pendingMoods[0])||{}).label||""}${pendingMoods.length>1?` 외 ${pendingMoods.length-1}개`:""}`:""}</button>`:""}
     <button type="button" class="plus-item" data-plus="media"><span class="plus-ico">${ICONS.photo}</span>사진/영상</button>
+    <button type="button" class="plus-item" data-plus="file"><span class="plus-ico">${ICONS.file}</span>파일</button>
     <button type="button" class="plus-item" data-plus="record"><span class="plus-ico">${ICONS.mic}</span>음성녹음</button>`;
   $("#composer").appendChild(menu);
   plusMenuEl=menu;
   menu.querySelectorAll(".plus-item").forEach(item=>{
     const kind=item.dataset.plus;
-    if(kind==="media"){
+    if(kind==="media"||kind==="file"){
       /* v180: label 네이티브 click은 입력 중 탭하면 포커스가 빠져 키보드가
          내려가고 메뉴 위치가 밀려 첫 click이 씹혔다(두 번째 탭에야 열림).
          pointerdown/touchstart 기본 동작을 막아 포커스·위치를 유지하고,
@@ -1816,7 +1881,7 @@ function togglePlusMenu(){
         if(Date.now()-openedAt<700)return;
         openedAt=Date.now();
         pickerReturnFocus=document.activeElement===$("#input")?"#input":pickerReturnFocus;
-        $("#filePicker").click();
+        $(kind==="file"?"#docPicker":"#filePicker").click();
         /* 뒤따라오는 click이 뒤 요소로 누수되지 않게 삼킨다.
            파일 입력 click을 먼저 보낸 뒤에 걸어야 그 click까지 막지 않는다. */
         suppressNextClick();
@@ -1945,6 +2010,32 @@ async function attachFiles(files){
   else{
     /* v135: 홈에서는 바로 저장하지 않고 입력창 위에 첨부로 대기.
        글 입력 후 전송을 눌러야 사진+글이 함께 저장된다. */
+    pendingMedia.push(...media);renderAttachBar();autoGrow();
+    const input=$("#input");if(input&&document.activeElement!==input)input.focus({preventScroll:true});
+  }
+}
+
+/* v214: 파일 첨부. 사진/영상과 같은 media 배열에 type:"file"로 들어가고,
+   본문은 IndexedDB, 동기화는 레포 media/{id}.확장자, 백업 JSON에도
+   dataUrl로 포함된다. 개당 25MB까지. */
+const FILE_MAX_BYTES=25*1024*1024;
+async function attachDocFiles(files){
+  const list=[...files];if(!list.length)return;
+  const media=[];let tooBig=0,failed=0;
+  for(const f of list){
+    if(f.size>FILE_MAX_BYTES){tooBig++;continue}
+    const m={id:uid(),type:"file",mime:f.type||"application/octet-stream",name:f.name||"파일",size:f.size};
+    const stored=await storeMediaBody(m,f).catch(()=>false);
+    if(!stored){ /* IndexedDB 실패 시에도 첨부가 사라지지 않게 본문을 들고 있는다 */
+      try{cacheMediaBlob(m,f);m.dataUrl=await blobToDataUrl(f)}catch{failed++;continue}
+    }
+    media.push(m);
+  }
+  if(tooBig)toast("25MB가 넘는 파일은 첨부할 수 없어요.");
+  if(failed)toast("파일을 읽지 못했어요.");
+  if(!media.length)return;
+  if(composeState){composeState.media.push(...media);renderComposeMedia();updateComposeSend()}
+  else{
     pendingMedia.push(...media);renderAttachBar();autoGrow();
     const input=$("#input");if(input&&document.activeElement!==input)input.focus({preventScroll:true});
   }
@@ -2086,6 +2177,7 @@ function openCompose(opts={}){
       <div class="compose-toolbar">
         <label class="tool-btn" id="composeCamera" for="cameraPicker" aria-label="사진 찍기">${ICONS.camera}</label>
         <label class="tool-btn" id="composeLibrary" for="filePicker" aria-label="보관함에서 선택">${ICONS.photo}</label>
+        <label class="tool-btn" id="composeFile" for="docPicker" aria-label="파일 첨부">${ICONS.file}</label>
         <button class="tool-btn" id="composeMic" type="button" aria-label="음성 입력">${ICONS.mic}</button>
         <button class="tool-btn" id="composeTag" type="button" aria-label="태그">${ICONS.tag}</button>
         ${moodEnabled()&&!composeState.isReply?`<button class="tool-btn compose-mood-btn" id="composeMoodBtn" type="button" aria-label="기분">${(moodDef(composeState.moods[0])||{}).emoji||"🙂"}</button>`:""}
@@ -2130,6 +2222,7 @@ function openCompose(opts={}){
      돌아오면 작성 입력창으로 포커스를 돌려 키보드를 다시 올린다. */
   $("#composeCamera").addEventListener("click",()=>{pickerReturnFocus="#composeInput"});
   $("#composeLibrary").addEventListener("click",()=>{pickerReturnFocus="#composeInput"});
+  $("#composeFile").addEventListener("click",()=>{pickerReturnFocus="#composeInput"});
   /* v136: # 버튼 = 기존 태그 선택 바 토글 (직접 입력도 바 안에 있음) */
   {let tagHandledAt=0;
    $("#composeTag").addEventListener("pointerdown",e=>{
@@ -2205,7 +2298,7 @@ function renderComposeMedia(){
   const sortable=composeState.media.length>1;
   box.innerHTML=composeState.media.map((m,i)=>{
     const src=mediaSrc(m);
-    const inner=m.type==="video"?(m.poster?`<img src="${m.poster}" alt="동영상 미리보기" draggable="false"><span class="play-badge">▶</span>`:`<video src="${src}#t=0.1" muted playsinline preload="metadata"></video><span class="play-badge">▶</span>`):`<img src="${src}" alt="첨부 사진" draggable="false">`;
+    const inner=m.type==="file"?`<span class="compose-file">${ICONS.file}<small>${esc(m.name||"파일")}</small><small class="compose-file-size">${m.size?fmtBytes(m.size):""}</small></span>`:m.type==="audio"?`<span class="compose-file">${ICONS.mic}<small>${fmtDur(m.duration)}</small></span>`:m.type==="video"?(m.poster?`<img src="${m.poster}" alt="동영상 미리보기" draggable="false"><span class="play-badge">▶</span>`:`<video src="${src}#t=0.1" muted playsinline preload="metadata"></video><span class="play-badge">▶</span>`):`<img src="${src}" alt="첨부 사진" draggable="false">`;
     return `<div class="compose-thumb${sortable?" sortable":""}" data-media-index="${i}" ${sortable?`tabindex="0" role="button" aria-label="${i+1}번째 첨부, 끌어당겨 순서 바꾸기" title="끌어당겨 순서 바꾸기"`:""}>${inner}${sortable?`<span class="thumb-order">${i+1}</span>`:""}<button class="thumb-del" data-del-media="${i}" type="button" aria-label="첨부 삭제">✕</button></div>`;
   }).join("");
   box.querySelectorAll("[data-del-media]").forEach(b=>{
@@ -2436,11 +2529,17 @@ function startDictation(target,btn,onDone){
   const cur=target.isContentEditable?editorText(target):target.value;const base=cur?cur.replace(/\s+$/,"")+" ":"";
   let finalText="",cancelled=false,finished=false,suppressFocus=false;
   let userEnded=false,fatal=false,restartsNoResult=0,restartTimer=null,rec=null;
+  /* v214: 세션 번호로 옛 세션의 늦은 이벤트를 버린다. 완료/취소/저장
+     뒤에는 세션을 즉시 무효화해서, 늦게 도착한 인식 결과가 입력창을
+     다시 채우거나 자동 재시작이 다시 켜지는 일이 없게 한다.
+     (v213까지는 완료 후에도 onresult가 살아 있어, 저장해 비운
+     입력창에 글이 다시 뜨는 경우가 있었다.) */
+  let sessionSeq=0,activeSession=0;
   const bar=target.id==="composeInput"?$("#dictationBarCompose"):$("#dictationBar");
   const hideBar=()=>{if(bar){bar.classList.add("hidden");bar.innerHTML=""}queueKbSync()};
   if(btn)btn.classList.add("listening");
-  const done=()=>{
-    if(finished)return;finished=true;
+  const teardown=()=>{
+    if(finished)return;finished=true;userEnded=true;activeSession=0;
     if(restartTimer){clearTimeout(restartTimer);restartTimer=null}
     hideBar();if(btn)btn.classList.remove("listening");
     if(recognition===rec)recognition=null;
@@ -2449,16 +2548,14 @@ function startDictation(target,btn,onDone){
     if(!suppressFocus&&wasFocused&&document.activeElement!==target){try{target.focus({preventScroll:true})}catch{}}
     if(onDone)onDone();
   };
-  const finish=()=>{ /* 완료: 받아쓴 글 그대로 두고 종료, 재시작 없음 */
-    userEnded=true;
-    if(restartTimer){clearTimeout(restartTimer);restartTimer=null;done();return}
-    try{rec.stop()}catch{done()}
+  const finish=()=>{ /* 완료: 받아쓴 글 그대로 두고 즉시 종료, 재시작·늦은 결과 없음 */
+    const r=rec;teardown();
+    try{r&&r.stop()}catch{try{r&&r.abort()}catch{}}
   };
-  const discard=()=>{
-    cancelled=true;userEnded=true;suppressFocus=true;
-    if(restartTimer){clearTimeout(restartTimer);restartTimer=null}
-    try{rec&&rec.abort()}catch{try{rec&&rec.stop()}catch{}}
-    done();
+  const discard=()=>{ /* 저장/닫기: 입력 내용은 건드리지 않고 늦은 결과만 버린다 */
+    cancelled=true;suppressFocus=true;
+    const r=rec;teardown();
+    try{r&&r.abort()}catch{try{r&&r.stop()}catch{}}
   };
   dictationDiscard=discard;dictationFinish=finish;
   if(bar){
@@ -2467,11 +2564,11 @@ function startDictation(target,btn,onDone){
     bar.querySelectorAll("button").forEach(b=>b.addEventListener("pointerdown",e=>e.preventDefault()));
     $("#dictationStop",bar).onclick=finish;
     $("#dictationCancel",bar).onclick=()=>{
-      cancelled=true;userEnded=true;
+      cancelled=true;
       if(target.isContentEditable)setEditor(target,cur);else target.value=cur;
-      if(restartTimer){clearTimeout(restartTimer);restartTimer=null}
-      try{rec.abort()}catch{try{rec.stop()}catch{}}
-      done();toast("음성 입력을 취소했어요.");
+      const r=rec;teardown();
+      try{r&&r.abort()}catch{try{r&&r.stop()}catch{}}
+      toast("음성 입력을 취소했어요.");
     };
     queueKbSync();
   }
@@ -2481,10 +2578,12 @@ function startDictation(target,btn,onDone){
      계속 끊기는 경우에만 재시작을 멈춘다. */
   const launch=()=>{
     if(finished||userEnded||cancelled)return;
+    const mySession=++sessionSeq;activeSession=mySession;
+    const alive=()=>mySession===activeSession&&!finished&&!userEnded&&!cancelled;
     rec=new SR();recognition=rec;
     rec.lang="ko-KR";rec.interimResults=true;rec.continuous=true;
     rec.onresult=e=>{
-      if(cancelled)return;
+      if(!alive())return;
       restartsNoResult=0;
       let interim="";
       for(let i=e.resultIndex;i<e.results.length;i++){
@@ -2495,7 +2594,7 @@ function startDictation(target,btn,onDone){
       if(onDone)onDone();
     };
     rec.onerror=e=>{
-      if(cancelled||userEnded)return;
+      if(!alive())return;
       if(e.error==="not-allowed"||e.error==="service-not-allowed"){
         fatal=true;toast("마이크 권한을 허용해 주세요.");
       }else if(e.error==="audio-capture"){
@@ -2504,20 +2603,20 @@ function startDictation(target,btn,onDone){
       /* no-speech/network 등은 onend에서 재시작으로 이어간다 */
     };
     rec.onend=()=>{
-      if(finished)return;
-      if(userEnded||cancelled||fatal){done();return}
+      if(!alive())return;
+      if(fatal){teardown();return}
       restartsNoResult++;
       if(restartsNoResult>10){
         toast("음성 인식이 자꾸 끊겨요. 다시 눌러 주세요.");
-        done();return;
+        teardown();return;
       }
-      restartTimer=setTimeout(()=>{restartTimer=null;launch()},300);
+      restartTimer=setTimeout(()=>{restartTimer=null;if(!finished&&!userEnded&&!cancelled)launch()},300);
     };
     try{rec.start()}catch{
-      if(userEnded||cancelled){done();return}
+      if(!alive())return;
       restartsNoResult++;
-      if(restartsNoResult>10){done();return}
-      restartTimer=setTimeout(()=>{restartTimer=null;launch()},300);
+      if(restartsNoResult>10){teardown();return}
+      restartTimer=setTimeout(()=>{restartTimer=null;if(!finished&&!userEnded&&!cancelled)launch()},300);
     }
   };
   launch();
@@ -2660,9 +2759,8 @@ function openContextMenu(id,anchor){
       markDirty();renderHome(false);refreshOpenPages();
       toast(e.secret?"비밀로 했어요.":"비밀을 풀었어요.");
     }else if(act==="select"){
-      closePages();
       selecting=true;selected=new Set([id]);
-      renderHome(false);renderSelectBar();
+      syncSelectChecks();renderSelectBar();
     }else if(act==="delete"){
       confirmSheet("이 일기를 삭제할까요?",()=>{deleteEntry(id);toast("삭제했어요.")});
     }
@@ -5145,6 +5243,7 @@ function init(){
     el.addEventListener("cancel",restoreFocus);
   };
   bindPicker("#filePicker",attachFiles);
+  bindPicker("#docPicker",attachDocFiles);
   bindPicker("#cameraPicker",attachFiles);
   bindPicker("#profilePicker",files=>handleProfileImage(files[0]));
   bindPicker("#fontPicker",files=>handleFontUpload(files));
