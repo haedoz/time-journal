@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v233";
+const APP_VERSION="v234";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -4846,14 +4846,16 @@ function openGoogleProfileSheet(){
       ${gp&&gp.email?`<span class="profile-sheet-email">${esc(gp.email)}</span>`:""}
     </div>
     <div class="profile-card">
-      <label class="profile-name-row" for="profileNameField">
+      <label class="profile-name-row profile-name-only" for="profileNameField">
         <span>이름</span>
         <input id="profileNameField" type="text" value="${esc(profileDisplayName())}" placeholder="${esc((gp&&gp.name)||"이름을 입력해 주세요")}" maxlength="40" autocomplete="off" enterkeyhint="done">
       </label>
-      <button class="profile-action-row" id="profileChange" type="button"><span class="profile-action-ic">${ICONS.photo}</span><span class="grow">이미지 변경</span><span class="chev">›</span></button>
-      ${gp&&gp.picture&&(settings().profileImage||settings().profileImageMode==="default")?`<button class="profile-action-row" id="profileGooglePhoto" type="button"><span class="profile-action-ic">${ICONS.reply}</span><span class="grow">구글 사진으로 되돌리기</span><span class="chev">›</span></button>`:""}
-      ${settings().profileImage||settings().profileImageMode!=="default"?`<button class="profile-action-row" id="profileReset" type="button"><span class="profile-action-ic">${ICONS.trash}</span><span class="grow">기본 이미지로 되돌리기</span><span class="chev">›</span></button>`:""}
     </div>
+    <div class="profile-btn-row">
+      <button class="account-btn" id="profileChange" type="button">이미지 변경</button>
+      <button class="account-btn account-btn-danger" id="profileReset" type="button" ${settings().profileImage||settings().profileImageMode!=="default"?"":"disabled"}>삭제</button>
+    </div>
+    ${gp&&gp.picture&&(settings().profileImage||settings().profileImageMode==="default")?`<button class="profile-text-link" id="profileGooglePhoto" type="button">구글 사진으로 되돌리기</button>`:""}
     <button class="primary-btn profile-save" id="profileSave" type="button">저장</button>`);
   const field=$("#profileNameField",body);
   const persistName=()=>{
@@ -5402,27 +5404,25 @@ function renderSettings(show=true){
     <p class="font-upload-note">추가한 폰트는 목록에 쌓이고, 눌러서 바꿀 수 있어요. 큰 폰트는 localStorage에 넣지 않고 이 기기 저장소에 따로 보관해요. 동기화를 켜면 비공개 레포에도 올라가서 다른 기기에서 받아와요.</p>`;
   const syncStatus=syncStatusText();
   const gp=googleConfig.profile;
-  const logoutIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5M21 12H9"/></svg>';
+  const googleLoginBtnHTML=`<button class="login-google-btn google-login-btn" id="googleLoginBtn" type="button" ${googleBusy?"disabled":""}>${GOOGLE_G_SVG}<span>${googleBusy?"로그인 중이에요…":"Google로 로그인"}</span></button>`;
   const googleAccountHTML=`
-    <div class="group-label">구글 계정</div>
+    <div class="group-label">프로필</div>
     <div class="group google-group">
-      ${gp?`<button class="row google-profile" id="googleProfileBtn" type="button">
+      <button class="row google-profile" id="googleProfileBtn" type="button">
         <img class="google-avatar" src="${esc(profileImageSrc())}" alt="" referrerpolicy="no-referrer">
-        <span class="grow"><span class="google-name">${esc(profileDisplayName()||"구글 계정")}</span>${gp.email?`<span class="sub">${esc(gp.email)}</span>`:""}</span>
+        <span class="grow"><span class="google-name">${esc(profileDisplayName()||config.name||"프로필")}</span>${gp&&gp.email?`<span class="sub">${esc(gp.email)}</span>`:""}</span>
         <span class="chev">›</span>
       </button>
-      <div class="row google-sync-row">
-        <span class="row-ic">${ICONS.db}</span>
-        <span class="grow">드라이브 자동 동기화<span class="sub" id="googleStatus">${esc(googleStatusText())}</span></span>
-        ${googleLoggedIn()?`<button class="google-sync-now" id="driveSyncNowBtn" type="button" ${driveSyncing?"disabled":""}>지금 동기화</button>`:""}
-      </div>
-      ${googleLoggedIn()?"":`<button class="login-google-btn google-login-btn" id="googleLoginBtn" type="button" ${googleBusy?"disabled":""}>${GOOGLE_G_SVG}<span>${googleBusy?"로그인 중이에요…":"Google로 로그인"}</span></button>`}
-      <button class="row google-logout-row" id="googleLogoutBtn" type="button">
-        <span class="row-ic">${logoutIcon}</span>
-        <span class="grow">로그아웃</span>
-      </button>`
-      :`<button class="login-google-btn google-login-btn" id="googleLoginBtn" type="button" ${googleBusy?"disabled":""}>${GOOGLE_G_SVG}<span>${googleBusy?"로그인 중이에요…":"Google로 로그인"}</span></button>`}
-      <p class="note google-note">${gp?"로그아웃하면 이 계정 일기는 숨겨져요. 같은 계정으로 다시 로그인하면 보여요.":"로그인하면 일기가 드라이브에 자동으로 동기화돼요."}</p>
+      ${gp&&googleLoggedIn()?`<div class="google-sync-status">드라이브 자동 동기화 · <span id="googleStatus">${esc(googleStatusText())}</span></div>
+      <div class="account-actions">
+        <button class="account-btn" id="driveSyncNowBtn" type="button" ${driveSyncing?"disabled":""}>지금 동기화</button>
+        <button class="account-btn account-btn-danger" id="googleLogoutBtn" type="button">로그아웃</button>
+      </div>`
+      :gp?`<div class="account-actions account-actions-login">
+        ${googleLoginBtnHTML}
+        <button class="account-btn account-btn-danger" id="googleLogoutBtn" type="button">로그아웃</button>
+      </div>`
+      :googleLoginBtnHTML}
     </div>
 `;
   page.innerHTML=`<div class="page-inner">
@@ -5446,11 +5446,6 @@ ${googleAccountHTML}
       <button class="row" type="button" id="setTheme">
         <span class="grow">꾸미기<span class="sub">${esc((THEMES[s.theme]||THEMES.mono).label)}</span></span>
         ${themeSwatchesHTML(s.theme)}
-        <span class="chev">›</span>
-      </button>
-      <button class="row" type="button" id="setProfile">
-        <span class="app-thumb">${mascotSVG()}</span>
-        <span class="grow">프로필 이미지 변경</span>
         <span class="chev">›</span>
       </button>
       <button class="row" type="button" id="setTagColors">
@@ -5622,7 +5617,6 @@ ${googleAccountHTML}
   $("#setStats",page).onclick=()=>renderStats();
   {const moodStatsBtn=$("#setMoodStats",page);if(moodStatsBtn)moodStatsBtn.onclick=()=>{moodPeriod="today";renderMoodStats()};}
   $("#setTheme",page).onclick=openThemeSheet;
-  $("#setProfile",page).onclick=openProfileSheet;
   $("#setTagColors",page).onclick=openTagColorsSheet;
   $("#setTagRename",page).onclick=openTagRenameSheet;
   $("#setTagDelete",page).onclick=openTagDeleteSheet;
