@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v179";
+const APP_VERSION="v180";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1513,17 +1513,51 @@ function togglePlusMenu(){
   menu.className="plus-menu";menu.id="plusMenu";
   menu.innerHTML=`
     <button type="button" class="plus-item" data-plus="tag"><span class="plus-ico">#</span>태그</button>
-    <label class="plus-item" data-plus="media" for="filePicker"><span class="plus-ico">${ICONS.photo}</span>사진/영상</label>
+    <button type="button" class="plus-item" data-plus="media"><span class="plus-ico">${ICONS.photo}</span>사진/영상</button>
     <button type="button" class="plus-item" data-plus="record"><span class="plus-ico">${ICONS.mic}</span>음성녹음</button>`;
   $("#composer").appendChild(menu);
   plusMenuEl=menu;
   menu.querySelectorAll(".plus-item").forEach(item=>{
     const kind=item.dataset.plus;
     if(kind==="media"){
-      /* 사진/영상 label은 시스템 시트를 여는 네이티브 click이 필요해 그대로 둔다.
-         포커스 복귀 지점만 pointerdown에서 기록한다. */
-      item.addEventListener("pointerdown",e=>{e.stopPropagation();pickerReturnFocus=document.activeElement===$("#input")?"#input":null});
-      item.addEventListener("click",e=>{e.stopPropagation();setTimeout(closePlusMenu,500)});
+      /* v180: label 네이티브 click은 입력 중 탭하면 포커스가 빠져 키보드가
+         내려가고 메뉴 위치가 밀려 첫 click이 씹혔다(두 번째 탭에야 열림).
+         pointerdown/touchstart 기본 동작을 막아 포커스·위치를 유지하고,
+         손을 떼는 touchend/pointerup(사용자 제스처로 인정되는 시점)에 파일 입력을
+         코드로 직접 연다. 파일 입력은 display:none이 아니라 1px로 렌더링돼
+         있어(.file-input-hidden) 코드 click이 무시되지 않는다. */
+      let armed=false,openedAt=0;
+      const openPicker=()=>{
+        if(Date.now()-openedAt<700)return;
+        openedAt=Date.now();
+        pickerReturnFocus=document.activeElement===$("#input")?"#input":pickerReturnFocus;
+        $("#filePicker").click();
+        /* 뒤따라오는 click이 뒤 요소로 누수되지 않게 삼킨다.
+           파일 입력 click을 먼저 보낸 뒤에 걸어야 그 click까지 막지 않는다. */
+        suppressNextClick();
+        setTimeout(closePlusMenu,500);
+      };
+      item.addEventListener("touchstart",e=>{e.preventDefault()},{passive:false});
+      item.addEventListener("pointerdown",e=>{
+        e.preventDefault();e.stopPropagation();armed=true;
+        pickerReturnFocus=document.activeElement===$("#input")?"#input":null;
+      });
+      item.addEventListener("pointerup",e=>{
+        e.preventDefault();e.stopPropagation();
+        /* 터치는 iOS가 확실히 제스처로 인정하는 touchend에서 연다 */
+        if(e.pointerType==="touch")return;
+        if(!armed)return;armed=false;
+        openPicker();
+      });
+      item.addEventListener("touchend",e=>{
+        e.preventDefault();e.stopPropagation();
+        if(!armed)return;armed=false;
+        openPicker();
+      },{passive:false});
+      item.addEventListener("pointercancel",()=>{armed=false});
+      item.addEventListener("touchcancel",()=>{armed=false});
+      /* 키보드 Enter 등 pointerup 없이 오는 click 폴백 */
+      item.addEventListener("click",e=>{e.stopPropagation();openPicker()});
       return;
     }
     item.addEventListener("touchstart",e=>{e.preventDefault()},{passive:false});
