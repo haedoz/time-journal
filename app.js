@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v230";
+const APP_VERSION="v231";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -27,7 +27,7 @@ const profileImageSrc=()=>{
   if(st.profileImage)return st.profileImage;
   if(st.profileImageMode!=="default"&&typeof googleConfig!=="undefined"&&googleConfig.profile&&googleConfig.profile.picture)
     return googleConfig.profile.picture;
-  return "mascot.png?v=89";
+  return `mascot.png?v=${APP_VERSION.slice(1)}`;
 };
 const mascotSrc=profileImageSrc;
 const profileDisplayName=()=>{
@@ -254,6 +254,40 @@ function markAccountSeen(acct){
   }
 }
 markAccountSeen(currentAccount);
+/* v231: 게스트 복사본 정리 — 기존 데이터가 게스트 키로 귀속된 뒤 계정으로
+   복사되면 게스트 쪽에도 같은 글이 남아 로그아웃해도 보였다. 계정에 있는
+   글(id 동일)은 게스트 쪽에서 지우고, 게스트에서 새로 쓴 글(id가 계정에
+   없음)은 그대로 둔다. 프로필도 계정 것과 같으면 기본으로 되돌린다. */
+function stripDataPayload(d){
+  const st=d.settings||{};
+  const strip=f=>f?{...f,dataUrl:""}:f;
+  return{...d,entries:(d.entries||[]).map(e=>{const{_revealed,...rest}=e;return{...rest,media:(e.media||[]).map(m=>{const{dataUrl,poster,_fetching,_hydrating,...meta}=m;return meta})}}),
+    settings:{...st,customFonts:(Array.isArray(st.customFonts)?st.customFonts:[]).map(strip),customFont:strip(st.customFont)}};
+}
+function cleanGuestCopies(sourceDatas,{clearProfile=false}={}){
+  const sources=(sourceDatas||[]).filter(Boolean);
+  if(!sources.length&&!clearProfile)return false;
+  if(store.get(accountDataKey("guest"))==null)return false;
+  const guest=loadData("guest");
+  const accountIds=new Set();
+  sources.forEach(d=>(d.entries||[]).forEach(e=>accountIds.add(e.id)));
+  const before=guest.entries.length;
+  guest.entries=guest.entries.filter(e=>!accountIds.has(e.id));
+  let changed=guest.entries.length!==before;
+  const accountDeleted=new Set();
+  sources.forEach(d=>Object.keys(d.deleted||{}).forEach(id=>accountDeleted.add(id)));
+  Object.keys(guest.deleted||{}).forEach(id=>{
+    if(accountIds.has(id)||accountDeleted.has(id)){delete guest.deleted[id];changed=true}
+  });
+  const gs=guest.settings||(guest.settings={});
+  const sameProfile=sources.some(d=>d.settings&&((gs.profileImage&&gs.profileImage===d.settings.profileImage)||(gs.profileName&&gs.profileName===d.settings.profileName)));
+  if(clearProfile||sameProfile){
+    if(gs.profileImage||gs.profileName||gs.profileImageMode!=="default"){gs.profileImage="";gs.profileName="";gs.profileImageMode="default";changed=true}
+  }
+  if(changed)store.set(accountDataKey("guest"),JSON.stringify(stripDataPayload(guest)));
+  return changed;
+}
+cleanGuestCopies(seenAccounts.map(acct=>loadData(acct)));
 let data=loadData(currentAccount);
 const SYNC_REPO="haedoz/diary-data";
 let config=loadJSON(LS.config,{name:"",token:"",repoFullName:SYNC_REPO,branch:"main",folder:"shh-diary"});
@@ -4675,10 +4709,10 @@ let silentLoginTriedAt=0;
 const googleLoggedIn=()=>!!(googleAccessToken&&Date.now()<googleTokenExpiry);
 function saveGoogleConfig(){store.set(LS.google,JSON.stringify({profile:googleConfig.profile||null}))}
 function driveStatusText(){
-  if(driveSyncState==="syncing")return "드라이브와 동기화 중이에요…";
-  if(driveSyncState==="error")return "자동 동기화에 실패했어요 · 자동으로 다시 시도할게요";
-  if(driveDirty)return "변경 사항이 곧 드라이브에 자동으로 올라가요";
-  if(lastDriveSyncAt)return `자동 동기화 켜짐 · 마지막 동기화 ${fmtTime(lastDriveSyncAt)}`;
+  if(driveSyncState==="syncing")return "동기화 중이에요…";
+  if(driveSyncState==="error")return "동기화 실패 · 자동으로 다시 시도해요";
+  if(driveDirty)return "곧 자동으로 올라가요";
+  if(lastDriveSyncAt)return `마지막 동기화 ${fmtTime(lastDriveSyncAt)}`;
   return "자동 동기화 켜짐";
 }
 function googleStatusText(){
@@ -4756,7 +4790,7 @@ async function googleLogin({silent=false}={}){
       if(firstSeen&&prevAccount==="guest"&&seenAccounts.length===0&&store.get(accountDataKey(acct))==null&&data.entries.length)
         store.set(accountDataKey(acct),JSON.stringify(localDataPayload()));
       switchAccount(acct);
-      if(firstSeen&&prevAccount==="guest"&&seenAccounts.length===0){driveDirty=true;saveLocal()}
+      if(firstSeen&&prevAccount==="guest"&&seenAccounts.length===0){driveDirty=true;saveLocal();cleanGuestCopies([data])}
     }
     markAccountSeen(acct);
     if(!silent)toast("구글 계정으로 로그인했어요.");
@@ -4782,6 +4816,7 @@ function maybeSilentGoogleLogin(force=false){
 }
 function googleLogout(){
   saveLocal();
+  cleanGuestCopies([data],{clearProfile:true});
   clearTimeout(driveTimer);driveTimer=null;
   clearTimeout(googleTokenTimer);googleTokenTimer=null;
   googleAccessToken="";googleTokenExpiry=0;
@@ -4839,19 +4874,31 @@ function openGoogleLoginScreen(){
 function openGoogleProfileSheet(){
   const gp=googleConfig.profile;
   const body=openSheet(`<h2>프로필</h2>
-    <div class="profile-preview"><img class="mascot-img" src="${esc(profileImageSrc())}" alt="프로필" referrerpolicy="no-referrer"></div>
-    <label class="note" for="profileNameField" style="margin:0 0 2px">이름</label>
-    <input class="text-input" id="profileNameField" type="text" value="${esc(profileDisplayName())}" placeholder="${esc((gp&&gp.name)||"이름을 입력해 주세요")}" maxlength="40" autocomplete="off" enterkeyhint="done">
-    <button class="ghost-btn" id="profileChange" type="button">이미지 변경</button>
-    ${gp&&gp.picture&&(settings().profileImage||settings().profileImageMode==="default")?'<button class="ghost-btn" id="profileGooglePhoto" type="button">구글 사진으로 되돌리기</button>':""}
-    ${settings().profileImage||settings().profileImageMode!=="default"?'<button class="ghost-btn" id="profileReset" type="button">기본 이미지로 되돌리기</button>':""}
-    <button class="primary-btn" id="profileSave" type="button">저장</button>`);
+    <div class="profile-sheet-head">
+      <button class="profile-avatar-btn" id="profileAvatarBtn" type="button" aria-label="프로필 이미지 변경">
+        <img src="${esc(profileImageSrc())}" alt="프로필" referrerpolicy="no-referrer">
+        <span class="profile-camera-badge">${ICONS.camera}</span>
+      </button>
+      ${gp&&gp.email?`<span class="profile-sheet-email">${esc(gp.email)}</span>`:""}
+    </div>
+    <div class="profile-card">
+      <label class="profile-name-row" for="profileNameField">
+        <span>이름</span>
+        <input id="profileNameField" type="text" value="${esc(profileDisplayName())}" placeholder="${esc((gp&&gp.name)||"이름을 입력해 주세요")}" maxlength="40" autocomplete="off" enterkeyhint="done">
+      </label>
+      <button class="profile-action-row" id="profileChange" type="button"><span class="profile-action-ic">${ICONS.photo}</span><span class="grow">이미지 변경</span><span class="chev">›</span></button>
+      ${gp&&gp.picture&&(settings().profileImage||settings().profileImageMode==="default")?`<button class="profile-action-row" id="profileGooglePhoto" type="button"><span class="profile-action-ic">${ICONS.reply}</span><span class="grow">구글 사진으로 되돌리기</span><span class="chev">›</span></button>`:""}
+      ${settings().profileImage||settings().profileImageMode!=="default"?`<button class="profile-action-row" id="profileReset" type="button"><span class="profile-action-ic">${ICONS.trash}</span><span class="grow">기본 이미지로 되돌리기</span><span class="chev">›</span></button>`:""}
+    </div>
+    <button class="primary-btn profile-save" id="profileSave" type="button">저장</button>`);
   const field=$("#profileNameField",body);
   const persistName=()=>{
     const name=field.value.trim().slice(0,40);
     if(name!==(settings().profileName||""))updateSettings({profileName:name},{rerender:false});
   };
-  $("#profileChange",body).onclick=()=>{persistName();$("#profilePicker").click()};
+  const changeImage=()=>{persistName();$("#profilePicker").click()};
+  $("#profileChange",body).onclick=changeImage;
+  $("#profileAvatarBtn",body).onclick=changeImage;
   const googlePhoto=$("#profileGooglePhoto",body);
   if(googlePhoto)googlePhoto.onclick=()=>{
     persistName();closeSheet();
@@ -5412,7 +5459,7 @@ function renderSettings(show=true){
       </button>`
       :`<button class="primary-btn google-login-btn" id="googleLoginBtn" type="button" ${googleBusy?"disabled":""}><span class="google-g" aria-hidden="true">G</span>구글 계정으로 로그인</button>
       <p class="note" id="googleStatus" style="margin-top:12px">${esc(googleStatusText())}</p>`}
-      <p class="note google-note">일기는 드라이브의 앱 전용 숨은 폴더에 자동으로 동기화돼요. 로그아웃하면 이 계정 일기는 화면에서 숨겨지고, 같은 계정으로 다시 로그인하면 보여요.</p>
+      <p class="note google-note">로그아웃하면 이 계정 일기는 숨겨져요. 같은 계정으로 다시 로그인하면 보여요.</p>
     </div>
 `;
   page.innerHTML=`<div class="page-inner">

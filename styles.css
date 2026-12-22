@@ -1922,3 +1922,31 @@ body.dark .login-google-btn{background:#ffffff;color:#1a1a1a;border-color:transp
 .google-logout-row svg{color:var(--red)}
 .google-note{margin:10px 2px 12px}
 .profile-preview .mascot-img{width:100%;height:100%;object-fit:cover}
+
+/* v231: 프로필 시트/계정 카드 디자인 다듬기 — 설정 카드와 같은 밀도 */
+.profile-sheet-head{display:flex;flex-direction:column;align-items:center;gap:8px;margin:2px 0 14px}
+.profile-avatar-btn{position:relative;width:84px;height:84px;border-radius:50%;padding:0;flex:none}
+.profile-avatar-btn img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;background:var(--pill)}
+.profile-camera-badge{position:absolute;right:-1px;bottom:-1px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--bg);border:2px solid var(--bg);display:grid;place-items:center}
+.profile-camera-badge svg{width:15px;height:15px}
+.profile-sheet-email{color:var(--muted);font-size:calc(12.5px * var(--font-scale,1));word-break:break-all;text-align:center}
+.profile-card{background:var(--card);border-radius:20px;padding:2px 15px}
+.profile-name-row{display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent)}
+.profile-name-row>span{flex:none;width:34px;color:var(--muted);font-size:calc(13px * var(--font-scale,1))}
+.profile-name-row input{flex:1;min-width:0;border:0;background:none;outline:none;color:inherit;padding:7px 0;text-align:left}
+.profile-action-row{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 65%,transparent);font-size:calc(14px * var(--font-scale,1));color:var(--ink)}
+.profile-action-row:last-child{border-bottom:0}
+.profile-action-row .grow{flex:1}
+.profile-action-row .chev{color:var(--muted);font-size:calc(18px * var(--font-scale,1));line-height:1}
+.profile-action-ic{display:grid;place-items:center;width:26px;flex:none;color:var(--muted)}
+.profile-action-ic svg{width:21px;height:21px}
+.profile-save{padding:13px;margin-top:12px;font-size:calc(15px * var(--font-scale,1))}
+.google-profile{gap:12px;padding:12px 0}
+.google-profile .google-avatar{width:48px;height:48px}
+.google-name{font-size:calc(15px * var(--font-scale,1))}
+.google-profile .sub{font-size:calc(12.5px * var(--font-scale,1))}
+.google-sync-row,.google-logout-row{padding:12px 0}
+.google-sync-row .row-ic,.google-logout-row .row-ic{width:34px}
+.google-sync-row .row-ic svg,.google-logout-row .row-ic svg{width:24px;height:24px}
+.google-sync-now{padding:6px 12px;font-size:calc(12px * var(--font-scale,1))}
+.google-note{margin:9px 2px 11px;font-size:calc(11.5px * var(--font-scale,1));line-height:1.55}
