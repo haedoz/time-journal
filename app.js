@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v223";
+const APP_VERSION="v225";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -4551,6 +4551,213 @@ function syncOnResume(){
   pullRemote(true).then(()=>{if(dirty)schedulePush(300)});
 }
 
+/* v224: 구글 로그인 / 드라이브 동기화 — 기존 GitHub 동기화와 완전히 분리된 병행 경로.
+   기본 동기화는 기존 GitHub 그대로이고, 여기서 자동 전환·마이그레이션은 하지 않는다.
+   드라이브 파일은 appDataFolder(앱 전용 숨은 폴더)에만 두고 사용자 드라이브 파일은 건드리지 않는다.
+   클라이언트 ID는 혜린이 구글 클라우드에서 발급받아 설정에 넣는다(아래 상수에 박아 넣어도 됨). */
+const GOOGLE_CLIENT_ID="";
+const GOOGLE_SCOPES="openid email profile https://www.googleapis.com/auth/drive.appdata";
+const googleConfig=loadJSON("shhDiary.google.v1",{clientId:"",profile:null});
+let googleAccessToken="",googleTokenExpiry=0,googleBusy=false;
+const googleClientId=()=>(googleConfig.clientId||GOOGLE_CLIENT_ID||"").trim();
+const googleLoggedIn=()=>!!(googleAccessToken&&Date.now()<googleTokenExpiry);
+function saveGoogleConfig(){store.set("shhDiary.google.v1",JSON.stringify({clientId:googleConfig.clientId||"",profile:googleConfig.profile||null}))}
+function googleStatusText(){
+  if(!googleClientId())return "클라이언트 ID를 먼저 입력해 주세요. 발급받으면 여기에 붙여 넣어 주세요.";
+  const p=googleConfig.profile;
+  if(googleLoggedIn()&&p)return `${p.name||""}${p.email?` · ${p.email}`:""} 계정으로 로그인했어요.`;
+  if(p)return `${p.name||""}${p.email?` · ${p.email}`:""} 계정이에요. 다시 로그인해 주세요.`;
+  return "아직 로그인하지 않았어요. 기본 동기화는 기존 방식 그대로예요.";
+}
+let googleScriptPromise=null;
+function loadGoogleScript(){
+  if(window.google&&google.accounts&&google.accounts.oauth2)return Promise.resolve();
+  if(googleScriptPromise)return googleScriptPromise;
+  googleScriptPromise=new Promise((resolve,reject)=>{
+    const s=document.createElement("script");
+    s.src="https://accounts.google.com/gsi/client";
+    s.async=true;s.defer=true;
+    s.onload=()=>resolve();
+    s.onerror=()=>{googleScriptPromise=null;reject(new Error("gis load"))};
+    document.head.appendChild(s);
+  });
+  return googleScriptPromise;
+}
+async function googleLogin(){
+  const clientId=googleClientId();
+  if(!clientId){toast("클라이언트 ID를 먼저 입력해 주세요.");return false}
+  if(googleBusy)return false;
+  googleBusy=true;
+  try{
+    await loadGoogleScript();
+    const token=await new Promise((resolve,reject)=>{
+      const client=google.accounts.oauth2.initTokenClient({
+        client_id:clientId,
+        scope:GOOGLE_SCOPES,
+        callback:resp=>{
+          if(resp&&resp.access_token)resolve(resp);
+          else reject(new Error((resp&&resp.error)||"no token"));
+        },
+        error_callback:err=>reject(new Error((err&&err.type)||"oauth error"))
+      });
+      client.requestAccessToken({prompt:googleConfig.profile?"":"consent"});
+    });
+    googleAccessToken=token.access_token;
+    googleTokenExpiry=Date.now()+((Number(token.expires_in)||3600)-60)*1000;
+    try{
+      const res=await fetch("https://www.googleapis.com/oauth2/v3/userinfo",{
+        headers:{Authorization:`Bearer ${googleAccessToken}`}
+      });
+      if(res.ok){
+        const u=await res.json();
+        googleConfig.profile={name:u.name||"",email:u.email||"",picture:u.picture||""};
+        saveGoogleConfig();
+      }
+    }catch(err){console.warn(err)}
+    toast("구글 계정으로 로그인했어요.");
+    return true;
+  }catch(err){
+    console.warn(err);
+    toast("구글 로그인에 실패했어요. 클라이언트 ID와 승인된 원본을 확인해 주세요.");
+    return false;
+  }finally{
+    googleBusy=false;
+    refreshSettings();
+  }
+}
+function googleLogout(){
+  const token=googleAccessToken;
+  googleAccessToken="";googleTokenExpiry=0;googleConfig.profile=null;saveGoogleConfig();
+  if(token&&window.google&&google.accounts&&google.accounts.oauth2)
+    google.accounts.oauth2.revoke(token,()=>{});
+  toast("구글 계정에서 로그아웃했어요.");
+  refreshSettings();
+}
+/* 드라이브 appDataFolder 백엔드 (수동 실행 전용, 기존 동기화와 무관) */
+async function driveRequest(url,{method="GET",body=null,headers={}}={}){
+  if(!googleLoggedIn())throw new Error("not logged in");
+  const res=await fetch(url,{
+    method,body,
+    headers:{Authorization:`Bearer ${googleAccessToken}`,...headers}
+  });
+  if(!res.ok){
+    let msg="";try{msg=(await res.json()).error?.message||""}catch{}
+    throw new Error(`Drive ${res.status} ${msg}`.trim());
+  }
+  return res;
+}
+async function driveListFiles(){
+  const files=[];let pageToken="";
+  do{
+    const q=new URLSearchParams({
+      spaces:"appDataFolder",pageSize:"1000",
+      fields:"nextPageToken,files(id,name,modifiedTime,size)",
+      ...(pageToken?{pageToken}:{})
+    });
+    const res=await driveRequest(`https://www.googleapis.com/drive/v3/files?${q}`);
+    const j=await res.json();
+    files.push(...(j.files||[]));
+    pageToken=j.nextPageToken||"";
+  }while(pageToken);
+  return files;
+}
+async function driveUploadFile(name,blob,mime,existingId){
+  if(existingId){
+    const res=await driveRequest(
+      `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(existingId)}?uploadType=media`,
+      {method:"PATCH",body:blob,headers:{"Content-Type":mime||"application/octet-stream"}});
+    return res.json();
+  }
+  const boundary="moment-"+Math.random().toString(36).slice(2);
+  const meta=JSON.stringify({name,parents:["appDataFolder"]});
+  const body=new Blob([
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n`,
+    `--${boundary}\r\nContent-Type: ${mime||"application/octet-stream"}\r\n\r\n`,
+    blob,
+    `\r\n--${boundary}--`
+  ]);
+  const res=await driveRequest(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name",
+    {method:"POST",body,headers:{"Content-Type":`multipart/related; boundary=${boundary}`}});
+  return res.json();
+}
+const driveMediaName=m=>`media-${m.id}.${mediaExt(m)}`;
+async function driveUploadDiary(){
+  if(!googleLoggedIn()){toast("구글 계정으로 먼저 로그인해 주세요.");return false}
+  if(googleBusy)return false;
+  googleBusy=true;refreshSettings();
+  try{
+    const existing=new Map((await driveListFiles()).map(f=>[f.name,f.id]));
+    let mediaFailed=0;
+    const seen=new Set();
+    for(const e of data.entries){
+      for(const m of e.media||[]){
+        if(!m.id||seen.has(m.id))continue;
+        seen.add(m.id);
+        const blob=await mediaBlob(m);
+        if(!blob)continue;
+        try{
+          const name=driveMediaName(m);
+          await driveUploadFile(name,blob,m.mime||blob.type,existing.get(name));
+        }catch(err){mediaFailed++;console.warn(err)}
+      }
+    }
+    const payload=syncPayload(true);
+    payload.updatedAt=new Date().toISOString();
+    await driveUploadFile("diary.json",
+      new Blob([JSON.stringify(payload)],{type:"application/json"}),
+      "application/json",existing.get("diary.json"));
+    toast(mediaFailed?`드라이브에 올렸어요. 미디어 ${mediaFailed}개는 올리지 못했어요.`:"드라이브에 올렸어요.");
+    return true;
+  }catch(err){
+    console.warn(err);
+    toast("드라이브에 올리지 못했어요. 로그인 상태를 확인해 주세요.");
+    return false;
+  }finally{
+    googleBusy=false;refreshSettings();
+  }
+}
+async function driveDownloadDiary(){
+  if(!googleLoggedIn()){toast("구글 계정으로 먼저 로그인해 주세요.");return false}
+  if(googleBusy)return false;
+  googleBusy=true;refreshSettings();
+  try{
+    const files=await driveListFiles();
+    const byName=new Map(files.map(f=>[f.name,f.id]));
+    const diaryId=byName.get("diary.json");
+    if(!diaryId){toast("드라이브에 아직 일기가 없어요.");return false}
+    const res=await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(diaryId)}?alt=media`);
+    const remote=normalizeData(await res.json());
+    /* 기존 동기화와 같은 병합 규칙. 덮어쓰지 않고 합친다. */
+    data=mergeData(data,remote);
+    let mediaFailed=0;
+    const seen=new Set();
+    for(const e of data.entries){
+      for(const m of e.media||[]){
+        if(!m.id||seen.has(m.id))continue;
+        seen.add(m.id);
+        if(await mediaBlob(m))continue;
+        const fid=byName.get(driveMediaName(m));
+        if(!fid)continue;
+        try{
+          const mr=await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fid)}?alt=media`);
+          await storeMediaBody(m,await mr.blob());
+        }catch(err){mediaFailed++;console.warn(err)}
+      }
+    }
+    applySettings();renderHome(false);refreshOpenPages();saveLocal();
+    migrateAndHydrateMedia().catch(()=>{});
+    toast(mediaFailed?`드라이브에서 받았어요. 미디어 ${mediaFailed}개는 받지 못했어요.`:"드라이브에서 받았어요.");
+    return true;
+  }catch(err){
+    console.warn(err);
+    toast("드라이브에서 받지 못했어요. 로그인 상태를 확인해 주세요.");
+    return false;
+  }finally{
+    googleBusy=false;refreshSettings();
+  }
+}
+
 /* 백업 / 저장 공간 */
 async function exportBackup(){
   const payload=syncPayload();
@@ -5041,6 +5248,19 @@ function renderSettings(show=true){
       <p class="note" id="syncStatus" style="margin-top:12px">${syncStatus}</p>
     </div>
 
+    <div class="group-label">구글 계정</div>
+    <div class="group sync-group">
+      <label class="note" for="googleClientId" style="margin:0 0 2px">구글 클라이언트 ID</label>
+      <input class="text-input" id="googleClientId" type="text" placeholder="….apps.googleusercontent.com" value="${esc(googleClientId())}" autocomplete="off" autocapitalize="off">
+      ${googleLoggedIn()
+        ? `<button class="ghost-btn" id="googleLogoutBtn" type="button">로그아웃</button>`
+        : `<button class="primary-btn" id="googleLoginBtn" type="button">구글 계정으로 로그인</button>${googleConfig.profile?`<button class="ghost-btn" id="googleLogoutBtn" type="button">로그아웃</button>`:""}`}
+      ${googleLoggedIn()?`<button class="ghost-btn" id="driveUploadBtn" type="button" ${googleBusy?"disabled":""}>드라이브에 올리기</button>
+      <button class="ghost-btn" id="driveDownloadBtn" type="button" ${googleBusy?"disabled":""}>드라이브에서 받기</button>`:""}
+      <p class="note" id="googleStatus" style="margin-top:12px">${esc(googleStatusText())}</p>
+      <p class="note" style="margin-top:6px">드라이브의 앱 전용 숨은 폴더에만 저장해요. 기본 동기화는 기존 방식 그대로예요.</p>
+    </div>
+
     <div class="group-label">백업</div>
     <div class="group">
       <button class="row" type="button" id="backupExport">
@@ -5176,6 +5396,19 @@ function renderSettings(show=true){
   };
   $("#syncSave",page).onclick=async()=>{saveSyncConfig();await syncNow();refreshSettings()};
   $("#syncNowBtn",page).onclick=async()=>{saveSyncConfig();await syncNow();refreshSettings()};
+  const googleIdInput=$("#googleClientId",page);
+  if(googleIdInput)googleIdInput.addEventListener("change",()=>{
+    googleConfig.clientId=googleIdInput.value.trim();
+    saveGoogleConfig();
+    refreshSettings();
+  });
+  {const b=$("#googleLoginBtn",page);if(b)b.onclick=async()=>{
+    if(googleIdInput){googleConfig.clientId=googleIdInput.value.trim();saveGoogleConfig()}
+    await googleLogin();
+  };}
+  {const b=$("#googleLogoutBtn",page);if(b)b.onclick=googleLogout;}
+  {const b=$("#driveUploadBtn",page);if(b)b.onclick=driveUploadDiary;}
+  {const b=$("#driveDownloadBtn",page);if(b)b.onclick=driveDownloadDiary;}
   $("#backupExport",page).onclick=exportBackup;
   $("#backupRestore",page).onclick=()=>$("#backupPicker").click();
   if(show)fetchRepoSize();
