@@ -1936,14 +1936,14 @@ body.dark .login-google-btn{background:#ffffff;color:#1a1a1a;border-color:rgba(2
 .google-note{margin:9px 2px 11px;font-size:calc(11.5px * var(--font-scale,1));line-height:1.55}
 
 /* v234: 프로필 통일 + 버튼 한 줄 배치 */
-.google-group .google-login-btn{margin:0 0 13px}
-.google-sync-status{color:var(--muted);font-size:calc(12px * var(--font-scale,1));padding:0 2px 9px}
+.google-group .google-login-btn{margin:13px 0}
+.google-sync-status{color:var(--muted);font-size:calc(12px * var(--font-scale,1));padding:11px 2px 9px}
 .account-actions{display:flex;gap:9px;padding:0 0 13px}
 .account-btn{flex:1;background:var(--pill);border:1px solid var(--line);border-radius:999px;padding:12px 10px;font-size:calc(14px * var(--font-scale,1));font-weight:600;color:var(--ink);text-align:center}
 .account-btn:active{transform:scale(.99)}
 .account-btn:disabled{opacity:.45}
 .account-btn-danger{background:color-mix(in srgb,var(--red) 10%,transparent);border-color:color-mix(in srgb,var(--red) 28%,transparent);color:var(--red)}
-.account-actions-login .google-login-btn{flex:1.7;margin:0;padding:12px 10px}
 .profile-name-only{border-bottom:0}
 .profile-btn-row{display:flex;gap:9px;margin-top:12px}
-.profile-text-link{display:block;margin:11px auto 0;color:var(--muted);font-size:calc(12.5px * var(--font-scale,1));text-decoration:underline;text-underline-offset:3px}
+.tag-actions{display:flex;gap:8px;padding:13px 0}
+.tag-action-btn{padding:11px 4px;font-size:calc(13px * var(--font-scale,1));white-space:nowrap}

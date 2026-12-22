@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v235";
+const APP_VERSION="v236";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -4718,7 +4718,7 @@ function driveStatusText(){
 function googleStatusText(){
   const p=googleConfig.profile;
   if(googleLoggedIn()&&p)return driveStatusText();
-  if(p)return "로그인이 만료됐어요. 다시 로그인해 주세요.";
+  if(p)return "로그인이 만료됐어요. 로그아웃 후 다시 로그인해 주세요.";
   return "";
 }
 function refreshSettingsIfIdle(){
@@ -4855,7 +4855,6 @@ function openGoogleProfileSheet(){
       <button class="account-btn" id="profileChange" type="button">이미지 변경</button>
       <button class="account-btn account-btn-danger" id="profileReset" type="button" ${settings().profileImage||settings().profileImageMode!=="default"?"":"disabled"}>삭제</button>
     </div>
-    ${gp&&gp.picture&&(settings().profileImage||settings().profileImageMode==="default")?`<button class="profile-text-link" id="profileGooglePhoto" type="button">구글 사진으로 되돌리기</button>`:""}
     <button class="primary-btn profile-save" id="profileSave" type="button">저장</button>`);
   const field=$("#profileNameField",body);
   const persistName=()=>{
@@ -4865,12 +4864,6 @@ function openGoogleProfileSheet(){
   const changeImage=()=>{persistName();$("#profilePicker").click()};
   $("#profileChange",body).onclick=changeImage;
   $("#profileAvatarBtn",body).onclick=changeImage;
-  const googlePhoto=$("#profileGooglePhoto",body);
-  if(googlePhoto)googlePhoto.onclick=()=>{
-    persistName();closeSheet();
-    updateSettings({profileImage:"",profileImageMode:"google"});
-    toast("구글 사진으로 바꿨어요.");
-  };
   const reset=$("#profileReset",body);
   if(reset)reset.onclick=()=>{
     persistName();closeSheet();
@@ -5413,13 +5406,9 @@ function renderSettings(show=true){
         <span class="grow"><span class="google-name">${esc(profileDisplayName()||config.name||"프로필")}</span>${gp&&gp.email?`<span class="sub">${esc(gp.email)}</span>`:""}</span>
         <span class="chev">›</span>
       </button>
-      ${gp&&googleLoggedIn()?`<div class="google-sync-status">드라이브 자동 동기화 · <span id="googleStatus">${esc(googleStatusText())}</span></div>
+      ${gp?`<div class="google-sync-status">드라이브 자동 동기화 · <span id="googleStatus">${esc(googleStatusText())}</span></div>
       <div class="account-actions">
-        <button class="account-btn" id="driveSyncNowBtn" type="button" ${driveSyncing?"disabled":""}>지금 동기화</button>
-        <button class="account-btn account-btn-danger" id="googleLogoutBtn" type="button">로그아웃</button>
-      </div>`
-      :gp?`<div class="account-actions account-actions-login">
-        ${googleLoginBtnHTML}
+        <button class="account-btn" id="driveSyncNowBtn" type="button" ${driveSyncing||!googleLoggedIn()?"disabled":""}>지금 동기화</button>
         <button class="account-btn account-btn-danger" id="googleLogoutBtn" type="button">로그아웃</button>
       </div>`
       :googleLoginBtnHTML}
@@ -5448,21 +5437,11 @@ ${googleAccountHTML}
         ${themeSwatchesHTML(s.theme)}
         <span class="chev">›</span>
       </button>
-      <button class="row" type="button" id="setTagColors">
-        <span class="row-ic">${ICONS.tag}</span>
-        <span class="grow">태그 색상<span class="sub">태그 ${allTagsWithCount().length}개</span></span>
-        <span class="chev">›</span>
-      </button>
-      <button class="row" type="button" id="setTagRename">
-        <span class="row-ic">${ICONS.tag}</span>
-        <span class="grow">태그 이름 수정<span class="sub">모든 글에서 한꺼번에 변경</span></span>
-        <span class="chev">›</span>
-      </button>
-      <button class="row" type="button" id="setTagDelete">
-        <span class="row-ic">${ICONS.tag}</span>
-        <span class="grow">태그 삭제<span class="sub">모든 글에서 태그만 제거</span></span>
-        <span class="chev">›</span>
-      </button>
+      <div class="tag-actions">
+        <button class="account-btn tag-action-btn" type="button" id="setTagColors">태그 색상</button>
+        <button class="account-btn tag-action-btn" type="button" id="setTagRename">이름 수정</button>
+        <button class="account-btn account-btn-danger tag-action-btn" type="button" id="setTagDelete">삭제</button>
+      </div>
     </div>
 
     <div class="group-label">라이트모드/다크모드</div>
@@ -5714,7 +5693,7 @@ ${googleAccountHTML}
   $("#syncNowBtn",page).onclick=async()=>{saveSyncConfig();await syncNow();refreshSettings()};
   {const b=$("#googleLoginBtn",page);if(b)b.onclick=async()=>{if(googleBusy)return;b.disabled=true;const sp=b.querySelector("span");if(sp)sp.textContent="로그인 중이에요…";await googleLogin();refreshSettings();};}
   {const b=$("#googleProfileBtn",page);if(b)b.onclick=openGoogleProfileSheet;}
-  {const b=$("#googleLogoutBtn",page);if(b)b.onclick=googleLogout;}
+  {const b=$("#googleLogoutBtn",page);if(b)b.onclick=()=>confirmSheet("로그아웃할까요?",googleLogout,{confirmText:"로그아웃"});}
   {const b=$("#driveSyncNowBtn",page);if(b)b.onclick=()=>driveSyncNow({manual:true});}
   $("#backupExport",page).onclick=exportBackup;
   $("#backupRestore",page).onclick=()=>$("#backupPicker").click();
