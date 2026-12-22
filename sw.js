@@ -1,5 +1,5 @@
-const CACHE="shh-diary-v232";
-const ASSETS=[".","index.html","styles.css?v=232","app.js?v=232","manifest.webmanifest","icon-192.png?v=232","mascot.png?v=232"];
+const CACHE="shh-diary-v233";
+const ASSETS=[".","index.html","styles.css?v=233","app.js?v=233","manifest.webmanifest","icon-192.png?v=233","default-profile.png?v=233"];
 self.addEventListener("install",e=>{
   e.waitUntil(
     caches.open(CACHE)
