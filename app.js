@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v222";
+const APP_VERSION="v223";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -4610,7 +4610,34 @@ async function restoreBackup(file){
 function fmtBytes(n){
   if(n<1024)return`${n}B`;
   if(n<1024*1024)return`${(n/1024).toFixed(1)}KB`;
-  return`${(n/1024/1024).toFixed(1)}MB`;
+  if(n<1024*1024*1024)return`${(n/1024/1024).toFixed(1)}MB`;
+  return`${(n/1024/1024/1024).toFixed(2)}GB`;
+}
+/* v223: 동기화 레포 용량은 설정 열 때 토큰으로 한 번만 조회한다(폴링 없음).
+   GitHub size는 KB 단위. 토큰 없거나 실패하면 조용히 안내만 바꾼다. */
+let repoSizeKB=null,repoSizeLoading=false,repoSizeFailed=false;
+function repoSizeText(){
+  if(repoSizeKB!==null)return fmtBytes(repoSizeKB*1024);
+  if(repoSizeLoading)return"확인 중이에요";
+  if(repoSizeFailed)return"확인하지 못했어요";
+  return"—";
+}
+async function fetchRepoSize(){
+  if(!config.token||repoSizeLoading)return;
+  repoSizeLoading=true;repoSizeFailed=false;
+  const el0=$("#repoSizeVal");if(el0)el0.textContent=repoSizeText();
+  try{
+    const res=await fetch(`https://api.github.com/repos/${config.repoFullName}`,{
+      headers:{Authorization:`Bearer ${config.token}`,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}
+    });
+    if(!res.ok)throw new Error(String(res.status));
+    const info=await res.json();
+    if(typeof info.size!=="number")throw new Error("size");
+    repoSizeKB=info.size;
+  }catch{repoSizeFailed=true}
+  repoSizeLoading=false;
+  const el=$("#repoSizeVal");
+  if(el)el.textContent=repoSizeText();
 }
 function storageUsage(){
   let photo=0,video=0;
@@ -5035,6 +5062,11 @@ function renderSettings(show=true){
         <span class="grow">저장 공간</span>
         <span class="val">${fmtBytes(usage.total)}</span>
       </div>
+      <div class="row">
+        <span class="row-ic">${ICONS.db}</span>
+        <span class="grow">동기화 저장 용량<span class="sub">비공개 레포 전체</span></span>
+        <span class="val" id="repoSizeVal">${repoSizeText()}</span>
+      </div>
       <div class="storage-detail">
         <div><span>사진</span><span>${fmtBytes(usage.photo)}</span></div>
         <div><span>동영상</span><span>${fmtBytes(usage.video)}</span></div>
@@ -5146,6 +5178,7 @@ function renderSettings(show=true){
   $("#syncNowBtn",page).onclick=async()=>{saveSyncConfig();await syncNow();refreshSettings()};
   $("#backupExport",page).onclick=exportBackup;
   $("#backupRestore",page).onclick=()=>$("#backupPicker").click();
+  if(show)fetchRepoSize();
 }
 
 /* v132: 홈 결정적 재설계 — 작성 시트(v124/v129 성공 방식)와 동일하게
