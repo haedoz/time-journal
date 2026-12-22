@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v221";
+const APP_VERSION="v222";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -208,11 +208,15 @@ let dirty=store.get(LS.dirty)==="1";
 let replyTo=null, editingId=null, selecting=false, selected=new Set(), syncing=false, lastSyncAt="";
 let syncState=dirty?"pending":"idle", pushTimer=null, pushRetryDelay=0, dataRev=0, lastPullAt=0;
 let appLocked=false,syncDeferred=false,afterUnlockWork=null,lastLockMascotSrc="";
+/* v222: 잠긴 글 PIN 확인은 이번 앱 세션 동안만 열린 상태로 유지한다.
+   메모리에만 두고 저장하지 않으므로 앱을 나가거나 새로고침하면 다시 잠긴다. */
+const sessionRevealed=new Set();
+const isLocked=e=>!!(e&&e.secret&&!sessionRevealed.has(e.id));
 const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>{const entry={text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[],moods:entryMoodIds(e)};delete entry.mood;return entry});return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;st.fontSize=Math.min(19,Math.max(12,Number(st.fontSize)||14));delete st.ghostDots;delete st.bioEnabled;delete st.bioCredId;delete st.credId;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";st.moodEnabled=!!st.moodEnabled;{const normFont=cf=>(cf&&typeof cf==="object"&&cf.name)?{id:String(cf.id||""),name:String(cf.name),size:Number(cf.size)||0,type:String(cf.type||""),path:String(cf.path||""),updatedAt:String(cf.updatedAt||""),...(typeof cf.dataUrl==="string"&&cf.dataUrl?{dataUrl:cf.dataUrl}:{})}:null;
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>{const entry={text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[],moods:entryMoodIds(e)};delete entry.mood;delete entry._revealed;return entry});return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;st.fontSize=Math.min(19,Math.max(12,Number(st.fontSize)||14));delete st.ghostDots;delete st.bioEnabled;delete st.bioCredId;delete st.credId;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";st.moodEnabled=!!st.moodEnabled;{const normFont=cf=>(cf&&typeof cf==="object"&&cf.name)?{id:String(cf.id||""),name:String(cf.name),size:Number(cf.size)||0,type:String(cf.type||""),path:String(cf.path||""),updatedAt:String(cf.updatedAt||""),...(typeof cf.dataUrl==="string"&&cf.dataUrl?{dataUrl:cf.dataUrl}:{})}:null;
       let fonts=(Array.isArray(st.customFonts)?st.customFonts:[]).map(normFont).filter(Boolean);
       const legacy=normFont(st.customFont);
       if(legacy&&!fonts.some(f=>(legacy.path&&f.path===legacy.path)||(f.name===legacy.name&&f.updatedAt===legacy.updatedAt&&f.size===legacy.size)))fonts.push(legacy);
@@ -234,10 +238,10 @@ function localDataPayload(){
      일기 저장 자체가 막힌다. 본문은 IndexedDB/동기화 레포에 두고
      여기에는 메타데이터만 남긴다. */
   const strip=f=>f?{...f,dataUrl:""}:f;
-  const entries=(data.entries||[]).map(e=>({...e,media:(e.media||[]).map(m=>{
+  const entries=(data.entries||[]).map(e=>{const{_revealed,...rest}=e;return{...rest,media:(e.media||[]).map(m=>{
     const{dataUrl,poster,_fetching,_hydrating,...meta}=m;
     return meta;
-  })}));
+  })}});
   return{...data,entries,settings:{...st,customFonts:fonts.map(strip),customFont:strip(st.customFont)}};
 }
 function saveLocal(){
@@ -1441,15 +1445,15 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hide
   const d=depth==null?(parent?1:0):depth;
   const indent=noIndent?0:Math.min(d,3);
   const hideTags=!!e.replyTo||d>0; /* v184: 답글은 목록에서 태그 표시 숨김(데이터 유지) */
-  const moods=(moodEnabled()&&!hideTags&&!e.secret)?entryMoodIds(e):[]; /* 기분은 원글에만, 기능 켠 경우에만 */
+  const moods=(moodEnabled()&&!hideTags&&!isLocked(e))?entryMoodIds(e):[]; /* 기분은 원글에만, 기능 켠 경우에만 */
   const moodHTML=moodPillsHTML(moods);
-  const quote=parent&&!hideQuote?`<div class="reply-quote">${ICONS.reply}<span class="reply-quote-text">${esc(parent.secret?"잠긴 일기":(parent.text||"사진").slice(0,80))}</span></div>`:"";
+  const quote=parent&&!hideQuote?`<div class="reply-quote">${ICONS.reply}<span class="reply-quote-text">${esc(isLocked(parent)?"잠긴 일기":(parent.text||"사진").slice(0,80))}</span></div>`:"";
   const line=parent&&settings().replyLine&&(lineAbove||prevId===parent.id)?`<div class="reply-line" aria-hidden="true"></div>`:"";
   const visualMedia=(e.media||[]).filter(m=>m.type!=="audio"&&m.type!=="file");
   /* v214: 파일 첨부 카드 (이름·크기, 누르면 열기/다운로드) */
-  const fileHTML=e.secret?"":(e.media||[]).filter(m=>m.type==="file").map(m=>
+  const fileHTML=isLocked(e)?"":(e.media||[]).filter(m=>m.type==="file").map(m=>
     `<button type="button" class="file-card" data-file-id="${m.id}" aria-label="파일 열기"><span class="file-ico">${ICONS.file}</span><span class="file-meta"><span class="file-name">${esc(m.name||"파일")}</span><span class="file-size">${m.size?fmtBytes(m.size):""}</span></span></button>`).join("");
-  const audioHTML=e.secret?"":(e.media||[]).filter(m=>m.type==="audio").map(m=>{
+  const audioHTML=isLocked(e)?"":(e.media||[]).filter(m=>m.type==="audio").map(m=>{
     const src=mediaSrc(m);if(!src)ensureMediaLoaded(m);
     /* 파형 막대: id 해시로 결정적 높이 (같은 녹음은 항상 같은 모양) */
     let h=0;for(const c of String(m.id||""))h=(h*31+c.charCodeAt(0))>>>0;
@@ -1457,7 +1461,7 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hide
     return `<div class="audio-player"><button type="button" class="audio-play" aria-label="음성 재생"><span class="audio-play-ico"></span></button><span class="audio-wave">${bars}</span><span class="audio-dur">${fmtDur(m.duration)}</span><audio preload="metadata" src="${src}"></audio></div>`;
   }).join("");
   let body;
-  if(e.secret)body=`<div class="bubble secret-bubble locked-bubble"><span class="locked-ico">${ICONS.lock}</span><span class="locked-text"><b>잠긴 일기</b><small>눌러서 열기</small></span></div>`;
+  if(isLocked(e))body=`<div class="bubble secret-bubble locked-bubble"><span class="locked-ico">${ICONS.lock}</span><span class="locked-text"><b>잠긴 일기</b><small>눌러서 열기</small></span></div>`;
   else if(visualMedia.length&&!e.text)body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}${moodHTML?`<span class="bubble-tag-row only">${moodHTML}</span>`:""}${audioHTML}${fileHTML}</div>`;
   else if(!e.text&&(audioHTML||fileHTML))body=`<div class="entry-stack">${quote}${audioHTML}${fileHTML}${moodHTML?`<span class="bubble-tag-row only">${moodHTML}</span>`:""}</div>`;
   else if(audioHTML||fileHTML)body=`<div class="entry-stack"><div class="bubble">${quote}${richTextHTML(e.text,false,hideTags,moods)}</div>${audioHTML}${fileHTML}</div>`;
@@ -1465,7 +1469,7 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hide
   /* 사진+글: 콜라주는 말풍선 밖에 먼저, 글은 그 아래 말풍선으로 분리.
      시간은 글 말풍선 바로 옆에 붙인다(묶음이 가로로 꽉 차 시간을 오른쪽 끝으로 밀지 않게). */
   let timeInBody=false;
-  if(visualMedia.length&&e.text&&!e.secret){
+  if(visualMedia.length&&e.text&&!isLocked(e)){
     body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text,false,hideTags,moods)}</div><span class="time">${fmtTime(e.createdAt)}</span></div>${audioHTML}${fileHTML}</div>`;
     timeInBody=true;
   }
@@ -1673,7 +1677,7 @@ function bindEntryRows(root,onTap=null){
       if(e.target.closest("a,audio,.audio-player,.file-card"))return; /* 링크·음성 재생은 그쪽으로 */
       /* v170: 검색에서는 탭 = 달력의 그 글 위치로 이동. 편집은 길게 누르기 메뉴로만. */
       if(onTap){onTap(entry);return}
-      if(entry.secret&&!entry._revealed){revealSecret(entry);return}
+      if(isLocked(entry)){revealSecret(entry);return}
       /* 게시물 클릭 = 바로 편집. 하단 입력창에 포커스가 있어도 거기에 싣지 않고
          항상 전체 화면 편집 시트로 연다. */
       closePages();
@@ -1682,11 +1686,29 @@ function bindEntryRows(root,onTap=null){
     });
   });
 }
-/* v221: 잠긴 글은 입력해 둔 PIN으로만 열린다. PIN이 없으면 설정 안내. */
+/* v222: 잠긴 글은 입력해 둔 PIN으로만 열린다. PIN 확인하면 이번 세션 동안
+   계속 볼 수 있고, 앱을 나가면 다시 잠긴다. PIN이 없으면 설정 안내. */
 async function ensureUnlocked(entry){
-  if(!entry.secret||entry._revealed)return true;
+  if(!isLocked(entry))return true;
+  if(!settings().pinHash){toast("설정에서 암호 잠금을 먼저 켜 주세요.");return false}
+  if(!(await askPin("비밀번호를 입력해 주세요")))return false;
+  sessionRevealed.add(entry.id);
+  refreshEntryRows(entry);
+  return true;
+}
+/* 영구 잠금 해제는 세션에서 이미 열려 있어도 PIN을 다시 입력해야 한다. */
+async function confirmPinAlways(){
   if(!settings().pinHash){toast("설정에서 암호 잠금을 먼저 켜 주세요.");return false}
   return askPin("비밀번호를 입력해 주세요");
+}
+function refreshEntryRows(entry){
+  document.querySelectorAll(`.entry-row[data-id="${entry.id}"]`).forEach(row=>{
+    const inSearch=!!row.closest("#searchPage");
+    row.outerHTML=entryHTML(entry,{lineAbove:!!row.querySelector(".reply-line"),depth:+row.dataset.depth||0,hideQuote:inSearch,noIndent:inSearch});
+    const fresh=document.querySelector(`.entry-row[data-id="${entry.id}"]:not([data-bound])`);
+    if(fresh)bindEntryRows(fresh.parentElement,inSearch?e=>gotoEntryInCalendar(e):null);
+  });
+  if(selecting)syncSelectChecks();
 }
 function animateEntry(id,kind){
   document.querySelectorAll(`.entry-row[data-id="${id}"]`).forEach(row=>{
@@ -1698,13 +1720,13 @@ function animateEntry(id,kind){
 }
 async function revealSecret(entry){
   if(!(await ensureUnlocked(entry)))return;
-  entry._revealed=true;
-  document.querySelectorAll(`.entry-row[data-id="${entry.id}"]`).forEach(row=>{
-    const tmp={...entry,secret:false};
-    row.outerHTML=entryHTML(tmp,{lineAbove:!!row.querySelector(".reply-line"),depth:+row.dataset.depth||0});
-  });
-  bindEntryRows(document.body);
   animateEntry(entry.id,"unlock");
+}
+/* 앱을 나가면(백그라운드/종료) 세션 해제를 버리고 다시 잠근다. */
+function relockSession(){
+  if(!sessionRevealed.size)return;
+  sessionRevealed.clear();
+  renderHome(false);refreshOpenPages();
 }
 /* v214: 여러 글 선택 삭제. 길게 누르기 메뉴 "선택"으로 들어가고,
    홈·달력·검색 어디서든 체크 표시가 그 자리에서 갱신된다
@@ -1753,10 +1775,13 @@ function renderSelectBar(){
   $("#selDelete").onclick=()=>{
     if(!selected.size)return toast("삭제할 일기를 선택해 주세요.");
     const ids=[...selected];
-    confirmSheet(`${ids.length}개 일기를 삭제할까요?`,()=>{
-      ids.forEach(id=>deleteEntry(id,true));
+    const lockedIds=ids.filter(id=>isLocked(entryById(id)));
+    const openIds=ids.filter(id=>!lockedIds.includes(id));
+    if(!openIds.length)return toast("잠긴 일기는 삭제할 수 없어요. 먼저 잠금을 풀어 주세요.");
+    confirmSheet(`${openIds.length}개 일기를 삭제할까요?`,()=>{
+      openIds.forEach(id=>deleteEntry(id,true));
       exitSelect();markDirty();renderHome(false);refreshOpenPages();
-      toast("삭제했어요.");
+      toast(lockedIds.length?`삭제했어요. 잠긴 일기 ${lockedIds.length}개는 제외했어요.`:"삭제했어요.");
     });
   };
 }
@@ -1766,8 +1791,8 @@ async function shareSelected(){
   if(!selected.size)return toast("공유할 일기를 선택해 주세요.");
   const entries=[...selected].map(entryById).filter(Boolean)
     .sort((a,b)=>new Date(a.createdAt)-new Date(b.createdAt));
-  const locked=entries.filter(e=>e.secret).length;
-  const open=entries.filter(e=>!e.secret);
+  const locked=entries.filter(e=>isLocked(e)).length;
+  const open=entries.filter(e=>!isLocked(e));
   if(!open.length)return toast("잠긴 일기는 공유할 수 없어요.");
   const text=open.map(e=>{
     const body=(e.text||"").trim()||((e.media||[]).length?"(첨부 파일)":"");
@@ -1846,7 +1871,7 @@ function renderReplyBar(){
   const first=replyTo.media&&replyTo.media[0];
   const thumbSrc=first?(first.type==="video"?first.poster:mediaSrc(first)):"";
   const thumb=thumbSrc?`<img class="reply-bar-thumb" src="${thumbSrc}" alt="">`:"";
-  const preview=replyTo.secret?"잠긴 일기":(replyTo.text||"사진");
+  const preview=isLocked(replyTo)?"잠긴 일기":(replyTo.text||"사진");
   bar.classList.remove("hidden");queueKbSync();
   bar.innerHTML=`${thumb}<span class="reply-bar-text"><span class="reply-bar-label">답글 다는 중</span><span class="reply-bar-preview">${esc(preview.slice(0,80))}</span></span><button id="replyCancel" class="reply-bar-x" type="button" aria-label="답글 취소">✕</button>`;
   $("#replyCancel").onclick=()=>{replyTo=null;renderReplyBar();autoGrow()};
@@ -2254,7 +2279,7 @@ function openCompose(opts={}){
       </div>
       <div class="compose-pop hidden" id="composePop"></div>
       <div class="compose-body">
-        ${replyTo?`<div class="reply-quote compose-reply"><span class="compose-reply-label">답글 다는 중</span>${esc((replyTo.secret?"잠긴 일기":(replyTo.text||"사진")).slice(0,80))}</div>`:""}
+        ${replyTo?`<div class="reply-quote compose-reply"><span class="compose-reply-label">답글 다는 중</span>${esc((isLocked(replyTo)?"잠긴 일기":(replyTo.text||"사진")).slice(0,80))}</div>`:""}
         <div id="composeInput" contenteditable="true" role="textbox" aria-multiline="true"></div>
         <div id="composeMedia" class="compose-media"></div>
         <div class="compose-tag-mood-row" id="composeTagMoodRow">
@@ -2811,8 +2836,8 @@ const CTX_ICONS={
 };
 function closeContextMenu(){const el=document.getElementById("ctxMenu");if(el)el.remove()}
 async function copyEntryText(e){
-  const text=e.secret?"":(e.text||"");
-  if(!text){toast(e.secret?"잠긴 일기는 복사할 수 없어요.":"복사할 글이 없어요.");return}
+  const text=isLocked(e)?"":(e.text||"");
+  if(!text){toast(isLocked(e)?"잠긴 일기는 복사할 수 없어요.":"복사할 글이 없어요.");return}
   try{
     await navigator.clipboard.writeText(text);
     toast("복사했어요.");
@@ -2828,7 +2853,7 @@ async function copyEntryText(e){
 /* v221: 공유 — Web Share API로 글 텍스트, 가능하면 첨부 파일까지.
    지원하지 않으면 복사 폴백. 잠긴 글은 공유할 수 없다. */
 async function shareEntry(e){
-  if(e.secret){toast("잠긴 일기는 공유할 수 없어요.");return}
+  if(isLocked(e)){toast("잠긴 일기는 공유할 수 없어요.");return}
   const text=(e.text||"").trim();
   const fallback=async()=>{
     if(!text){toast("공유할 글이 없어요.");return}
@@ -2915,14 +2940,14 @@ function openContextMenu(id,anchor){
       openCompose({entry:e});
         }else if(act==="secret"){
       if(e.secret){
-        if(!(await ensureUnlocked(e)))return;
-        e.secret=false;delete e._revealed;
+        if(!(await confirmPinAlways()))return;
+        e.secret=false;sessionRevealed.delete(e.id);
         e.updatedAt=new Date().toISOString();
         markDirty();renderHome(false);refreshOpenPages();
         animateEntry(e.id,"unlock");
         toast("잠금을 풀었어요.");
       }else{
-        e.secret=true;delete e._revealed;
+        e.secret=true;sessionRevealed.delete(e.id);
         e.updatedAt=new Date().toISOString();
         markDirty();renderHome(false);refreshOpenPages();
         animateEntry(e.id,"lock");
@@ -2932,6 +2957,7 @@ function openContextMenu(id,anchor){
       selecting=true;selected=new Set([id]);
       syncSelectChecks();renderSelectBar();
     }else if(act==="delete"){
+      if(isLocked(e)){toast("잠긴 일기는 삭제할 수 없어요. 먼저 잠금을 풀어 주세요.");return}
       confirmSheet("이 일기를 삭제할까요?",()=>{deleteEntry(id);toast("삭제했어요.")});
     }
   });
@@ -2976,12 +3002,12 @@ async function exportEntryImage(e){
     const meas=document.createElement("canvas").getContext("2d");
     meas.font=`${fontSize}px ${fontStack()}`;
     const textW=W-pad*2-bubblePad*2;
-    const bodyText=e.secret?"잠긴 일기":(e.text||"");
+    const bodyText=isLocked(e)?"잠긴 일기":(e.text||"");
     const lines=bodyText?wrapCanvasText(meas,bodyText,textW):[];
     const tagLine=e.tags&&e.tags.length?e.tags.map(t=>"#"+t).join(" "):"";
     let img=null,imgH=0;
     const m=(e.media||[]).find(x=>x.type!=="video"&&mediaSrc(x));
-    if(m&&!e.secret){
+    if(m&&!isLocked(e)){
       img=await loadImageEl(mediaSrc(m)).catch(()=>null);
       if(img)imgH=Math.min(440,Math.round(textW*img.height/img.width));
     }
@@ -3521,6 +3547,7 @@ function renderSearch(query="",show=true){
       const needle=(isTag?q.slice(1):q).toLowerCase();
       /* v175: 검색 결과는 오래된 것 위로 시간순(홈 정렬 설정과 무관). */
       const hits=[...data.entries].sort(byCreatedAsc).filter(e=>{
+        if(isLocked(e)&&(q||selectedSearchTags.size))return false; /* 잠긴 글은 내용·태그로 검색되지 않는다 */
         if(selectedSearchYear&&new Date(e.createdAt).getFullYear()!==selectedSearchYear)return false;
         const et=(e.tags||[]).map(t=>t.toLowerCase());
         if(![...selectedSearchTags].every(t=>et.includes(t.toLowerCase())))return false; /* 여러 태그 AND */
@@ -3692,7 +3719,7 @@ function renderStats(period=statsPeriod,show=true){
     </button>
     <button class="memorable-row" type="button" data-stat-date="${dateKey(longestEntry.createdAt)}">
       <span class="memorable-icon">${docIcon}</span>
-      <span class="memorable-text"><small>가장 긴 일기</small><b>${fullDate(dateKey(longestEntry.createdAt))} · ${(longestEntry.text||"").length.toLocaleString()}자</b><span class="memorable-preview">${esc(longestEntry.secret?"잠긴 일기":((longestEntry.text||"").trim()||"사진·동영상 기록"))}</span></span>
+      <span class="memorable-text"><small>가장 긴 일기</small><b>${fullDate(dateKey(longestEntry.createdAt))} · ${(longestEntry.text||"").length.toLocaleString()}자</b><span class="memorable-preview">${esc(isLocked(longestEntry)?"잠긴 일기":((longestEntry.text||"").trim()||"사진·동영상 기록"))}</span></span>
       <span class="stats-chev">›</span>
     </button>`:'<div class="stats-empty">아직 이 기간의 기록이 없어요.</div>';
 
@@ -5437,7 +5464,8 @@ function init(){
     if(e.key==="Escape"){closeComposePop();closeTagPicker();closePlusMenu();closeSheet();closeContextMenu()}
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",applySettings);
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncOnResume()});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncOnResume();else relockSession()});
+  window.addEventListener("pagehide",relockSession);
   window.addEventListener("focus",syncOnResume);
   window.addEventListener("pageshow",syncOnResume);
   window.addEventListener("online",()=>{pushRetryDelay=0;syncOnResume()});
