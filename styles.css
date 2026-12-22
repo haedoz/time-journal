@@ -1567,3 +1567,75 @@ body.dark .mood-cal-cell[style]{background:color-mix(in srgb,var(--tag-bg) 30%,v
 .mood-cal-note{margin:10px 2px 0}
 .stats-hrow.mood-hrow{grid-template-columns:92px 1fr 64px}
 @media(max-width:380px){.stats-hrow.mood-hrow{grid-template-columns:84px 1fr 58px}}
+
+/* v190: 기분 알약 — 태그 오른쪽 같은 줄, 테두리 선만(채움 없음),
+   태그와 세로 길이 맞춤(태그는 살짝 두껍게), 간격 좁히기 */
+/* 태그 알약: 높이 고정 + 세로 패딩으로 조금 두껍게 */
+.tag-pill{
+  box-sizing:border-box;height:calc(1.45em + 5px);
+  padding:0 8px;align-items:center;
+}
+/* 기분 알약: 배경 채우지 않고 라운드 테두리 선만 */
+.mood-pill{
+  background:transparent;
+  border:1.5px solid var(--tag-fg);
+  color:var(--tag-fg);
+  padding:0 7px;
+}
+body.dark .mood-pill{
+  background:transparent;
+  border-color:color-mix(in srgb,var(--tag-fg) 45%,#fff);
+  color:color-mix(in srgb,var(--tag-fg) 45%,#fff);
+}
+/* 목록 표시: 태그-태그, 태그-기분 간격 좁게 */
+.bubble-tag-row{gap:3px 3px}
+/* 홈 입력 위 표시: 간격 좁히고 높이 맞춤 */
+.pending-tag-bar{gap:3px}
+.pending-tag{box-sizing:border-box;height:calc(27px * var(--font-scale,1));padding-top:0;padding-bottom:0}
+.pending-mood{
+  background:transparent;
+  border:1.5px solid var(--tag-fg);
+  color:var(--tag-fg);
+  padding-left:10px;padding-right:5px;
+}
+body.dark .pending-mood{
+  background:transparent;
+  border-color:color-mix(in srgb,var(--tag-fg) 45%,#fff);
+  color:color-mix(in srgb,var(--tag-fg) 45%,#fff);
+}
+.pending-mood button{background:color-mix(in srgb,var(--tag-fg) 12%,transparent)}
+/* 작성/편집 시트: 태그 줄 오른쪽에 기분이 같은 줄로 붙는다 */
+.compose-tag-mood-row{display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+.compose-tag-mood-row:not(.has-tags){gap:0}
+.compose-tag-mood-row.show,.compose-tag-mood-row:focus-within{margin-top:10px;padding-bottom:10px;min-height:28px}
+.compose-tag-mood-row .compose-tags{flex:0 1 auto;min-width:0}
+.compose-tag-mood-row .compose-tags:focus{min-width:2ch}
+.compose-tags.has-tags,.compose-tags:focus{min-height:0;margin-top:0;padding-bottom:0}
+.compose-tags .tag-pill{margin:0}
+.compose-mood{display:flex;flex-wrap:wrap;gap:3px;margin-top:0;flex:none}
+.compose-mood.hidden{display:none}
+/* 작성 시트 태그 알약도 기분 알약(pending-tag)과 같은 높이/글자 크기 */
+.compose-tags .tag-pill{height:calc(27px * var(--font-scale,1));font-size:calc(12.5px * var(--font-scale,1))}
+
+/* v190: 감정 분석 페이지 — 작고 촘촘하게 */
+.mood-stats-inner .stats-seg{margin-bottom:10px}
+.mood-stats-inner .stats-section-head{margin:18px 4px 7px}
+.mood-summary{display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:20px}
+.mood-sum-item{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.mood-sum-item b{font-size:calc(19px * var(--font-scale,1));font-weight:800;line-height:1.15;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.mood-sum-item>span{color:var(--muted);font-size:calc(11.5px * var(--font-scale,1));font-weight:500}
+.mood-sum-item+.mood-sum-item{border-left:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+.mood-sum-top .mood-pill{font-size:calc(12.5px * var(--font-scale,1));height:calc(24px * var(--font-scale,1))}
+.mood-cal-card{padding:12px 12px 10px;border-radius:20px}
+.mood-cal-week{margin-bottom:4px}
+.mood-cal-week span{font-size:calc(11px * var(--font-scale,1))}
+.mood-cal-grid{gap:3px}
+.mood-cal-cell{aspect-ratio:auto;height:calc(44px * var(--font-scale,1));border-radius:12px;background:transparent;align-content:start;padding-top:4px}
+.mood-cal-cell small{position:static;font-size:calc(10px * var(--font-scale,1));line-height:1.2}
+.mood-cal-cell b{font-size:16px;margin-top:1px}
+.mood-cal-cell.future{opacity:.35}
+.mood-cal-note{margin:8px 2px 0;font-size:calc(11.5px * var(--font-scale,1))}
+.mood-ratio-card{padding:10px 16px;border-radius:20px}
+.mood-ratio-card .stats-hrow{padding:5px 0}
+.mood-ratio-card .stats-htrack{height:8px}
+.mood-empty{padding:10px 8px}

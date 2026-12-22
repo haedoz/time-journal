@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v189";
+const APP_VERSION="v190";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1888,7 +1888,16 @@ function composeFullText(){
 }
 function syncComposeTagArea(){
   const tagEl=$("#composeTags");if(!tagEl)return;
-  tagEl.classList.toggle("has-tags",!!editorText(tagEl).trim());
+  const has=!!editorText(tagEl).trim();
+  tagEl.classList.toggle("has-tags",has);
+  const row=$("#composeTagMoodRow");
+  if(row){row.classList.toggle("has-tags",has);syncComposeTagMoodRow()}
+}
+function syncComposeTagMoodRow(){
+  const row=$("#composeTagMoodRow");if(!row)return;
+  const moodBox=$("#composeMood");
+  const show=row.classList.contains("has-tags")||(moodBox&&!moodBox.classList.contains("hidden"));
+  row.classList.toggle("show",!!show);
 }
 /* 본문에서 알약으로 변환된 태그를 사진 아래 태그 줄로 옮긴다 */
 function relocateComposeTags(){
@@ -1928,8 +1937,10 @@ function openCompose(opts={}){
         ${replyTo?`<div class="reply-quote compose-reply"><span class="compose-reply-label">답글 다는 중</span>${esc((replyTo.secret?"비밀 일기":(replyTo.text||"사진")).slice(0,80))}</div>`:""}
         <div id="composeInput" contenteditable="true" role="textbox" aria-multiline="true"></div>
         <div id="composeMedia" class="compose-media"></div>
-        <div id="composeTags" class="compose-tags" contenteditable="true" role="textbox" aria-label="태그"></div>
-        <div id="composeMood" class="compose-mood hidden"></div>
+        <div class="compose-tag-mood-row" id="composeTagMoodRow">
+          <div id="composeTags" class="compose-tags" contenteditable="true" role="textbox" aria-label="태그"></div>
+          <div id="composeMood" class="compose-mood hidden"></div>
+        </div>
       </div>
       <div class="compose-toolbar">
         <label class="tool-btn" id="composeCamera" for="cameraPicker" aria-label="사진 찍기">${ICONS.camera}</label>
@@ -2025,6 +2036,7 @@ function renderComposeMood(){
   const box=$("#composeMood");if(!box||!composeState)return;
   const m=(moodEnabled()&&!composeState.isReply)?moodDef(composeState.mood):null;
   box.classList.toggle("hidden",!m);
+  syncComposeTagMoodRow();
   box.innerHTML=m?`<span class="pending-tag pending-mood" style="--tag-bg:${m.bg};--tag-fg:${m.fg}">${m.emoji}${m.label}<button type="button" id="composeMoodDel" aria-label="기분 빼기">✕</button></span>`:"";
   const del=$("#composeMoodDel",box);
   if(del)del.addEventListener("pointerdown",e=>{e.preventDefault();composeState.mood=null;renderComposeMood();updateComposeSend()});
@@ -3221,11 +3233,6 @@ function renderStats(period=statsPeriod,show=true){
   page.innerHTML=`<div class="page-inner stats-inner">
     ${pageHead("통계")}
     <div class="seg stats-seg">${seg}</div>
-    ${moodEnabled()?`<button class="stats-card mood-entry" type="button" id="moodStatsEntry">
-      <span class="mood-entry-ico">🙂</span>
-      <span class="grow">감정 분석<span class="sub">날짜별 기분 달력과 감정 비율</span></span>
-      <span class="stats-chev">›</span>
-    </button>`:""}
     <div class="stat-grid stats-cards-main">
       <div class="stat-card"><b>${list.length.toLocaleString()}</b><span>일기 수</span></div>
       <div class="stat-card"><b>${days.size.toLocaleString()}</b><span>쓴 날</span></div>
@@ -3281,8 +3288,6 @@ function renderStats(period=statsPeriod,show=true){
     </div>
   </div>`;
   bindBack(page,()=>renderSettings());
-  const moodEntry=$("#moodStatsEntry",page);
-  if(moodEntry)moodEntry.onclick=()=>renderMoodStats();
   page.querySelectorAll("[data-period]").forEach(b=>b.onclick=()=>renderStats(b.dataset.period,false));
   page.querySelectorAll("[data-stats-metric]").forEach(b=>b.onclick=()=>{
     statsMetric=b.dataset.statsMetric;
@@ -3304,11 +3309,11 @@ function renderStats(period=statsPeriod,show=true){
 }
 
 
-/* v187: 감정 분석 — 기분 기능을 켠 경우에만 통계에서 들어온다.
+/* v187: 감정 분석 — 기분 기능을 켠 경우에만 설정 통계 아래 항목에서 들어온다.
    달력: 날짜마다 대표 기분(그날 가장 최근 원글) 아이콘, 월 이동 가능.
    분석: 기간(이번 달/올해/전체 기간, 통계와 같은 seg)별 감정 개수·비율. */
 function renderMoodStats(show=true){
-  if(!moodEnabled()){renderStats(statsPeriod,show);return}
+  if(!moodEnabled()){renderSettings(show);return}
   statsView="mood";
   const page=show?showPage("statsPage"):$("#statsPage");
   const scrollTop=show?0:page.scrollTop;
@@ -3339,26 +3344,27 @@ function renderMoodStats(show=true){
   /* 감정별 개수/비율 */
   const rows=MOODS.map((m,i)=>({m,n:counts[m.id],i})).sort((a,b)=>b.n-a.n||a.i-b.i);
   const maxN=Math.max(1,...rows.map(r=>r.n));
-  const rowsHTML=total?rows.map(({m,n})=>`
+  const rowsHTML=total?rows.filter(r=>r.n>0).map(({m,n})=>`
     <div class="stats-hrow mood-hrow"><span class="stats-hlabel">${moodPillHTML(m.id)}</span><span class="stats-htrack"><i style="width:${Math.round(n/maxN*100)}%;background:${m.fg}"></i></span><b>${n} · ${Math.round(n/total*100)}%</b></div>`).join("")
-    :'<div class="stats-empty">아직 기분을 기록한 글이 없어. 글 쓸 때 + 메뉴에서 기분을 골라봐.</div>';
-  page.innerHTML=`<div class="page-inner stats-inner">
+    :'<div class="stats-empty mood-empty">아직 기분 기록이 없어.</div>';
+  page.innerHTML=`<div class="page-inner stats-inner mood-stats-inner">
     ${pageHead("감정 분석")}
     <div class="seg stats-seg">${seg}</div>
-    <div class="stat-grid stats-cards-main">
-      <div class="stat-card"><b>${total.toLocaleString()}</b><span>기분 기록</span></div>
-      <div class="stat-card"><b>${topMood&&topMood.n?topMood.m.emoji+topMood.m.label:"-"}</b><span>가장 많은 기분</span></div>
+    <div class="stats-card mood-summary">
+      <div class="mood-sum-item"><b>${total.toLocaleString()}</b><span>기분 기록</span></div>
+      <div class="mood-sum-item"><b>${moodDays.toLocaleString()}일</b><span>기록한 날</span></div>
+      <div class="mood-sum-item mood-sum-top">${topMood&&topMood.n?moodPillHTML(topMood.m.id):"<b>-</b>"}<span>가장 많은 기분</span></div>
     </div>
     <div class="stats-section-head"><span>${cy}년 ${cm+1}월</span>${calNav}</div>
     <div class="stats-card mood-cal-card">
       <div class="mood-cal-week">${weekNames.map(w=>`<span>${w}</span>`).join("")}</div>
       <div class="mood-cal-grid">${cells}</div>
-      <p class="note mood-cal-note">그날 가장 최근에 쓴 글의 기분이야. 지금까지 ${moodDays.toLocaleString()}일 기록했어.</p>
+      <p class="note mood-cal-note">그날 가장 최근에 쓴 글의 기분이야.</p>
     </div>
     <div class="stats-section-head"><span>감정 비율</span></div>
-    <div class="stats-card stats-hcard">${rowsHTML}</div>
+    <div class="stats-card stats-hcard mood-ratio-card">${rowsHTML}</div>
   </div>`;
-  bindBack(page,()=>renderStats(statsPeriod,true));
+  bindBack(page,()=>renderSettings());
   page.querySelectorAll("[data-mood-period]").forEach(b=>b.onclick=()=>{
     statsPeriod=b.dataset.moodPeriod;
     renderMoodStats(false);
@@ -4239,6 +4245,11 @@ function renderSettings(show=true){
         <span class="grow">통계<span class="sub">기록을 한눈에 보기</span></span>
         <span class="chev">›</span>
       </button>
+      ${s.moodEnabled?`<button class="row" type="button" id="setMoodStats">
+        <span class="row-ic">🙂</span>
+        <span class="grow">감정 분석<span class="sub">날짜별 기분 달력과 감정 비율</span></span>
+        <span class="chev">›</span>
+      </button>`:""}
     </div>
 
     <div class="group-label">디자인</div>
@@ -4306,7 +4317,7 @@ function renderSettings(show=true){
     <div class="group">
       <div class="row">
         <span class="row-ic">🙂</span>
-        <span class="grow">기분 기록<span class="sub">글에 기분 붙이고 통계에서 감정 분석 보기</span></span>
+        <span class="grow">기분 기록<span class="sub">글에 기분 붙이고 감정 분석 보기</span></span>
         ${toggle("setMoodEnabled",s.moodEnabled)}
       </div>
     </div>
@@ -4415,6 +4426,7 @@ function renderSettings(show=true){
   </div>`;
   bindBack(page);
   $("#setStats",page).onclick=()=>renderStats();
+  {const moodStatsBtn=$("#setMoodStats",page);if(moodStatsBtn)moodStatsBtn.onclick=()=>renderMoodStats();}
   $("#setTheme",page).onclick=openThemeSheet;
   $("#setProfile",page).onclick=openProfileSheet;
   $("#setTagColors",page).onclick=openTagColorsSheet;
