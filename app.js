@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v226";
+const APP_VERSION="v228";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -4554,7 +4554,7 @@ function syncOnResume(){
 /* v224: 구글 로그인 / 드라이브 동기화 — 기존 GitHub 동기화와 완전히 분리된 병행 경로.
    기본 동기화는 기존 GitHub 그대로이고, 여기서 자동 전환·마이그레이션은 하지 않는다.
    드라이브 파일은 appDataFolder(앱 전용 숨은 폴더)에만 두고 사용자 드라이브 파일은 건드리지 않는다.
-   클라이언트 ID는 혜린이 구글 클라우드에서 발급받아 설정에 넣는다(아래 상수에 박아 넣어도 됨). */
+   클라이언트 ID는 앱 키라 아래 상수에 박는 게 맞다. 혜린이 발급받으면 상수에 넣을 예정이고, 그전까지는 설정 고급 항목에서 임시로 넣을 수 있다. */
 const GOOGLE_CLIENT_ID="";
 const GOOGLE_SCOPES="openid email profile https://www.googleapis.com/auth/drive.appdata";
 const googleConfig=loadJSON("shhDiary.google.v1",{clientId:"",profile:null});
@@ -4563,7 +4563,7 @@ const googleClientId=()=>(googleConfig.clientId||GOOGLE_CLIENT_ID||"").trim();
 const googleLoggedIn=()=>!!(googleAccessToken&&Date.now()<googleTokenExpiry);
 function saveGoogleConfig(){store.set("shhDiary.google.v1",JSON.stringify({clientId:googleConfig.clientId||"",profile:googleConfig.profile||null}))}
 function googleStatusText(){
-  if(!googleClientId())return "클라이언트 ID를 먼저 입력해 주세요. 발급받으면 여기에 붙여 넣어 주세요.";
+  if(!googleClientId())return "아직 구글 로그인을 준비 중이에요. 기본 동기화는 기존 방식 그대로예요.";
   const p=googleConfig.profile;
   if(googleLoggedIn()&&p)return `${p.name||""}${p.email?` · ${p.email}`:""} 계정으로 로그인했어요.`;
   if(p)return `${p.name||""}${p.email?` · ${p.email}`:""} 계정이에요. 다시 로그인해 주세요.`;
@@ -4585,7 +4585,7 @@ function loadGoogleScript(){
 }
 async function googleLogin(){
   const clientId=googleClientId();
-  if(!clientId){toast("클라이언트 ID를 먼저 입력해 주세요.");return false}
+  if(!clientId){toast("아직 구글 로그인을 준비 중이에요.");return false}
   if(googleBusy)return false;
   googleBusy=true;
   try{
@@ -4618,7 +4618,7 @@ async function googleLogin(){
     return true;
   }catch(err){
     console.warn(err);
-    toast("구글 로그인에 실패했어요. 클라이언트 ID와 승인된 원본을 확인해 주세요.");
+    toast("구글 로그인에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
     return false;
   }finally{
     googleBusy=false;
@@ -4633,6 +4633,47 @@ function googleLogout(){
   toast("구글 계정에서 로그아웃했어요.");
   refreshSettings();
 }
+
+/* v228: 전체 화면 로그인 페이지 — 설정 버튼을 누르면 열리고, 여기서 구글 계정 선택으로 이어진다.
+   계정 선택 화면 자체는 구글이 띄우는 화면이라 앱에서 만들지 않는다. */
+const GOOGLE_G_SVG=`<svg class="google-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>`;
+function closeGoogleLoginScreen(){
+  const el=document.getElementById("googleLoginScreen");
+  if(el)el.remove();
+}
+function openGoogleLoginScreen(){
+  closeGoogleLoginScreen();
+  const el=document.createElement("div");
+  el.className="login-screen";el.id="googleLoginScreen";
+  el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label","로그인");
+  el.innerHTML=`
+    <div class="login-head">
+      <span class="login-head-spacer" aria-hidden="true"></span>
+      <h1>로그인</h1>
+      <button class="login-close" id="loginCloseBtn" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="login-body">
+      <img class="login-icon" src="icon-192.png?v=${APP_VERSION.slice(1)}" alt="모먼트">
+      <p class="login-desc">구글 계정으로 로그인하면<br>일기를 드라이브에 안전하게 백업하고<br>다른 기기에서도 이어서 쓸 수 있어요.</p>
+      <button class="login-google-btn" id="loginGoogleBtn" type="button">${GOOGLE_G_SVG}<span>Google로 로그인</span></button>
+      <p class="login-note">${googleClientId()?"드라이브의 앱 전용 숨은 폴더에만 저장해요.":"아직 구글 로그인을 준비 중이에요."}</p>
+    </div>`;
+  document.body.appendChild(el);
+  el.querySelector("#loginCloseBtn").onclick=closeGoogleLoginScreen;
+  const btn=el.querySelector("#loginGoogleBtn");
+  btn.onclick=async()=>{
+    if(googleBusy)return;
+    btn.disabled=true;
+    btn.querySelector("span").textContent="로그인 중이에요…";
+    const ok=await googleLogin();
+    if(ok){closeGoogleLoginScreen();refreshSettings();return}
+    if(document.body.contains(el)){
+      btn.disabled=false;
+      btn.querySelector("span").textContent="Google로 로그인";
+    }
+  };
+}
+
 /* 드라이브 appDataFolder 백엔드 (수동 실행 전용, 기존 동기화와 무관) */
 async function driveRequest(url,{method="GET",body=null,headers={}}={}){
   if(!googleLoggedIn())throw new Error("not logged in");
@@ -5091,9 +5132,31 @@ function renderSettings(show=true){
     </button>
     <p class="font-upload-note">추가한 폰트는 목록에 쌓이고, 눌러서 바꿀 수 있어요. 큰 폰트는 localStorage에 넣지 않고 이 기기 저장소에 따로 보관해요. 동기화를 켜면 비공개 레포에도 올라가서 다른 기기에서 받아와요.</p>`;
   const syncStatus=syncStatusText();
+  const gp=googleConfig.profile;
+  const googleAccountHTML=`
+    <div class="group-label">구글 계정</div>
+    <div class="group sync-group google-group">
+      ${gp?`<div class="google-profile">
+        ${gp.picture?`<img class="google-avatar" src="${esc(gp.picture)}" alt="" referrerpolicy="no-referrer">`:`<span class="google-avatar google-avatar-fallback">${esc((gp.name||gp.email||"G").slice(0,1))}</span>`}
+        <span class="grow"><span class="google-name">${esc(gp.name||"구글 계정")}</span>${gp.email?`<span class="sub">${esc(gp.email)}</span>`:""}</span>
+      </div>`:""}
+      ${googleLoggedIn()
+        ? `<button class="ghost-btn" id="driveUploadBtn" type="button" ${googleBusy?"disabled":""}>드라이브에 올리기</button>
+      <button class="ghost-btn" id="driveDownloadBtn" type="button" ${googleBusy?"disabled":""}>드라이브에서 받기</button>
+      <button class="ghost-btn" id="googleLogoutBtn" type="button">로그아웃</button>`
+        : `<button class="primary-btn google-login-btn" id="googleLoginBtn" type="button" ${googleBusy?"disabled":""}><span class="google-g" aria-hidden="true">G</span>구글 계정으로 로그인</button>${gp?`<button class="ghost-btn" id="googleLogoutBtn" type="button">로그아웃</button>`:""}`}
+      <p class="note" id="googleStatus" style="margin-top:12px">${esc(googleStatusText())}</p>
+      <p class="note" style="margin-top:6px">드라이브의 앱 전용 숨은 폴더에만 저장해요. 기본 동기화는 기존 방식 그대로예요.</p>
+      <details class="google-advanced">
+        <summary>고급 설정</summary>
+        <label class="note" for="googleClientId" style="margin:10px 0 2px;display:block">구글 클라이언트 ID</label>
+        <input class="text-input" id="googleClientId" type="text" placeholder="….apps.googleusercontent.com" value="${esc(googleClientId())}" autocomplete="off" autocapitalize="off">
+      </details>
+    </div>
+`;
   page.innerHTML=`<div class="page-inner">
     ${pageHead("설정")}
-
+${googleAccountHTML}
     <div class="group solo">
       <button class="row" type="button" id="setStats">
         <span class="row-ic">${ICONS.chart}</span>
@@ -5248,19 +5311,6 @@ function renderSettings(show=true){
       <p class="note" id="syncStatus" style="margin-top:12px">${syncStatus}</p>
     </div>
 
-    <div class="group-label">구글 계정</div>
-    <div class="group sync-group">
-      <label class="note" for="googleClientId" style="margin:0 0 2px">구글 클라이언트 ID</label>
-      <input class="text-input" id="googleClientId" type="text" placeholder="….apps.googleusercontent.com" value="${esc(googleClientId())}" autocomplete="off" autocapitalize="off">
-      ${googleLoggedIn()
-        ? `<button class="ghost-btn" id="googleLogoutBtn" type="button">로그아웃</button>`
-        : `<button class="primary-btn" id="googleLoginBtn" type="button">구글 계정으로 로그인</button>${googleConfig.profile?`<button class="ghost-btn" id="googleLogoutBtn" type="button">로그아웃</button>`:""}`}
-      ${googleLoggedIn()?`<button class="ghost-btn" id="driveUploadBtn" type="button" ${googleBusy?"disabled":""}>드라이브에 올리기</button>
-      <button class="ghost-btn" id="driveDownloadBtn" type="button" ${googleBusy?"disabled":""}>드라이브에서 받기</button>`:""}
-      <p class="note" id="googleStatus" style="margin-top:12px">${esc(googleStatusText())}</p>
-      <p class="note" style="margin-top:6px">드라이브의 앱 전용 숨은 폴더에만 저장해요. 기본 동기화는 기존 방식 그대로예요.</p>
-    </div>
-
     <div class="group-label">백업</div>
     <div class="group">
       <button class="row" type="button" id="backupExport">
@@ -5402,9 +5452,9 @@ function renderSettings(show=true){
     saveGoogleConfig();
     refreshSettings();
   });
-  {const b=$("#googleLoginBtn",page);if(b)b.onclick=async()=>{
+  {const b=$("#googleLoginBtn",page);if(b)b.onclick=()=>{
     if(googleIdInput){googleConfig.clientId=googleIdInput.value.trim();saveGoogleConfig()}
-    await googleLogin();
+    openGoogleLoginScreen();
   };}
   {const b=$("#googleLogoutBtn",page);if(b)b.onclick=googleLogout;}
   {const b=$("#driveUploadBtn",page);if(b)b.onclick=driveUploadDiary;}
