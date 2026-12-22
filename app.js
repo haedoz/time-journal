@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v216";
+const APP_VERSION="v217";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -806,6 +806,38 @@ document.addEventListener("click",e=>{
   if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation()}
 },true);
 function suppressNextClick(){suppressClickUntil=Date.now()+700}
+/* v217: 키보드가 올라온 상태에서 바 버튼(받아쓰기/녹음 완료·취소 등)을
+   누르면 첫 탭이 키보드 닫기에 먹혀 두 번 눌러야 했다. 마이크 버튼과
+   같은 방식으로 touchend에서 바로 실행하고 뒤 click은 삼킨다.
+   touchstart에서 기본 동작을 막아 입력 포커스가 빠지지 않게 하고,
+   이 버튼에서 시작된 터치만 실행해 다른 탭 누수도 막는다.
+   마우스/키보드는 click 그대로. */
+function bindOneTapButton(btn,handler){
+  if(!btn)return;
+  const ownTouches=new Set();
+  let lastTouchRun=0;
+  btn.addEventListener("touchstart",e=>{
+    e.preventDefault();
+    for(const t of e.changedTouches)ownTouches.add(t.identifier);
+  },{passive:false});
+  btn.addEventListener("touchend",e=>{
+    e.preventDefault();e.stopPropagation();
+    let own=false;
+    for(const t of e.changedTouches){if(ownTouches.delete(t.identifier))own=true}
+    if(!own)return;
+    lastTouchRun=Date.now();
+    suppressNextClick();
+    handler();
+  },{passive:false});
+  btn.addEventListener("touchcancel",e=>{
+    for(const t of e.changedTouches)ownTouches.delete(t.identifier);
+  },{passive:true});
+  btn.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse")e.preventDefault()});
+  btn.onclick=()=>{
+    if(Date.now()-lastTouchRun<700)return;
+    handler();
+  };
+}
 let pendingTags=[]; /* v154: 홈 태그는 본문에 안 넣고 입력창 위 표시로만 둔다 */
 function closeTagPicker(){
   if(tagPickerEl)tagPickerEl.remove();
@@ -1954,9 +1986,8 @@ function renderRecordBar(){
   bar.innerHTML=`<span class="record-dot${recordPaused?" paused":""}"></span><span class="record-label">${recordPaused?"일시정지 중":"녹음 중"} <b id="recordTime">${fmtDur(recordElapsedMs()/1000)}</b></span>${canPause?`<button type="button" id="recordPause">${recordPaused?"재개":"일시정지"}</button>`:""}<button type="button" id="recordCancel">취소</button><button type="button" id="recordStop" class="record-stop">완료</button>`;
   const tick=()=>{const el=$("#recordTime");if(el)el.textContent=fmtDur(recordElapsedMs()/1000)};
   clearInterval(recordTimer);recordTimer=setInterval(tick,250);tick();
-  bar.querySelectorAll("button").forEach(b=>b.addEventListener("pointerdown",e=>e.preventDefault()));
   const pauseBtn=$("#recordPause");
-  if(pauseBtn)pauseBtn.onclick=()=>{
+  if(pauseBtn)bindOneTapButton(pauseBtn,()=>{
     if(!recorder)return;
     try{
       if(recordPaused&&recorder.state==="paused"){recorder.resume();recordSegmentStart=Date.now();recordPaused=false}
@@ -1964,13 +1995,13 @@ function renderRecordBar(){
       else return;
     }catch{toast("이 브라우저에서는 일시정지를 지원하지 않아요.");pauseBtn.remove();return}
     renderRecordBar();
-  };
-  $("#recordStop").onclick=()=>{if(recorder&&recorder.state!=="inactive")recorder.stop()};
-  $("#recordCancel").onclick=()=>{
+  });
+  bindOneTapButton($("#recordStop"),()=>{if(recorder&&recorder.state!=="inactive")recorder.stop()});
+  bindOneTapButton($("#recordCancel"),()=>{
     recordCancelled=true;recordChunks=[];
     if(recorder&&recorder.state!=="inactive")recorder.stop();
     else finishRecording();
-  };
+  });
   queueKbSync();
 }
 async function finishRecording(){
@@ -2592,13 +2623,12 @@ function startDictation(target,btn,onDone){
   if(bar){
     bar.classList.remove("hidden");
     bar.innerHTML=`<span class="record-dot"></span><span class="record-label">듣는 중</span><button type="button" id="dictationCancel">취소</button><button type="button" id="dictationStop" class="record-stop">완료</button>`;
-    bar.querySelectorAll("button").forEach(b=>b.addEventListener("pointerdown",e=>e.preventDefault()));
-    $("#dictationStop",bar).onclick=finish;
-    $("#dictationCancel",bar).onclick=()=>{
+    bindOneTapButton($("#dictationStop",bar),finish);
+    bindOneTapButton($("#dictationCancel",bar),()=>{
       if(target.isContentEditable)setEditor(target,cur);else target.value=cur;
       teardown();
       toast("음성 입력을 취소했어요.");
-    };
+    });
     queueKbSync();
   }
   /* v213: iOS는 continuous=true여도 잠깐 쉬면 인식을 스스로 끝낸다.
