@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v214";
+const APP_VERSION="v215";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1778,6 +1778,7 @@ function submitInput(){
      비운 입력창을 다시 채웠다. 저장 전에 받아쓰기를 종료하고
      늦은 결과를 버린다. */ 
   stopDictation();
+  dictationSuppressUntil=Date.now()+700; /* 저장 탭이 마이크로 새는 것 차단 */
   /* v154: 표시로만 둔 태그는 저장할 때 글 밑에 붙인다 */
   const addTags=pendingTags.filter(tag=>!extractTags(text).includes(tag));
   if(addTags.length)text=(text?text+"\n":"")+addTags.map(tag=>"#"+tag).join(" ");
@@ -1862,14 +1863,13 @@ function togglePlusMenu(){
   menu.innerHTML=`
     <button type="button" class="plus-item" data-plus="tag"><span class="plus-ico">#</span>태그</button>
     ${moodEnabled()?`<button type="button" class="plus-item" data-plus="mood"><span class="plus-ico">${(moodDef(pendingMoods[0])||{}).emoji||"🙂"}</span>기분${pendingMoods.length?` · ${(moodDef(pendingMoods[0])||{}).label||""}${pendingMoods.length>1?` 외 ${pendingMoods.length-1}개`:""}`:""}</button>`:""}
-    <button type="button" class="plus-item" data-plus="media"><span class="plus-ico">${ICONS.photo}</span>사진/영상</button>
-    <button type="button" class="plus-item" data-plus="file"><span class="plus-ico">${ICONS.file}</span>파일</button>
+    <button type="button" class="plus-item" data-plus="media"><span class="plus-ico">${ICONS.photo}</span>사진·영상·파일</button>
     <button type="button" class="plus-item" data-plus="record"><span class="plus-ico">${ICONS.mic}</span>음성녹음</button>`;
   $("#composer").appendChild(menu);
   plusMenuEl=menu;
   menu.querySelectorAll(".plus-item").forEach(item=>{
     const kind=item.dataset.plus;
-    if(kind==="media"||kind==="file"){
+    if(kind==="media"){
       /* v180: label 네이티브 click은 입력 중 탭하면 포커스가 빠져 키보드가
          내려가고 메뉴 위치가 밀려 첫 click이 씹혔다(두 번째 탭에야 열림).
          pointerdown/touchstart 기본 동작을 막아 포커스·위치를 유지하고,
@@ -1881,7 +1881,7 @@ function togglePlusMenu(){
         if(Date.now()-openedAt<700)return;
         openedAt=Date.now();
         pickerReturnFocus=document.activeElement===$("#input")?"#input":pickerReturnFocus;
-        $(kind==="file"?"#docPicker":"#filePicker").click();
+        $("#filePicker").click();
         /* 뒤따라오는 click이 뒤 요소로 누수되지 않게 삼킨다.
            파일 입력 click을 먼저 보낸 뒤에 걸어야 그 click까지 막지 않는다. */
         suppressNextClick();
@@ -2041,6 +2041,17 @@ async function attachDocFiles(files){
   }
 }
 
+/* v215: 첨부 버튼 하나로 합침. 사진/영상은 기존 변환 경로, 그 외 파일은
+   파일 카드 경로(25MB 제한)로 종류를 나눠 보낸다. */
+async function attachUnified(files){
+  const list=[...files];if(!list.length)return;
+  const mediaExt=/\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?|mp4|mov|m4v|webm|avi|mkv)$/i;
+  const isMedia=f=>/^(image|video)\//.test(f.type||"")||(!f.type&&mediaExt.test(f.name||""));
+  const media=list.filter(isMedia),docs=list.filter(f=>!isMedia(f));
+  if(media.length)await attachFiles(media);
+  if(docs.length)await attachDocFiles(docs);
+}
+
 /* +로 쓰기: 전체 화면 작성 시트 (원본 스크린샷)
    X 원형 버튼 · '오늘 ∨' 날짜 알약 · 시간 알약 · 본문 · 하단 툴바(카메라/보관함/마이크/#) · 보내기 ↑ */
 let composeState=null;
@@ -2176,8 +2187,7 @@ function openCompose(opts={}){
       <div id="dictationBarCompose" class="record-bar dictation-bar-compose hidden"></div>
       <div class="compose-toolbar">
         <label class="tool-btn" id="composeCamera" for="cameraPicker" aria-label="사진 찍기">${ICONS.camera}</label>
-        <label class="tool-btn" id="composeLibrary" for="filePicker" aria-label="보관함에서 선택">${ICONS.photo}</label>
-        <label class="tool-btn" id="composeFile" for="docPicker" aria-label="파일 첨부">${ICONS.file}</label>
+        <label class="tool-btn" id="composeLibrary" for="filePicker" aria-label="사진·영상·파일 첨부">${ICONS.photo}</label>
         <button class="tool-btn" id="composeMic" type="button" aria-label="음성 입력">${ICONS.mic}</button>
         <button class="tool-btn" id="composeTag" type="button" aria-label="태그">${ICONS.tag}</button>
         ${moodEnabled()&&!composeState.isReply?`<button class="tool-btn compose-mood-btn" id="composeMoodBtn" type="button" aria-label="기분">${(moodDef(composeState.moods[0])||{}).emoji||"🙂"}</button>`:""}
@@ -2222,7 +2232,6 @@ function openCompose(opts={}){
      돌아오면 작성 입력창으로 포커스를 돌려 키보드를 다시 올린다. */
   $("#composeCamera").addEventListener("click",()=>{pickerReturnFocus="#composeInput"});
   $("#composeLibrary").addEventListener("click",()=>{pickerReturnFocus="#composeInput"});
-  $("#composeFile").addEventListener("click",()=>{pickerReturnFocus="#composeInput"});
   /* v136: # 버튼 = 기존 태그 선택 바 토글 (직접 입력도 바 안에 있음) */
   {let tagHandledAt=0;
    $("#composeTag").addEventListener("pointerdown",e=>{
@@ -2419,6 +2428,7 @@ function submitCompose(){
   const text=composeFullText();
   if(!text&&!composeState.media.length&&!composeState.moods.length)return;
   stopDictation();
+  dictationSuppressUntil=Date.now()+700;
   const createdAt=composeState.date.toISOString();
   if(composeState.editId){
     const e=entryById(composeState.editId);
@@ -2512,15 +2522,27 @@ function applyWheelValue(name,idx){
 let recognition=null;
 let dictationDiscard=null;
 let dictationFinish=null;
+/* v215: 받아쓰기가 끝난 직후의 탭 누수 차단. 홈에서는 전송 버튼과
+   마이크 버튼이 같은 자리에서 교체돼서, 저장 탭의 touchend/click이
+   새로 나타난 마이크 버튼으로 새어 음성인식이 다시 켜질 수 있었다
+   (취소는 저장 탭이 없어 안 생기고, 완료 후 저장할 때만 재발).
+   종료/저장 후 700ms 동안 마이크 시작을 막는다. */
+let dictationSuppressUntil=0;
 /* 저장 등으로 받아쓰기를 끝낼 때: 늦게 오는 인식 결과를 버리고 종료.
    v208 취소와 달리 입력 내용을 되돌리지는 않는다(저장한 글이 기준). */
 function stopDictation(){
+  dictationSuppressUntil=Date.now()+700;
   if(dictationDiscard){dictationDiscard();return}
-  if(recognition){try{recognition.abort()}catch{try{recognition.stop()}catch{}}}
+  if(recognition){
+    const r=recognition;recognition=null;
+    r.onresult=r.onerror=r.onend=null;
+    try{r.abort()}catch{try{r.stop()}catch{}}
+  }
 }
 function startDictation(target,btn,onDone){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){toast("이 브라우저는 음성 입력을 지원하지 않아요.");if(btn)btn.classList.add("off");return}
+  if(!recognition&&Date.now()<dictationSuppressUntil)return; /* 종료 직후 탭 누수 */
   if(recognition){/* 듣는 중 마이크를 다시 누르면 완료와 같다 */
     if(dictationFinish)dictationFinish();else{try{recognition.stop()}catch{}}
     return;
@@ -2538,24 +2560,31 @@ function startDictation(target,btn,onDone){
   const bar=target.id==="composeInput"?$("#dictationBarCompose"):$("#dictationBar");
   const hideBar=()=>{if(bar){bar.classList.add("hidden");bar.innerHTML=""}queueKbSync()};
   if(btn)btn.classList.add("listening");
+  /* v215: 종료는 이 한 곳에서만. 세대 번호 증가 + 재시작 타이머 취소 +
+     핸들러 해제 + abort까지 확실히 한다. 전에는 완료만 stop()을 써서
+     (취소는 abort) iOS 세션이 늦게까지 살아 있었고, 저장 탭이 같은
+     자리의 마이크 버튼으로 새는 경로와 겹쳐 다시 켜졌다. 받아쓴 글은
+     이미 입력창에 들어가 있어 abort해도 사라지지 않는다. */
   const teardown=()=>{
-    if(finished)return;finished=true;userEnded=true;activeSession=0;
+    if(finished)return;finished=true;userEnded=true;cancelled=true;
+    sessionSeq++;activeSession=0;
+    dictationSuppressUntil=Date.now()+700;
     if(restartTimer){clearTimeout(restartTimer);restartTimer=null}
+    const r=rec;rec=null;
+    if(r){
+      r.onresult=r.onerror=r.onend=null;
+      try{r.abort()}catch{try{r.stop()}catch{}}
+    }
     hideBar();if(btn)btn.classList.remove("listening");
-    if(recognition===rec)recognition=null;
+    if(recognition===r)recognition=null;
     if(dictationDiscard===discard)dictationDiscard=null;
     if(dictationFinish===finish)dictationFinish=null;
     if(!suppressFocus&&wasFocused&&document.activeElement!==target){try{target.focus({preventScroll:true})}catch{}}
     if(onDone)onDone();
   };
-  const finish=()=>{ /* 완료: 받아쓴 글 그대로 두고 즉시 종료, 재시작·늦은 결과 없음 */
-    const r=rec;teardown();
-    try{r&&r.stop()}catch{try{r&&r.abort()}catch{}}
-  };
+  const finish=()=>{teardown()}; /* 완료: 받아쓴 글 그대로 두고 즉시 종료 */
   const discard=()=>{ /* 저장/닫기: 입력 내용은 건드리지 않고 늦은 결과만 버린다 */
-    cancelled=true;suppressFocus=true;
-    const r=rec;teardown();
-    try{r&&r.abort()}catch{try{r&&r.stop()}catch{}}
+    suppressFocus=true;teardown();
   };
   dictationDiscard=discard;dictationFinish=finish;
   if(bar){
@@ -2564,10 +2593,8 @@ function startDictation(target,btn,onDone){
     bar.querySelectorAll("button").forEach(b=>b.addEventListener("pointerdown",e=>e.preventDefault()));
     $("#dictationStop",bar).onclick=finish;
     $("#dictationCancel",bar).onclick=()=>{
-      cancelled=true;
       if(target.isContentEditable)setEditor(target,cur);else target.value=cur;
-      const r=rec;teardown();
-      try{r&&r.abort()}catch{try{r&&r.stop()}catch{}}
+      teardown();
       toast("음성 입력을 취소했어요.");
     };
     queueKbSync();
@@ -2637,10 +2664,12 @@ function bindDictationButton(btn,target,onDone){
   btn.addEventListener("touchend",e=>{
     e.preventDefault();
     lastTouchRun=Date.now();
+    if(Date.now()<dictationSuppressUntil)return; /* 종료/저장 탭 누수 */
     startDictation(target,btn,onDone);
   },{passive:false});
   btn.onclick=()=>{
     if(Date.now()-lastTouchRun<700)return;
+    if(Date.now()<dictationSuppressUntil)return;
     startDictation(target,btn,onDone);
   };
 }
@@ -5242,8 +5271,7 @@ function init(){
     /* 선택을 취소해도 입력하던 곳으로 포커스를 돌려 키보드를 다시 올린다 */
     el.addEventListener("cancel",restoreFocus);
   };
-  bindPicker("#filePicker",attachFiles);
-  bindPicker("#docPicker",attachDocFiles);
+  bindPicker("#filePicker",attachUnified);
   bindPicker("#cameraPicker",attachFiles);
   bindPicker("#profilePicker",files=>handleProfileImage(files[0]));
   bindPicker("#fontPicker",files=>handleFontUpload(files));
