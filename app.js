@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v183";
+const APP_VERSION="v184";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -293,13 +293,25 @@ function openTagDeleteSheet(){
 }
 function tagChipHTML(tag,removable=false){const[bg,fg]=tagColor(tag);return `<span class="tag-pill" data-tag="${esc(tag)}" contenteditable="false" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(tag)}${removable?'<button type="button" class="tag-x" aria-label="태그 삭제">×</button>':""}</span>`}
 /* 본문 속 #태그를 칩으로 한 번만 표시 (아래 태그 줄 중복 제거) */
-function richTextHTML(text,removable=false){
+function richTextHTML(text,removable=false,hideTags=false){
+  /* v184: 답글 목록 표시에서는 태그를 숨긴다. 데이터(e.text/tags)는 그대로 두고
+     화면에 그릴 문자열에서만 #태그 토큰을 빼며, URL 속 #조각은 건드리지 않는다.
+     편집기(removable)에서는 기존처럼 태그 알약이 보인다. */
+  let src=String(text||"");
+  if(hideTags&&!removable){
+    src=src.split(/(https?:\/\/[^\s<>"']+)/g)
+      .map(part=>/^https?:\/\//.test(part)?part:part.replace(/\s*#[^\s#]+/g,""))
+      .join("")
+      .replace(/[ \t]+\n/g,"\n")
+      .replace(/\n{3,}/g,"\n\n")
+      .trim();
+  }
   /* v138: 태그 사이 공백 문자 제거(알약 마진과 중복돼 간격이 벌어짐) */
   const renderTags=t=>String(t||"").replace(/(#[^\s#]+)[ \t]+(?=#)/g,"$1").split(/(#[^\s#]+)/g).map(part=>{
     const m=part.match(/^#([^\s#]+)$/);
     return m?tagChipHTML(m[1],removable):esc(part);
   }).join("");
-  if(removable)return renderTags(text);
+  if(removable)return renderTags(src);
   /* v140: 글 끝 태그들은 한 줄 태그 행으로 분리한다. 인라인 알약으로
      두면 말풍선 너비가 본문 줄 기준으로만 잡혀, 본문보다 긴 태그 줄이
      두 줄로 떨어졌다. 태그 행(width:max-content)이 너비 계산에 들어가
@@ -313,9 +325,9 @@ function richTextHTML(text,removable=false){
     return (before?renderTags(before):"")+`<span class="bubble-tag-row${before?"":" only"}">${pills}</span>`;
   };
   /* 링크는 본문에서 빼고 아래 미리보기 카드로 보여준다(원본 앱 방식). */
-  const urls=extractUrls(text);
-  if(!urls.length)return renderBody(text);
-  let body=String(text||"");
+  const urls=extractUrls(src);
+  if(!urls.length)return renderBody(src);
+  let body=src;
   urls.forEach(u=>{body=body.split(u).join("")});
   body=body.replace(/\n{3,}/g,"\n\n").trim();
   const cards=urls.slice(0,3).map(linkCardHTML).join("");
@@ -1251,6 +1263,7 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hide
      noIndent(검색): 들여쓰기만 빼고 답글 색상(is-reply)은 유지한다. */
   const d=depth==null?(parent?1:0):depth;
   const indent=noIndent?0:Math.min(d,3);
+  const hideTags=!!e.replyTo||d>0; /* v184: 답글은 목록에서 태그 표시 숨김(데이터 유지) */
   const quote=parent&&!hideQuote?`<div class="reply-quote">${ICONS.reply}<span class="reply-quote-text">${esc(parent.secret?"비밀 일기":(parent.text||"사진").slice(0,80))}</span></div>`:"";
   const line=parent&&settings().replyLine&&(lineAbove||prevId===parent.id)?`<div class="reply-line" aria-hidden="true"></div>`:"";
   const visualMedia=(e.media||[]).filter(m=>m.type!=="audio");
@@ -1265,13 +1278,13 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hide
   if(e.secret)body=`<div class="bubble secret-bubble">${ICONS.lock}<span>비밀 일기 · 눌러서 보기</span></div>`;
   else if(visualMedia.length&&!e.text)body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}${audioHTML}</div>`;
   else if(!e.text&&audioHTML)body=quote?`<div class="entry-stack">${quote}${audioHTML}</div>`:audioHTML;
-  else if(audioHTML)body=`<div class="entry-stack"><div class="bubble">${quote}${richTextHTML(e.text)}</div>${audioHTML}</div>`;
-  else body=`<div class="bubble">${quote}${richTextHTML(e.text)}</div>`;
+  else if(audioHTML)body=`<div class="entry-stack"><div class="bubble">${quote}${richTextHTML(e.text,false,hideTags)}</div>${audioHTML}</div>`;
+  else body=`<div class="bubble">${quote}${richTextHTML(e.text,false,hideTags)}</div>`;
   /* 사진+글: 콜라주는 말풍선 밖에 먼저, 글은 그 아래 말풍선으로 분리.
      시간은 글 말풍선 바로 옆에 붙인다(묶음이 가로로 꽉 차 시간을 오른쪽 끝으로 밀지 않게). */
   let timeInBody=false;
   if(visualMedia.length&&e.text&&!e.secret){
-    body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text)}</div><span class="time">${fmtTime(e.createdAt)}</span></div>${audioHTML}</div>`;
+    body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text,false,hideTags)}</div><span class="time">${fmtTime(e.createdAt)}</span></div>${audioHTML}</div>`;
     timeInBody=true;
   }
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
