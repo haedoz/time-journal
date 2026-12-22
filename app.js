@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v236";
+const APP_VERSION="v238";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -4705,7 +4705,7 @@ const GOOGLE_SCOPES="openid email profile https://www.googleapis.com/auth/drive.
 let googleAccessToken="",googleTokenExpiry=0,googleBusy=false,googleTokenTimer=null;
 let driveSyncing=false,driveSyncQueued=false,driveTimer=null,driveRetryDelay=0;
 let driveSyncState=driveDirty?"pending":"idle",drivePulledAccount="",lastDrivePullAt=0;
-let silentLoginTriedAt=0;
+let silentLoginTriedAt=0,silentLoginPending=false,silentLoginFailed=false;
 const googleLoggedIn=()=>!!(googleAccessToken&&Date.now()<googleTokenExpiry);
 function saveGoogleConfig(){store.set(LS.google,JSON.stringify({profile:googleConfig.profile||null}))}
 function driveStatusText(){
@@ -4718,7 +4718,7 @@ function driveStatusText(){
 function googleStatusText(){
   const p=googleConfig.profile;
   if(googleLoggedIn()&&p)return driveStatusText();
-  if(p)return "로그인이 만료됐어요. 로그아웃 후 다시 로그인해 주세요.";
+  if(p)return silentLoginPending?"로그인 확인 중이에요…":"다시 연결이 필요해요 · 지금 동기화를 눌러 주세요";
   return "";
 }
 function refreshSettingsIfIdle(){
@@ -4730,7 +4730,7 @@ function updateDriveStatusUI(){
   const el=document.getElementById("googleStatus");
   if(el)el.textContent=googleStatusText();
   const btn=document.getElementById("driveSyncNowBtn");
-  if(btn)btn.disabled=driveSyncing||!googleLoggedIn();
+  if(btn)btn.disabled=driveSyncing||googleBusy;
 }
 let googleScriptPromise=null;
 function loadGoogleScript(){
@@ -4765,6 +4765,7 @@ async function googleLogin({silent=false}={}){
       client.requestAccessToken({prompt:silent?"none":(googleConfig.profile?"":"consent")});
       if(silent)setTimeout(()=>reject(new Error("silent timeout")),10000);
     });
+    silentLoginFailed=false;
     googleAccessToken=token.access_token;
     googleTokenExpiry=Date.now()+((Number(token.expires_in)||3600)-60)*1000;
     clearTimeout(googleTokenTimer);
@@ -4808,11 +4809,20 @@ async function googleLogin({silent=false}={}){
     refreshSettingsIfIdle();updateDriveStatusUI();
   }
 }
+/* v238: 앱 열 때·설정 열 때·토큰 만료 때 조용한 재로그인을 먼저 시도해
+   만료 문구가 뜨지 않게 한다. 실패했을 때만 짧게 안내하고,
+   지금 동기화 버튼이 재로그인(조용히 → 안 되면 계정 선택)을 시도한다. */
 function maybeSilentGoogleLogin(force=false){
-  if(!googleConfig.profile||googleLoggedIn()||googleBusy||appLocked)return;
-  if(!force&&Date.now()-silentLoginTriedAt<60000)return;
+  if(!googleConfig.profile||googleLoggedIn()||googleBusy||appLocked)return Promise.resolve(false);
+  if(!force&&Date.now()-silentLoginTriedAt<60000)return Promise.resolve(false);
+  if(force&&silentLoginFailed&&Date.now()-silentLoginTriedAt<15000)return Promise.resolve(false);
   silentLoginTriedAt=Date.now();
-  googleLogin({silent:true}).catch(()=>{});
+  silentLoginPending=true;silentLoginFailed=false;updateDriveStatusUI();
+  return googleLogin({silent:true}).then(ok=>{
+    silentLoginPending=false;silentLoginFailed=!ok;
+    updateDriveStatusUI();refreshSettingsIfIdle();
+    return ok;
+  }).catch(()=>{silentLoginPending=false;silentLoginFailed=true;updateDriveStatusUI();return false});
 }
 function googleLogout(){
   saveLocal();
@@ -4821,6 +4831,7 @@ function googleLogout(){
   clearTimeout(googleTokenTimer);googleTokenTimer=null;
   googleAccessToken="";googleTokenExpiry=0;
   googleConfig.profile=null;saveGoogleConfig();
+  driveQuota=null;driveQuotaFailed=false;driveQuotaAccount="";
   drivePulledAccount="";driveSyncState="idle";
   /* 권한 자체를 해지(revoke)하지 않는다. 해지하면 다시 로그인할 때마다
      동의 화면이 반복된다. 이 기기에서만 로그아웃하고 게스트 데이터로 바꾼다. */
@@ -5159,6 +5170,47 @@ async function fetchRepoSize(){
   const el=$("#repoSizeVal");
   if(el)el.textContent=repoSizeText();
 }
+/* v237: 구글 드라이브 용량은 설정 열 때 about.get으로 한 번만 조회한다(폴링 없음).
+   삭제가 드라이브에 반영된 뒤 설정을 다시 열면 줄어든 용량이 보인다. */
+let driveQuota=null,driveQuotaLoading=false,driveQuotaFailed=false,driveQuotaAccount="";
+function driveQuotaAcct(){
+  const gp=googleConfig.profile;
+  return gp?String(gp.sub||gp.email||currentAccount):"";
+}
+function driveQuotaTexts(){
+  const gp=googleConfig.profile;
+  if(!gp)return{sub:"",val:""};
+  if(!googleLoggedIn())return{sub:silentLoginPending?"확인 중이에요":"다시 연결이 필요해요",val:"—"};
+  if(driveQuotaAccount!==driveQuotaAcct()||driveQuotaLoading)return{sub:"확인 중이에요",val:"—"};
+  if(driveQuotaFailed||!driveQuota)return{sub:"확인하지 못했어요",val:"—"};
+  const usage=Number(driveQuota.usage)||0;
+  const limit=Number(driveQuota.limit)||0;
+  if(!limit)return{sub:`사용 ${fmtBytes(usage)}`,val:"무제한"};
+  const remain=Math.max(0,limit-usage);
+  return{sub:`사용 ${fmtBytes(usage)} · 전체 ${fmtBytes(limit)}`,val:`남은 ${fmtBytes(remain)}`};
+}
+function updateDriveQuotaUI(){
+  const t=driveQuotaTexts();
+  const sub=$("#driveQuotaSub");if(sub)sub.textContent=t.sub;
+  const val=$("#driveQuotaVal");if(val)val.textContent=t.val;
+}
+async function fetchDriveQuota(force=false){
+  if(!googleConfig.profile||!googleLoggedIn()||driveQuotaLoading)return;
+  const acct=driveQuotaAcct();
+  if(!force&&driveQuotaAccount===acct)return;
+  driveQuotaAccount=acct;driveQuotaLoading=true;driveQuotaFailed=false;
+  updateDriveQuotaUI();
+  try{
+    const res=await driveRequest("https://www.googleapis.com/drive/v3/about?fields=storageQuota");
+    const info=await res.json();
+    if(!info||!info.storageQuota)throw new Error("storageQuota");
+    if(driveQuotaAccount===acct)driveQuota=info.storageQuota;
+  }catch{
+    if(driveQuotaAccount===acct){driveQuota=null;driveQuotaFailed=true}
+  }
+  driveQuotaLoading=false;
+  updateDriveQuotaUI();
+}
 function storageUsage(){
   let photo=0,video=0;
   data.entries.forEach(e=>(e.media||[]).forEach(m=>{
@@ -5408,7 +5460,7 @@ function renderSettings(show=true){
       </button>
       ${gp?`<div class="google-sync-status">드라이브 자동 동기화 · <span id="googleStatus">${esc(googleStatusText())}</span></div>
       <div class="account-actions">
-        <button class="account-btn" id="driveSyncNowBtn" type="button" ${driveSyncing||!googleLoggedIn()?"disabled":""}>지금 동기화</button>
+        <button class="account-btn" id="driveSyncNowBtn" type="button" ${driveSyncing||googleBusy?"disabled":""}>지금 동기화</button>
         <button class="account-btn account-btn-danger" id="googleLogoutBtn" type="button">로그아웃</button>
       </div>`
       :googleLoginBtnHTML}
@@ -5437,10 +5489,14 @@ ${googleAccountHTML}
         ${themeSwatchesHTML(s.theme)}
         <span class="chev">›</span>
       </button>
+    </div>
+
+    <div class="group-label">태그</div>
+    <div class="group">
       <div class="tag-actions">
         <button class="account-btn tag-action-btn" type="button" id="setTagColors">태그 색상</button>
-        <button class="account-btn tag-action-btn" type="button" id="setTagRename">이름 수정</button>
-        <button class="account-btn account-btn-danger tag-action-btn" type="button" id="setTagDelete">삭제</button>
+        <button class="account-btn tag-action-btn" type="button" id="setTagRename">태그 수정</button>
+        <button class="account-btn account-btn-danger tag-action-btn" type="button" id="setTagDelete">태그 삭제</button>
       </div>
     </div>
 
@@ -5582,6 +5638,11 @@ ${googleAccountHTML}
         <span class="grow">동기화 저장 용량<span class="sub">비공개 레포 전체</span></span>
         <span class="val" id="repoSizeVal">${repoSizeText()}</span>
       </div>
+      ${gp?`<div class="row">
+        <span class="row-ic">${ICONS.db}</span>
+        <span class="grow">구글 드라이브<span class="sub" id="driveQuotaSub">${esc(driveQuotaTexts().sub)}</span></span>
+        <span class="val" id="driveQuotaVal">${esc(driveQuotaTexts().val)}</span>
+      </div>`:""}
       <div class="storage-detail">
         <div><span>사진</span><span>${fmtBytes(usage.photo)}</span></div>
         <div><span>동영상</span><span>${fmtBytes(usage.video)}</span></div>
@@ -5694,10 +5755,17 @@ ${googleAccountHTML}
   {const b=$("#googleLoginBtn",page);if(b)b.onclick=async()=>{if(googleBusy)return;b.disabled=true;const sp=b.querySelector("span");if(sp)sp.textContent="로그인 중이에요…";await googleLogin();refreshSettings();};}
   {const b=$("#googleProfileBtn",page);if(b)b.onclick=openGoogleProfileSheet;}
   {const b=$("#googleLogoutBtn",page);if(b)b.onclick=()=>confirmSheet("로그아웃할까요?",googleLogout,{confirmText:"로그아웃"});}
-  {const b=$("#driveSyncNowBtn",page);if(b)b.onclick=()=>driveSyncNow({manual:true});}
+  {const b=$("#driveSyncNowBtn",page);if(b)b.onclick=async()=>{
+    if(googleLoggedIn()){driveSyncNow({manual:true});return}
+    b.disabled=true;
+    const ok=await maybeSilentGoogleLogin(true)||await googleLogin();
+    refreshSettings();
+    if(ok)driveSyncNow({manual:true});
+  };}
   $("#backupExport",page).onclick=exportBackup;
   $("#backupRestore",page).onclick=()=>$("#backupPicker").click();
-  if(show)fetchRepoSize();
+  if(show){maybeSilentGoogleLogin(true);fetchRepoSize();fetchDriveQuota(true)}
+  else if(!page.classList.contains("hidden"))fetchDriveQuota();
 }
 
 /* v132: 홈 결정적 재설계 — 작성 시트(v124/v129 성공 방식)와 동일하게

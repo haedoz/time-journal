@@ -1945,5 +1945,6 @@ body.dark .login-google-btn{background:#ffffff;color:#1a1a1a;border-color:rgba(2
 .account-btn-danger{background:color-mix(in srgb,var(--red) 10%,transparent);border-color:color-mix(in srgb,var(--red) 28%,transparent);color:var(--red)}
 .profile-name-only{border-bottom:0}
 .profile-btn-row{display:flex;gap:9px;margin-top:12px}
+/* v238: 태그 섹션 분리 */
 .tag-actions{display:flex;gap:8px;padding:13px 0}
 .tag-action-btn{padding:11px 4px;font-size:calc(13px * var(--font-scale,1));white-space:nowrap}
