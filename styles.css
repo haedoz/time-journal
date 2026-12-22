@@ -1453,8 +1453,10 @@ label.tool-btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
 @keyframes record-pulse{50%{opacity:.3}}
 .record-label{margin-right:auto;white-space:nowrap}
 .record-dot.paused{animation:none;background:var(--muted)}
-.record-bar button{padding:6px 10px;white-space:nowrap;border-radius:999px;background:var(--pill);font-size:calc(13px * var(--font-scale,1))}
-.record-bar .record-stop{background:var(--btn);color:#fff}
+.record-bar button{padding:6px 10px;white-space:nowrap;border-radius:999px;background:var(--pill);border:1px solid var(--line);color:var(--ink);font-size:calc(13px * var(--font-scale,1))}
+.record-bar .record-stop{background:var(--btn);border-color:transparent;color:#fff;font-weight:700}
+/* v209: 다크 테마 --btn은 밝은 파스텔이라 흰 글자가 묻힘 → 어두운 글자로 */
+body.dark .record-bar .record-stop{color:#202327}
 .dictation-bar-compose{margin:0 16px 8px}
 .attach-audio{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;height:100%;background:var(--pill);color:var(--muted)}
 .attach-audio svg{width:22px;height:22px}

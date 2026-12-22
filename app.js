@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v208";
+const APP_VERSION="v210";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -2141,7 +2141,7 @@ function openCompose(opts={}){
      });
      moodBtn.onclick=e=>{if(Date.now()-moodHandledAt<700)e.preventDefault()};
    }}
-  $("#composeMic").onclick=e=>startDictation(input,e.currentTarget,updateComposeSend);
+  bindDictationButton($("#composeMic"),input,updateComposeSend);
   $("#composeSend").onclick=submitCompose;
   const cbody=$(".compose-body");
   if(cbody){cbody.ontouchmove=cancelComposePin;cbody.onwheel=cancelComposePin;
@@ -2417,6 +2417,7 @@ function startDictation(target,btn,onDone){
   if(recognition){try{recognition.stop()}catch{}return}
   const rec=new SR();recognition=rec;
   rec.lang="ko-KR";rec.interimResults=true;rec.continuous=true;
+  const wasFocused=document.activeElement===target;
   const cur=target.isContentEditable?editorText(target):target.value;const base=cur?cur.replace(/\s+$/,"")+" ":"";
   let finalText="",cancelled=false,finished=false;
   const bar=target.id==="composeInput"?$("#dictationBarCompose"):$("#dictationBar");
@@ -2445,13 +2446,28 @@ function startDictation(target,btn,onDone){
     if(target.isContentEditable)setEditor(target,base+finalText+interim);else target.value=base+finalText+interim;
     if(onDone)onDone();
   };
-  const done=()=>{if(finished)return;finished=true;hideBar();if(btn)btn.classList.remove("listening");if(recognition===rec)recognition=null;if(onDone)onDone()};
+  const done=()=>{if(finished)return;finished=true;hideBar();if(btn)btn.classList.remove("listening");if(recognition===rec)recognition=null;if(wasFocused&&document.activeElement!==target){try{target.focus({preventScroll:true})}catch{}}if(onDone)onDone()};
   rec.onend=done;
   rec.onerror=e=>{
     if(!cancelled&&(e.error==="not-allowed"||e.error==="service-not-allowed"))toast("마이크 권한을 허용해 주세요.");
     done();
   };
   try{rec.start()}catch{done()}
+}
+
+/* v210: 마이크 버튼도 + 버튼과 같은 패턴. 키보드가 올라온 상태에서
+   click만 기다리면 첫 탭에 포커스가 빠지며 키보드가 닫히고 위치가
+   밀려 click이 씹힌다(두 번 눌러야 음성인식 시작). touchstart/
+   pointerdown에서 기본 동작(포커스 이동)을 막고 그 자리에서 바로
+   시작하며, 뒤따라오는 click은 삼킨다. 키보드 Enter는 onclick으로. */
+function bindDictationButton(btn,target,onDone){
+  if(!btn)return;
+  btn.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+  btn.addEventListener("pointerdown",e=>{
+    e.preventDefault();e.stopPropagation();suppressNextClick();
+    startDictation(target,btn,onDone);
+  });
+  btn.onclick=()=>startDictation(target,btn,onDone);
 }
 
 /* 시트 (하단/중앙) */
@@ -5059,7 +5075,7 @@ function init(){
   bindPicker("#backupPicker",files=>restoreBackup(files[0]));
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){$("#micBtn").classList.add("off");$("#micBtn").title="이 브라우저는 음성 입력을 지원하지 않아요"}
-  $("#micBtn").onclick=e=>startDictation($("#input"),e.currentTarget,autoGrow);
+  bindDictationButton($("#micBtn"),$("#input"),autoGrow);
   // 팝오버/메뉴는 바깥을 누르는 즉시 닫는다. 여는 버튼과 팝오버 안쪽은 제외해
   // 토글·날짜/시간 전환·휠 스크롤이 그대로 동작하게 한다.
   // 작성 시트 자체는 여기서 닫지 않으므로 입력 중인 내용은 사라지지 않는다.
