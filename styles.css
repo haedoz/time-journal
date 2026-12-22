@@ -1521,3 +1521,7 @@ label.tool-btn{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .search-hit{display:flex;flex-direction:column;gap:4px;min-width:0}
 .search-results .entry-row{margin-left:0;max-width:100%}
 .search-results .entry-row.is-reply .bubble{max-width:82%}
+
+/* v181: 검색 연도 칩 — 태그 칩과 같은 알약 모양, 색은 전체 칩과 같은 무채색 */
+.tag-chip.year-chip{background:var(--pill);color:var(--muted)}
+.tag-chip.year-chip.selected{background:var(--ink);color:var(--bg)}

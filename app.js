@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v180";
+const APP_VERSION="v181";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -2718,6 +2718,7 @@ function saveRecentSearch(q){
   store.set(LS.recent,JSON.stringify(list));
 }
 let selectedSearchTags=new Set();
+let selectedSearchYear=null;
 let searchShowAll=false;
 function renderSearch(query="",show=true){
   searchShowAll=false;
@@ -2743,8 +2744,23 @@ function renderSearch(query="",show=true){
     selectedSearchTags=new Set([...selectedSearchTags].filter(t=>tagCount.has(t)));
     const tags=[...tagCount.entries()].sort((a,b)=>b[1]-a[1]).map(([t])=>t);
     const allOn=!selectedSearchTags.size;
-    tagsBox.innerHTML=tags.length?`<div class="section-label search-tag-label">태그 <span class="search-tag-hint">길게 누르면 색상 변경</span></div>
+    /* v181: 연도 모아보기. 태그로 저장하지 않고 기록 날짜에서 연도를 뽑는다.
+       기록이 있는 연도만 자동으로 나오고, 검색어/태그 필터와 조합된다. */
+    const years=[...new Set(data.entries.map(e=>new Date(e.createdAt).getFullYear()).filter(y=>Number.isFinite(y)))].sort((a,b)=>a-b);
+    if(selectedSearchYear&&!years.includes(selectedSearchYear))selectedSearchYear=null;
+    const yearHTML=years.length?`<div class="section-label search-tag-label">연도</div>
+      <div class="tag-chips"><button class="tag-chip tag-all${!selectedSearchYear?" selected":""}" type="button" data-year-all aria-pressed="${!selectedSearchYear}">전체</button>${years.map(y=>{const on=selectedSearchYear===y;return `<button class="tag-chip year-chip${on?" selected":""}" type="button" data-year="${y}" aria-pressed="${on}">${y}</button>`}).join("")}</div>`:"";
+    const tagHTML=tags.length?`<div class="section-label search-tag-label">태그 <span class="search-tag-hint">길게 누르면 색상 변경</span></div>
       <div class="tag-chips"><button class="tag-chip tag-all${allOn?" selected":""}" type="button" data-tag-all aria-pressed="${allOn}">전체</button>${tags.map(t=>{const[bg,fg]=tagColor(t);const on=selectedSearchTags.has(t);return `<button class="tag-chip${on?" selected":""}" type="button" data-tag="${esc(t)}" aria-pressed="${on}" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(t)}</button>`}).join("")}</div>`:"";
+    tagsBox.innerHTML=yearHTML+tagHTML;
+    const yearAllBtn=tagsBox.querySelector("[data-year-all]");
+    if(yearAllBtn)yearAllBtn.onclick=()=>{selectedSearchYear=null;run(input.value);};
+    tagsBox.querySelectorAll("[data-year]").forEach(b=>b.onclick=()=>{
+      const y=Number(b.dataset.year);
+      selectedSearchYear=selectedSearchYear===y?null:y; /* 같은 연도 다시 누르면 전체로 */
+      searchShowAll=false;
+      run(input.value);
+    });
     const allBtn=tagsBox.querySelector("[data-tag-all]");
     if(allBtn)allBtn.onclick=()=>{selectedSearchTags.clear();searchShowAll=true;input.value="";run("");};
     tagsBox.querySelectorAll("[data-tag]").forEach(b=>{
@@ -2766,7 +2782,7 @@ function renderSearch(query="",show=true){
       run(input.value);
       };
     });
-    if(!q&&!selectedSearchTags.size&&!searchShowAll){
+    if(!q&&!selectedSearchTags.size&&!selectedSearchYear&&!searchShowAll){
       const recent=recentSearches();
       body.innerHTML=`
         ${recent.length?`<div class="section-label">최근 검색 <button type="button" data-clear-recent style="float:right;color:var(--muted);font-size:12px;padding:0">전체 삭제</button></div>
@@ -2777,6 +2793,7 @@ function renderSearch(query="",show=true){
       const needle=(isTag?q.slice(1):q).toLowerCase();
       /* v175: 검색 결과는 오래된 것 위로 시간순(홈 정렬 설정과 무관). */
       const hits=[...data.entries].sort(byCreatedAsc).filter(e=>{
+        if(selectedSearchYear&&new Date(e.createdAt).getFullYear()!==selectedSearchYear)return false;
         const et=(e.tags||[]).map(t=>t.toLowerCase());
         if(![...selectedSearchTags].every(t=>et.includes(t.toLowerCase())))return false; /* 여러 태그 AND */
         if(!q)return true;
