@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v178";
+const APP_VERSION="v179";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -455,7 +455,7 @@ function insertAtCursor(el,text){
   document.execCommand("insertText",false,prefix+text);
   el.dispatchEvent(new Event("input",{bubbles:true}));
 }
-function convertTagBeforeCaret(el,trailingSpace){
+function convertTagBeforeCaret(el,trailingSpace,toPending){
   const sel=getSelection();
   if(!sel.rangeCount||!sel.isCollapsed)return false;
   const node=sel.anchorNode;
@@ -463,6 +463,15 @@ function convertTagBeforeCaret(el,trailingSpace){
   const before=node.textContent.slice(0,sel.anchorOffset);
   const m=before.match(trailingSpace?/#([^\s#]+)[ \u00a0]$/:/#([^\s#]+)$/);
   if(!m)return false;
+  if(toPending){
+    const start0=sel.anchorOffset-m[0].length;
+    node.textContent=node.textContent.slice(0,start0)+node.textContent.slice(sel.anchorOffset);
+    const r=document.createRange();r.setStart(node,start0);r.collapse(true);
+    sel.removeAllRanges();sel.addRange(r);
+    addPendingTags([m[1]]);
+    el.dispatchEvent(new Event("input",{bubbles:true}));
+    return true;
+  }
   const parent=node.parentNode;
   const start=sel.anchorOffset-m[0].length;
   const after=node.splitText(sel.anchorOffset);
@@ -476,13 +485,13 @@ function convertTagBeforeCaret(el,trailingSpace){
   el.dispatchEvent(new Event("input",{bubbles:true}));
   return true;
 }
-function bindTagEditor(el,onChange){
+function bindTagEditor(el,onChange,opts){const toPending=!!(opts&&opts.pending);
   let composing=false;
   el.addEventListener("compositionstart",()=>{composing=true});
   el.addEventListener("compositionend",()=>{composing=false;
     /* 한글 조합을 끝내는 스페이스는 keydown 시점엔 isComposing이라 변환을 놓친다.
        조합 종료 직후 들어온 스페이스까지 포함해 변환한다. */
-    setTimeout(()=>convertTagBeforeCaret(el,true),0);
+    setTimeout(()=>convertTagBeforeCaret(el,true,toPending),0);
   });
   el.addEventListener("keydown",e=>{
     if(e.key!==" "||e.isComposing||composing)return;
@@ -492,7 +501,7 @@ function bindTagEditor(el,onChange){
     if(!node||node.nodeType!==3||!el.contains(node))return;
     if(!/#([^\s#]+)$/.test(node.textContent.slice(0,sel.anchorOffset)))return;
     e.preventDefault();
-    convertTagBeforeCaret(el,false);
+    convertTagBeforeCaret(el,false,toPending);
   });
   el.addEventListener("click",e=>{
     const x=e.target.closest(".tag-x");
@@ -503,7 +512,7 @@ function bindTagEditor(el,onChange){
     document.execCommand("insertText",false,(e.clipboardData||window.clipboardData).getData("text"));
   });
   el.addEventListener("input",e=>{
-    if(!composing&&!e.isComposing&&(e.data===" "||e.data==="\u00a0"))convertTagBeforeCaret(el,true);
+    if(!composing&&!e.isComposing&&(e.data===" "||e.data==="\u00a0"))convertTagBeforeCaret(el,true,toPending);
     el.classList.toggle("is-empty",!editorText(el).trim());
     if(onChange)onChange();
   });
@@ -578,6 +587,14 @@ function stripTrailingHashToken(el){
   node.textContent=node.textContent.replace(/(^|[\s\u00a0])#[^\s#]*$/,"$1");
 }
 let tagPickerEl=null,tagPickerTarget=null;
+/* v179: iOS에서 입력 중 버튼을 누르면 포커스가 빠지며 키보드가 내려가고
+   버튼 위치가 밀려 click이 씹힌다(두 번 눌러야 동작). 그래서 +/메뉴/태그
+   선택은 pointerdown에서 바로 실행하고, 뒤따라오는 click은 삼킨다. */
+let suppressClickUntil=0;
+document.addEventListener("click",e=>{
+  if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation()}
+},true);
+function suppressNextClick(){suppressClickUntil=Date.now()+700}
 let pendingTags=[]; /* v154: 홈 태그는 본문에 안 넣고 입력창 위 표시로만 둔다 */
 function closeTagPicker(){
   if(tagPickerEl)tagPickerEl.remove();
@@ -597,16 +614,16 @@ function renderTagPicker(){
       : `<span class="tag-pick-empty">아직 쓴 태그가 없어</span>`)+
     `<button type="button" class="tag-pick-close" data-pick-close aria-label="태그 목록 닫기">✕</button>`;
   tagPickerEl.querySelectorAll("button").forEach(b=>{
-    /* v137: pointerdown은 포커스 유지용, 실행은 click에서(클릭 누수 방지) */
-    b.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation()});
-    b.addEventListener("click",e=>{
-      e.preventDefault();e.stopPropagation();
+    /* v179: pointerdown에서 바로 실행(키보드 내려가며 click 씹힘 방지),
+       뒤 click은 suppressNextClick으로 삼켜 누수도 막는다 */
+    b.addEventListener("pointerdown",e=>{
+      e.preventDefault();e.stopPropagation();suppressNextClick();
       if(b.hasAttribute("data-pick-close")){closeTagPicker();return}
       if(b.hasAttribute("data-pick-new")){
         /* v143: 인라인 # 대신 팝업으로 입력받아 추가한다 */
         const strip=tagPickerTarget&&tagPickerTarget.replaceHash;
         if(tagPickerTarget)tagPickerTarget.replaceHash=false;
-        if(tagPickerTarget&&tagPickerTarget.pending)openTagInputPopup(el,tagPickerTarget.onChange,null,tags=>addPendingTags(tags));
+        if(tagPickerTarget&&tagPickerTarget.pending)openTagInputPopup(el,tagPickerTarget.onChange,strip?()=>stripTrailingHashToken(el):null,tags=>addPendingTags(tags));
         else openTagInputPopup(el,tagPickerTarget&&tagPickerTarget.onChange,strip?()=>stripTrailingHashToken(el):null);
         return;
       }
@@ -668,8 +685,11 @@ function openTagInputPopup(el,onChange,beforeInsert,onTags){
     closeSheet();
     if(!fresh.length){toast("이미 있는 태그야.");refocus();return}
     if(beforeInsert)beforeInsert();
-    if(onTags)onTags(fresh);else fresh.forEach(t=>insertTagChip(el,t));
+    if(onTags){onTags(fresh);renderPendingTags()}else fresh.forEach(t=>insertTagChip(el,t));
     if(onChange)onChange();
+    /* v179: 팝업 입력칸이 가져간 포커스를 원래 입력창으로 돌려준다.
+       안 돌리면 키보드가 내려간 채라 추가된 태그 알약이 안 보인다. */
+    refocus();
     if(tagPickerEl&&tagPickerTarget&&tagPickerTarget.el===el)renderTagPicker();
   };
   $("#tagInputNo",body).onclick=cancel;
@@ -1498,12 +1518,18 @@ function togglePlusMenu(){
   $("#composer").appendChild(menu);
   plusMenuEl=menu;
   menu.querySelectorAll(".plus-item").forEach(item=>{
-    item.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation()});
-    item.addEventListener("click",e=>{
-      e.stopPropagation();
-      const kind=item.dataset.plus;
-      if(kind==="media"){pickerReturnFocus=document.activeElement===$("#input")?"#input":null;setTimeout(closePlusMenu,500);return}
-      e.preventDefault();closePlusMenu();
+    const kind=item.dataset.plus;
+    if(kind==="media"){
+      /* 사진/영상 label은 시스템 시트를 여는 네이티브 click이 필요해 그대로 둔다.
+         포커스 복귀 지점만 pointerdown에서 기록한다. */
+      item.addEventListener("pointerdown",e=>{e.stopPropagation();pickerReturnFocus=document.activeElement===$("#input")?"#input":null});
+      item.addEventListener("click",e=>{e.stopPropagation();setTimeout(closePlusMenu,500)});
+      return;
+    }
+    item.addEventListener("touchstart",e=>{e.preventDefault()},{passive:false});
+    item.addEventListener("pointerdown",e=>{
+      e.preventDefault();e.stopPropagation();suppressNextClick();
+      closePlusMenu();
       if(kind==="tag")toggleTagPicker($("#input"),document.querySelector(".composer-row"),autoGrow,{pending:true});
       else if(kind==="record")startRecording();
     });
@@ -4392,8 +4418,8 @@ function init(){
   $("#settingsBtn").onclick=()=>renderSettings();
   /* v154: + 메뉴 복원 — 태그/사진·영상/음성녹음.
      pointerdown에서 포커스 이동만 막아 키보드·위치를 유지한다. */
-  $("#plusBtn").addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation()});
-  $("#plusBtn").addEventListener("click",e=>{e.stopPropagation();togglePlusMenu()});
+  $("#plusBtn").addEventListener("touchstart",e=>{e.preventDefault()},{passive:false});
+  $("#plusBtn").addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();suppressNextClick();togglePlusMenu()});
   /* v149: # 버튼 없음. 입력창에 #를 치면 태그 선택 바가 뜬다.
      이어서 태그 이름을 직접 치고 스페이스를 눌러도 기존처럼 변환된다. */
   $("#input").addEventListener("input",e=>{
@@ -4403,7 +4429,7 @@ function init(){
       tagPickerTarget.replaceHash=true;
       return;
     }
-    toggleTagPicker(input,document.querySelector(".composer-row"),autoGrow,{replaceHash:true});
+    toggleTagPicker(input,document.querySelector(".composer-row"),autoGrow,{replaceHash:true,pending:true});
   });
   /* v134: 전송 버튼 탭 시 입력창 포커스를 유지해 한 번에 저장.
      기존에는 탭 순간 blur로 키보드가 내려가며 버튼 위치가 밀려 클릭이 씹혔고,
@@ -4419,7 +4445,7 @@ function init(){
   });
   sendBtn.onclick=submitInput;
   const input=$("#input");
-  bindTagEditor(input,autoGrow);setEditor(input,"");
+  bindTagEditor(input,autoGrow,{pending:true});setEditor(input,"");
   /* v132: 입력창을 누르면 최근 글이 입력창 바로 위에 오게 목록을 맨 아래로.
      이후 키보드 애니메이션 동안은 nearBottom 유지가 아래에 붙여 둔다. */
   input.addEventListener("focus",()=>{
