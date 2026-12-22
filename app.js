@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v211";
+const APP_VERSION="v212";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1710,6 +1710,10 @@ function renderReplyBar(){
 function submitInput(){
   const t=$("#input");let text=editorText(t).trim();
   if(!text&&!pendingMedia.length&&!pendingTags.length&&!pendingMoods.length)return;
+  /* v212: 받아쓰기가 켜진 채 저장하면 늦게 도착한 인식 결과가
+     비운 입력창을 다시 채웠다. 저장 전에 받아쓰기를 종료하고
+     늦은 결과를 버린다. */ 
+  stopDictation();
   /* v154: 표시로만 둔 태그는 저장할 때 글 밑에 붙인다 */
   const addTags=pendingTags.filter(tag=>!extractTags(text).includes(tag));
   if(addTags.length)text=(text?text+"\n":"")+addTags.map(tag=>"#"+tag).join(" ");
@@ -2161,6 +2165,7 @@ function openCompose(opts={}){
   pinComposeBodyToBottom();
 }
 function closeCompose(){
+  stopDictation();
   closeTagPicker();
   closeComposePop();
   composeState=null;
@@ -2320,6 +2325,7 @@ function submitCompose(){
   if(!composeState)return;
   const text=composeFullText();
   if(!text&&!composeState.media.length&&!composeState.moods.length)return;
+  stopDictation();
   const createdAt=composeState.date.toISOString();
   if(composeState.editId){
     const e=entryById(composeState.editId);
@@ -2411,6 +2417,13 @@ function applyWheelValue(name,idx){
    마이크를 다시 눌러도 완료와 같다. (음성인식에는 일시정지가 없어
    녹음 바와 달리 일시정지 버튼은 없다.) */
 let recognition=null;
+let dictationDiscard=null;
+/* 저장 등으로 받아쓰기를 끝낼 때: 늦게 오는 인식 결과를 버리고 종료.
+   v208 취소와 달리 입력 내용을 되돌리지는 않는다(저장한 글이 기준). */
+function stopDictation(){
+  if(dictationDiscard){dictationDiscard();return}
+  if(recognition){try{recognition.abort()}catch{try{recognition.stop()}catch{}}}
+}
 function startDictation(target,btn,onDone){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){toast("이 브라우저는 음성 입력을 지원하지 않아요.");if(btn)btn.classList.add("off");return}
@@ -2419,7 +2432,7 @@ function startDictation(target,btn,onDone){
   rec.lang="ko-KR";rec.interimResults=true;rec.continuous=true;
   const wasFocused=document.activeElement===target;
   const cur=target.isContentEditable?editorText(target):target.value;const base=cur?cur.replace(/\s+$/,"")+" ":"";
-  let finalText="",cancelled=false,finished=false;
+  let finalText="",cancelled=false,finished=false,suppressFocus=false;
   const bar=target.id==="composeInput"?$("#dictationBarCompose"):$("#dictationBar");
   const hideBar=()=>{if(bar){bar.classList.add("hidden");bar.innerHTML=""}queueKbSync()};
   if(btn)btn.classList.add("listening");
@@ -2436,6 +2449,12 @@ function startDictation(target,btn,onDone){
     };
     queueKbSync();
   }
+  const discard=()=>{
+    cancelled=true;suppressFocus=true;
+    try{rec.abort()}catch{try{rec.stop()}catch{}}
+    done();
+  };
+  dictationDiscard=discard;
   rec.onresult=e=>{
     if(cancelled)return;
     let interim="";
@@ -2446,7 +2465,7 @@ function startDictation(target,btn,onDone){
     if(target.isContentEditable)setEditor(target,base+finalText+interim);else target.value=base+finalText+interim;
     if(onDone)onDone();
   };
-  const done=()=>{if(finished)return;finished=true;hideBar();if(btn)btn.classList.remove("listening");if(recognition===rec)recognition=null;if(wasFocused&&document.activeElement!==target){try{target.focus({preventScroll:true})}catch{}}if(onDone)onDone()};
+  const done=()=>{if(finished)return;finished=true;hideBar();if(btn)btn.classList.remove("listening");if(recognition===rec)recognition=null;if(dictationDiscard===discard)dictationDiscard=null;if(!suppressFocus&&wasFocused&&document.activeElement!==target){try{target.focus({preventScroll:true})}catch{}}if(onDone)onDone()};
   rec.onend=done;
   rec.onerror=e=>{
     if(!cancelled&&(e.error==="not-allowed"||e.error==="service-not-allowed"))toast("마이크 권한을 허용해 주세요.");
