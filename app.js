@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v186";
+const APP_VERSION="v188";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -54,7 +54,47 @@ const ICONS={
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>'
 };
 
-const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"light",theme:"mono",fontFamily:"default",customFont:null,customFonts:[],profileImage:"",tagColors:{},tagPaletteV2:false,pinEnabled:false,pinHash:""};
+/* v187: 기분(감정) 기록 — 설정에서 켠 경우에만 UI/표시/통계가 나타난다.
+   표시는 "😊행복"처럼 이모지+이름을 붙인 알약. 한 글에 기분 하나, 원글에만. */
+const MOODS=[
+  {id:"happy",emoji:"🥰",label:"행복",bg:"#fbe3ee",fg:"#b03a6e"},
+  {id:"joy",emoji:"😊",label:"기쁨",bg:"#fdf0d5",fg:"#9a6b14"},
+  {id:"fun",emoji:"😄",label:"즐거움",bg:"#dff3e2",fg:"#2e7d46"},
+  {id:"sad",emoji:"😢",label:"슬픔",bg:"#dfeaf8",fg:"#3d6396"},
+  {id:"angry",emoji:"😡",label:"화남",bg:"#fbe0e0",fg:"#b03a3a"},
+  {id:"anxious",emoji:"😰",label:"불안",bg:"#ece4f7",fg:"#6b4f9e"},
+  {id:"depressed",emoji:"😔",label:"우울",bg:"#e2e6ef",fg:"#4c5a75"},
+  {id:"tired",emoji:"😴",label:"피곤",bg:"#e6e2f2",fg:"#5d5480"},
+  {id:"proud",emoji:"🤗",label:"뿌듯",bg:"#e0f2ec",fg:"#1f7a63"},
+  {id:"struggling",emoji:"😫",label:"힘듦",bg:"#f7e8dc",fg:"#9c5a2e"}
+];
+const moodDef=id=>MOODS.find(m=>m.id===id)||null;
+/* v188: 옛 기분 값 처리 — 좋음→기쁨, 괜찮음→즐거움으로 옮기고,
+   보통은 대응하는 새 기분이 없어 비운다. */
+const MOOD_ALIASES={good:"joy",okay:"fun"};
+const normalizeMoodId=id=>moodDef(id)?id:(MOOD_ALIASES[id]||null);
+const moodEnabled=()=>!!(typeof data!=="undefined"&&data.settings&&data.settings.moodEnabled);
+function moodPillHTML(id){
+  const m=moodDef(id);if(!m)return "";
+  return `<span class="tag-pill mood-pill" style="--tag-bg:${m.bg};--tag-fg:${m.fg}">${m.emoji}${m.label}</span>`;
+}
+/* 감정 분석 집계: 원글만, 기간(month/year/all) 필터.
+   날짜 대표 기분은 그날 가장 최근에 쓴 원글의 기분. */
+function moodStatsData(entries,period,nowDate){
+  const now=nowDate||new Date();
+  const counts={};MOODS.forEach(m=>counts[m.id]=0);
+  const byDay={};let total=0;
+  (entries||[]).filter(e=>e&&!e.replyTo&&moodDef(e.mood)).slice().sort(byCreatedAsc).forEach(e=>{
+    const d=new Date(e.createdAt);
+    if(Number.isNaN(d.getTime()))return;
+    byDay[dateKey(d)]=e.mood; /* 시간순이라 마지막(가장 최근)이 남는다 */
+    if(period==="month"&&!(d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()))return;
+    if(period==="year"&&d.getFullYear()!==now.getFullYear())return;
+    counts[e.mood]++;total++;
+  });
+  return{counts,total,byDay};
+}
+const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"light",theme:"mono",fontFamily:"default",customFont:null,customFonts:[],profileImage:"",tagColors:{},tagPaletteV2:false,moodEnabled:false,pinEnabled:false,pinHash:""};
 let data=loadData();
 const SYNC_REPO="haedoz/diary-data";
 let config=loadJSON(LS.config,{name:"",token:"",repoFullName:SYNC_REPO,branch:"main",folder:"shh-diary"});
@@ -69,7 +109,7 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(){const d=loadJSON(LS.data,null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[]}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;st.fontSize=Math.min(19,Math.max(12,Number(st.fontSize)||14));delete st.ghostDots;delete st.bioEnabled;delete st.bioCredId;delete st.credId;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";{const normFont=cf=>(cf&&typeof cf==="object"&&cf.name)?{id:String(cf.id||""),name:String(cf.name),size:Number(cf.size)||0,type:String(cf.type||""),path:String(cf.path||""),updatedAt:String(cf.updatedAt||""),...(typeof cf.dataUrl==="string"&&cf.dataUrl?{dataUrl:cf.dataUrl}:{})}:null;
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>({text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[],mood:normalizeMoodId(e.mood)}));return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;st.fontSize=Math.min(19,Math.max(12,Number(st.fontSize)||14));delete st.ghostDots;delete st.bioEnabled;delete st.bioCredId;delete st.credId;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";st.moodEnabled=!!st.moodEnabled;{const normFont=cf=>(cf&&typeof cf==="object"&&cf.name)?{id:String(cf.id||""),name:String(cf.name),size:Number(cf.size)||0,type:String(cf.type||""),path:String(cf.path||""),updatedAt:String(cf.updatedAt||""),...(typeof cf.dataUrl==="string"&&cf.dataUrl?{dataUrl:cf.dataUrl}:{})}:null;
       let fonts=(Array.isArray(st.customFonts)?st.customFonts:[]).map(normFont).filter(Boolean);
       const legacy=normFont(st.customFont);
       if(legacy&&!fonts.some(f=>(legacy.path&&f.path===legacy.path)||(f.name===legacy.name&&f.updatedAt===legacy.updatedAt&&f.size===legacy.size)))fonts.push(legacy);
@@ -293,7 +333,7 @@ function openTagDeleteSheet(){
 }
 function tagChipHTML(tag,removable=false){const[bg,fg]=tagColor(tag);return `<span class="tag-pill" data-tag="${esc(tag)}" contenteditable="false" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(tag)}${removable?'<button type="button" class="tag-x" aria-label="태그 삭제">×</button>':""}</span>`}
 /* 본문 속 #태그를 칩으로 한 번만 표시 (아래 태그 줄 중복 제거) */
-function richTextHTML(text,removable=false,hideTags=false){
+function richTextHTML(text,removable=false,hideTags=false,mood=null){
   /* v184: 답글 목록 표시에서는 태그를 숨긴다. 데이터(e.text/tags)는 그대로 두고
      화면에 그릴 문자열에서만 #태그 토큰을 빼며, URL 속 #조각은 건드리지 않는다.
      편집기(removable)에서는 기존처럼 태그 알약이 보인다. */
@@ -319,10 +359,11 @@ function richTextHTML(text,removable=false,hideTags=false){
   const renderBody=t=>{
     const s=String(t||"");
     const m=s.match(/(?:^|\s)((?:#[^\s#]+)(?:\s+#[^\s#]+)*)\s*$/);
-    if(!m)return renderTags(s);
+    if(!m)return renderTags(s)+(mood?`<span class="bubble-tag-row${s.trim()?"":" only"}">${moodPillHTML(mood)}</span>`:"");
     const before=s.slice(0,m.index).replace(/\s+$/,"");
     const pills=m[1].trim().split(/\s+/).map(tag=>tagChipHTML(tag.slice(1))).join("");
-    return (before?renderTags(before):"")+`<span class="bubble-tag-row${before?"":" only"}">${pills}</span>`;
+    /* v187: 순서는 태그들 → 기분. 기분 알약이 태그 행 맨 뒤에 붙는다. */
+    return (before?renderTags(before):"")+`<span class="bubble-tag-row${before?"":" only"}">${pills}${moodPillHTML(mood)}</span>`;
   };
   /* 링크는 본문에서 빼고 아래 미리보기 카드로 보여준다(원본 앱 방식). */
   const urls=extractUrls(src);
@@ -332,7 +373,7 @@ function richTextHTML(text,removable=false,hideTags=false){
   body=body.replace(/\n{3,}/g,"\n\n").trim();
   const cards=urls.slice(0,3).map(linkCardHTML).join("");
   setTimeout(hydrateLinkCards,0);
-  return (body?renderBody(body):"")+cards;
+  return (body?renderBody(body):(mood?`<span class="bubble-tag-row only">${moodPillHTML(mood)}</span>`:""))+cards;
 }
 const URL_RE=/https?:\/\/[^\s<>"']+/g;
 function extractUrls(text){
@@ -1264,6 +1305,7 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hide
   const d=depth==null?(parent?1:0):depth;
   const indent=noIndent?0:Math.min(d,3);
   const hideTags=!!e.replyTo||d>0; /* v184: 답글은 목록에서 태그 표시 숨김(데이터 유지) */
+  const mood=(moodEnabled()&&!hideTags&&!e.secret)?e.mood:null; /* v187: 기분은 원글에만, 기능 켠 경우에만 */
   const quote=parent&&!hideQuote?`<div class="reply-quote">${ICONS.reply}<span class="reply-quote-text">${esc(parent.secret?"비밀 일기":(parent.text||"사진").slice(0,80))}</span></div>`:"";
   const line=parent&&settings().replyLine&&(lineAbove||prevId===parent.id)?`<div class="reply-line" aria-hidden="true"></div>`:"";
   const visualMedia=(e.media||[]).filter(m=>m.type!=="audio");
@@ -1276,15 +1318,15 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hide
   }).join("");
   let body;
   if(e.secret)body=`<div class="bubble secret-bubble">${ICONS.lock}<span>비밀 일기 · 눌러서 보기</span></div>`;
-  else if(visualMedia.length&&!e.text)body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}${audioHTML}</div>`;
-  else if(!e.text&&audioHTML)body=quote?`<div class="entry-stack">${quote}${audioHTML}</div>`:audioHTML;
-  else if(audioHTML)body=`<div class="entry-stack"><div class="bubble">${quote}${richTextHTML(e.text,false,hideTags)}</div>${audioHTML}</div>`;
-  else body=`<div class="bubble">${quote}${richTextHTML(e.text,false,hideTags)}</div>`;
+  else if(visualMedia.length&&!e.text)body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}${mood?`<span class="bubble-tag-row only">${moodPillHTML(mood)}</span>`:""}${audioHTML}</div>`;
+  else if(!e.text&&audioHTML)body=`<div class="entry-stack">${quote}${audioHTML}${mood?`<span class="bubble-tag-row only">${moodPillHTML(mood)}</span>`:""}</div>`;
+  else if(audioHTML)body=`<div class="entry-stack"><div class="bubble">${quote}${richTextHTML(e.text,false,hideTags,mood)}</div>${audioHTML}</div>`;
+  else body=`<div class="bubble">${quote}${richTextHTML(e.text,false,hideTags,mood)}</div>`;
   /* 사진+글: 콜라주는 말풍선 밖에 먼저, 글은 그 아래 말풍선으로 분리.
      시간은 글 말풍선 바로 옆에 붙인다(묶음이 가로로 꽉 차 시간을 오른쪽 끝으로 밀지 않게). */
   let timeInBody=false;
   if(visualMedia.length&&e.text&&!e.secret){
-    body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text,false,hideTags)}</div><span class="time">${fmtTime(e.createdAt)}</span></div>${audioHTML}</div>`;
+    body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text,false,hideTags,mood)}</div><span class="time">${fmtTime(e.createdAt)}</span></div>${audioHTML}</div>`;
     timeInBody=true;
   }
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
@@ -1500,9 +1542,23 @@ function renderSelectBar(){
 }
 function exitSelect(){selecting=false;selected.clear();renderSelectBar();renderHome(false)}
 
+/* v187: 기분 선택 시트 — "😊행복" 형식, 한 글에 하나, 다시 눌러 해제 가능 */
+function openMoodSheet(current,onPick){
+  const body=openSheet(`<h2>기분</h2>
+    <div class="mood-grid">
+      ${MOODS.map(m=>`<button type="button" class="mood-opt${current===m.id?" sel":""}" data-mood="${m.id}" style="--tag-bg:${m.bg};--tag-fg:${m.fg}" aria-pressed="${current===m.id}">${m.emoji}${m.label}</button>`).join("")}
+    </div>
+    <button type="button" class="ghost-btn mood-none" id="moodNone">기분 없음</button>`);
+  body.querySelectorAll("[data-mood]").forEach(b=>b.onclick=()=>{
+    closeSheet();
+    onPick(current===b.dataset.mood?null:b.dataset.mood);
+  });
+  $("#moodNone",body).onclick=()=>{closeSheet();onPick(null)};
+}
 /* composer */
 /* v135: 홈 입력창 첨부 대기 사진 — 전송 눌러야 글과 함께 저장된다 */
 let pendingMedia=[];
+let pendingMood=null; /* v187: 홈에서 고른 기분 (전송 시 글에 붙음) */
 function renderAttachBar(){
   const bar=$("#attachBar");if(!bar)return;
   if(!pendingMedia.length){bar.classList.add("hidden");bar.innerHTML="";queueKbSync();return}
@@ -1517,12 +1573,12 @@ function renderAttachBar(){
   });
   queueKbSync();
 }
-function autoGrow(){const t=$("#input");const text=editorText(t);const has=!!text.trim()||pendingMedia.length>0||pendingTags.length>0;$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has);const multi=text.includes("\n")||t.scrollHeight>48;document.querySelector(".composer-row")?.classList.toggle("multiline",multi);queueKbSync()}
+function autoGrow(){const t=$("#input");const text=editorText(t);const has=!!text.trim()||pendingMedia.length>0||pendingTags.length>0||!!pendingMood;$("#sendBtn").classList.toggle("hidden",!has);$("#micBtn").classList.toggle("hidden",has);const multi=text.includes("\n")||t.scrollHeight>48;document.querySelector(".composer-row")?.classList.toggle("multiline",multi);queueKbSync()}
 function addEntry(text,media=[],opts={}){
   const now=new Date().toISOString();
   const body=text.trim();
   /* v161: 답글에 원글 태그를 붙이지 않는다. 검색에서 원글과 함께 따라 나온다. */
-  const e={id:uid(),text:body,media,tags:extractTags(body),secret:false,replyTo:replyTo?replyTo.id:null,createdAt:opts.createdAt||now,updatedAt:now};
+  const e={id:uid(),text:body,media,tags:extractTags(body),secret:false,replyTo:replyTo?replyTo.id:null,mood:replyTo?null:(moodDef(opts.mood)?opts.mood:null),createdAt:opts.createdAt||now,updatedAt:now};
   data.entries.push(e);replyTo=null;renderReplyBar();markDirty();renderHome();return e;
 }
 function renderReplyBar(){
@@ -1538,14 +1594,15 @@ function renderReplyBar(){
 }
 function submitInput(){
   const t=$("#input");let text=editorText(t).trim();
-  if(!text&&!pendingMedia.length&&!pendingTags.length)return;
+  if(!text&&!pendingMedia.length&&!pendingTags.length&&!pendingMood)return;
   /* v154: 표시로만 둔 태그는 저장할 때 글 밑에 붙인다 */
   const addTags=pendingTags.filter(tag=>!extractTags(text).includes(tag));
   if(addTags.length)text=(text?text+"\n":"")+addTags.map(tag=>"#"+tag).join(" ");
-  pendingTags=[];renderPendingTags();
+  pendingTags=[];
+  const mood=replyTo?null:pendingMood;pendingMood=null;renderPendingTags();
   const media=pendingMedia;pendingMedia=[];
   if(editingId){const e=entryById(editingId);if(e){e.text=text;e.tags=extractTags(text);if(media.length)e.media=[...(e.media||[]),...media];e.updatedAt=new Date().toISOString()}editingId=null;markDirty();renderHome(false);toast("수정했어.")}
-  else addEntry(text,media);
+  else addEntry(text,media,{mood});
   setEditor(t,"");renderAttachBar();closeTagPicker();autoGrow();
 }
 function fileToMedia(file){
@@ -1592,12 +1649,18 @@ function fileToMedia(file){
 function fmtDur(sec){sec=Math.max(0,Math.round(sec||0));return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0")}
 function renderPendingTags(){
   const bar=$("#pendingTagBar");if(!bar)return;
-  if(!pendingTags.length){bar.classList.add("hidden");bar.innerHTML="";queueKbSync();return}
+  const mood=moodEnabled()?moodDef(pendingMood):null;
+  if(!pendingTags.length&&!mood){bar.classList.add("hidden");bar.innerHTML="";queueKbSync();return}
   bar.classList.remove("hidden");
+  /* 순서는 태그들 → 기분 */
   bar.innerHTML=pendingTags.map(tag=>{const[bg,fg]=tagColor(tag);
-    return `<span class="pending-tag" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(tag)}<button type="button" data-del-pending-tag="${esc(tag)}" aria-label="태그 빼기">✕</button></span>`}).join("");
+    return `<span class="pending-tag" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(tag)}<button type="button" data-del-pending-tag="${esc(tag)}" aria-label="태그 빼기">✕</button></span>`}).join("")
+    +(mood?`<span class="pending-tag pending-mood" style="--tag-bg:${mood.bg};--tag-fg:${mood.fg}">${mood.emoji}${mood.label}<button type="button" data-del-pending-mood="1" aria-label="기분 빼기">✕</button></span>`:"");
   bar.querySelectorAll("[data-del-pending-tag]").forEach(b=>{
     b.addEventListener("pointerdown",e=>{e.preventDefault();pendingTags=pendingTags.filter(t=>t!==b.dataset.delPendingTag);renderPendingTags();if(tagPickerEl)renderTagPicker();autoGrow()});
+  });
+  bar.querySelectorAll("[data-del-pending-mood]").forEach(b=>{
+    b.addEventListener("pointerdown",e=>{e.preventDefault();pendingMood=null;renderPendingTags();autoGrow()});
   });
   queueKbSync();
 }
@@ -1615,6 +1678,7 @@ function togglePlusMenu(){
   menu.className="plus-menu";menu.id="plusMenu";
   menu.innerHTML=`
     <button type="button" class="plus-item" data-plus="tag"><span class="plus-ico">#</span>태그</button>
+    ${moodEnabled()?`<button type="button" class="plus-item" data-plus="mood"><span class="plus-ico">${(moodDef(pendingMood)||{}).emoji||"🙂"}</span>기분${pendingMood?` · ${(moodDef(pendingMood)||{}).label||""}`:""}</button>`:""}
     <button type="button" class="plus-item" data-plus="media"><span class="plus-ico">${ICONS.photo}</span>사진/영상</button>
     <button type="button" class="plus-item" data-plus="record"><span class="plus-ico">${ICONS.mic}</span>음성녹음</button>`;
   $("#composer").appendChild(menu);
@@ -1667,6 +1731,10 @@ function togglePlusMenu(){
       e.preventDefault();e.stopPropagation();suppressNextClick();
       closePlusMenu();
       if(kind==="tag")toggleTagPicker($("#input"),document.querySelector(".composer-row"),autoGrow,{pending:true});
+      else if(kind==="mood"){
+        if(replyTo){toast("기분은 원글에만 붙어.");return}
+        openMoodSheet(pendingMood,id=>{pendingMood=id;renderPendingTags();autoGrow()});
+      }
       else if(kind==="record")startRecording();
     });
   });
@@ -1837,7 +1905,7 @@ function relocateComposeTags(){
 }
 function openCompose(opts={}){
   const base=opts.entry?new Date(opts.entry.createdAt):new Date();
-  composeState={date:new Date(base),media:opts.entry?[...(opts.entry.media||[])]:[],editId:opts.entry?opts.entry.id:null,calCursor:new Date(base.getFullYear(),base.getMonth(),1)};
+  composeState={date:new Date(base),media:opts.entry?[...(opts.entry.media||[])]:[],editId:opts.entry?opts.entry.id:null,calCursor:new Date(base.getFullYear(),base.getMonth(),1),mood:opts.entry?(moodDef(opts.entry.mood)?opts.entry.mood:null):null,isReply:!!(opts.entry?opts.entry.replyTo:replyTo)};
   let el=$("#composePage");
   if(!el){el=document.createElement("section");el.id="composePage";el.className="compose-page hidden";document.body.appendChild(el)}
   el.innerHTML=`
@@ -1856,12 +1924,14 @@ function openCompose(opts={}){
         <div id="composeInput" contenteditable="true" role="textbox" aria-multiline="true"></div>
         <div id="composeMedia" class="compose-media"></div>
         <div id="composeTags" class="compose-tags" contenteditable="true" role="textbox" aria-label="태그"></div>
+        <div id="composeMood" class="compose-mood hidden"></div>
       </div>
       <div class="compose-toolbar">
         <label class="tool-btn" id="composeCamera" for="cameraPicker" aria-label="사진 찍기">${ICONS.camera}</label>
         <label class="tool-btn" id="composeLibrary" for="filePicker" aria-label="보관함에서 선택">${ICONS.photo}</label>
         <button class="tool-btn" id="composeMic" type="button" aria-label="음성 입력">${ICONS.mic}</button>
         <button class="tool-btn" id="composeTag" type="button" aria-label="태그">${ICONS.tag}</button>
+        ${moodEnabled()&&!composeState.isReply?`<button class="tool-btn compose-mood-btn" id="composeMoodBtn" type="button" aria-label="기분">${(moodDef(composeState.mood)||{}).emoji||"🙂"}</button>`:""}
         <span class="compose-tool-spacer"></span>
         <button class="compose-send" id="composeSend" type="button" aria-label="보내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg></button>
       </div>
@@ -1889,7 +1959,7 @@ function openCompose(opts={}){
     if(e.key!=="Enter"||e.isComposing)return;
     if(convertTagBeforeCaret(input,false)){e.preventDefault();relocateComposeTags();updateComposeSend()}
   });
-  updateComposePills();renderComposeMedia();updateComposeSend();
+  updateComposePills();renderComposeMedia();renderComposeMood();updateComposeSend();
   
   $("#composeClose").onclick=closeCompose;
   const delBtn=$("#composeDelete");
@@ -1910,13 +1980,21 @@ function openCompose(opts={}){
      toggleTagPicker(tagEl,$(".compose-toolbar"),updateComposeSend);
    });
    $("#composeTag").onclick=e=>{if(Date.now()-tagHandledAt<700)e.preventDefault()};}
+  {const moodBtn=$("#composeMoodBtn");
+   if(moodBtn){let moodHandledAt=0;
+     moodBtn.addEventListener("pointerdown",e=>{
+       e.preventDefault();moodHandledAt=Date.now();
+       openMoodSheet(composeState.mood,id=>{if(composeState){composeState.mood=id;renderComposeMood();updateComposeSend()}});
+     });
+     moodBtn.onclick=e=>{if(Date.now()-moodHandledAt<700)e.preventDefault()};
+   }}
   $("#composeMic").onclick=e=>startDictation(input,e.currentTarget,updateComposeSend);
   $("#composeSend").onclick=submitCompose;
   const cbody=$(".compose-body");
   if(cbody){cbody.ontouchmove=cancelComposePin;cbody.onwheel=cancelComposePin;
     /* v128: 에디터 최소높이 제거 대신 본문 빈 곳 클릭 시 입력 포커스 */
     cbody.addEventListener("click",e=>{
-      if(e.target.closest("#composeInput,#composeTags,.compose-media,button,a"))return;
+      if(e.target.closest("#composeInput,#composeTags,#composeMood,.compose-media,button,a"))return;
       input.focus();
       try{const r=document.createRange();r.selectNodeContents(input);r.collapse(false);
         const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}catch(err){}
@@ -1938,6 +2016,16 @@ function closeCompose(){
   document.body.classList.remove("compose-open");
   if(replyTo){replyTo=null;renderReplyBar()}
 }
+function renderComposeMood(){
+  const box=$("#composeMood");if(!box||!composeState)return;
+  const m=(moodEnabled()&&!composeState.isReply)?moodDef(composeState.mood):null;
+  box.classList.toggle("hidden",!m);
+  box.innerHTML=m?`<span class="pending-tag pending-mood" style="--tag-bg:${m.bg};--tag-fg:${m.fg}">${m.emoji}${m.label}<button type="button" id="composeMoodDel" aria-label="기분 빼기">✕</button></span>`:"";
+  const del=$("#composeMoodDel",box);
+  if(del)del.addEventListener("pointerdown",e=>{e.preventDefault();composeState.mood=null;renderComposeMood();updateComposeSend()});
+  const btn=$("#composeMoodBtn");
+  if(btn)btn.textContent=(moodDef(composeState.mood)||{}).emoji||"🙂";
+}
 function updateComposePills(){
   if(!composeState)return;
   $("#composeDateText").textContent=composeDateLabel(composeState.date);
@@ -1947,7 +2035,7 @@ function updateComposeSend(){
   const btn=$("#composeSend");if(!btn||!composeState)return;
   relocateComposeTags();
   const tagEl=$("#composeTags");
-  const has=!!(editorText($("#composeInput")).trim()||(tagEl&&editorText(tagEl).trim())||composeState.media.length);
+  const has=!!(editorText($("#composeInput")).trim()||(tagEl&&editorText(tagEl).trim())||composeState.media.length||composeState.mood);
   btn.classList.toggle("ready",has);
 }
 function renderComposeMedia(){
@@ -2076,14 +2164,14 @@ function bindComposeMediaDrag(box){
 function submitCompose(){
   if(!composeState)return;
   const text=composeFullText();
-  if(!text&&!composeState.media.length)return;
+  if(!text&&!composeState.media.length&&!composeState.mood)return;
   const createdAt=composeState.date.toISOString();
   if(composeState.editId){
     const e=entryById(composeState.editId);
-    if(e){e.text=text;e.media=composeState.media;e.tags=extractTags(text);e.createdAt=createdAt;e.updatedAt=new Date().toISOString()}
+    if(e){e.text=text;e.media=composeState.media;e.tags=extractTags(text);if(!e.replyTo)e.mood=moodDef(composeState.mood)?composeState.mood:null;e.createdAt=createdAt;e.updatedAt=new Date().toISOString()}
     markDirty();renderHome(false);toast("수정했어.");
   }else{
-    addEntry(text,composeState.media,{createdAt});
+    addEntry(text,composeState.media,{createdAt,mood:composeState.mood});
   }
   closeComposePop();
   composeState=null;
@@ -2618,7 +2706,10 @@ function refreshOpenPages(){
     const q=($("#searchInput")||{}).value||"";
     renderSearch(q,false);
   }
-  else if(!$("#statsPage").classList.contains("hidden"))renderStats(statsPeriod,false);
+  else if(!$("#statsPage").classList.contains("hidden")){
+    if(statsView==="mood"&&moodEnabled())renderMoodStats(false);
+    else renderStats(statsPeriod,false);
+  }
 }
 
 /* 달력: 42칸 고정, 기록 점, 선택 날짜 일기(답글 묶음) */
@@ -2940,9 +3031,9 @@ function renderSearch(query="",show=true){
   run(query);
   if(show)setTimeout(()=>input.focus(),60);
 }
-let statsPeriod="all",statsMetric="count",statsHeatYear=null;
+let statsPeriod="all",statsMetric="count",statsHeatYear=null,statsView="main",moodCalCursor=null;
 function renderStats(period=statsPeriod,show=true){
-  statsPeriod=period;
+  statsPeriod=period;statsView="main";
   const page=show?showPage("statsPage"):$("#statsPage");
   const scrollTop=show?0:page.scrollTop;
   const now=new Date();
@@ -3125,6 +3216,11 @@ function renderStats(period=statsPeriod,show=true){
   page.innerHTML=`<div class="page-inner stats-inner">
     ${pageHead("통계")}
     <div class="seg stats-seg">${seg}</div>
+    ${moodEnabled()?`<button class="stats-card mood-entry" type="button" id="moodStatsEntry">
+      <span class="mood-entry-ico">🙂</span>
+      <span class="grow">감정 분석<span class="sub">날짜별 기분 달력과 감정 비율</span></span>
+      <span class="stats-chev">›</span>
+    </button>`:""}
     <div class="stat-grid stats-cards-main">
       <div class="stat-card"><b>${list.length.toLocaleString()}</b><span>일기 수</span></div>
       <div class="stat-card"><b>${days.size.toLocaleString()}</b><span>쓴 날</span></div>
@@ -3180,6 +3276,8 @@ function renderStats(period=statsPeriod,show=true){
     </div>
   </div>`;
   bindBack(page,()=>renderSettings());
+  const moodEntry=$("#moodStatsEntry",page);
+  if(moodEntry)moodEntry.onclick=()=>renderMoodStats();
   page.querySelectorAll("[data-period]").forEach(b=>b.onclick=()=>renderStats(b.dataset.period,false));
   page.querySelectorAll("[data-stats-metric]").forEach(b=>b.onclick=()=>{
     statsMetric=b.dataset.statsMetric;
@@ -3200,6 +3298,72 @@ function renderStats(period=statsPeriod,show=true){
   if(!show)page.scrollTop=scrollTop;
 }
 
+
+/* v187: 감정 분석 — 기분 기능을 켠 경우에만 통계에서 들어온다.
+   달력: 날짜마다 대표 기분(그날 가장 최근 원글) 아이콘, 월 이동 가능.
+   분석: 기간(이번 달/올해/전체 기간, 통계와 같은 seg)별 감정 개수·비율. */
+function renderMoodStats(show=true){
+  if(!moodEnabled()){renderStats(statsPeriod,show);return}
+  statsView="mood";
+  const page=show?showPage("statsPage"):$("#statsPage");
+  const scrollTop=show?0:page.scrollTop;
+  const now=new Date();
+  if(!moodCalCursor)moodCalCursor=new Date(now.getFullYear(),now.getMonth(),1);
+  if(statsPeriod==="month")moodCalCursor=new Date(now.getFullYear(),now.getMonth(),1);
+  const cy=moodCalCursor.getFullYear(),cm=moodCalCursor.getMonth();
+  const {counts,total,byDay}=moodStatsData(data.entries,statsPeriod,now);
+  const moodDays=Object.keys(byDay).length;
+  const topMood=MOODS.map((m,i)=>({m,n:counts[m.id],i})).sort((a,b)=>b.n-a.n||a.i-b.i)[0];
+  const seg=[["month","이번 달"],["year","올해"],["all","전체 기간"]]
+    .map(([v,label])=>`<button type="button" data-mood-period="${v}" class="${statsPeriod===v?"sel":""}">${label}</button>`).join("");
+  /* 달력 */
+  const weekStart=settings().weekStart;
+  const first=new Date(cy,cm,1),startOffset=(first.getDay()-weekStart+7)%7;
+  const daysInMonth=new Date(cy,cm+1,0).getDate();
+  const weekNames=[...Array(7)].map((_,i)=>DAYS[(weekStart+i)%7]);
+  const todayKey=dateKey(now);
+  let cells="";
+  for(let i=0;i<startOffset;i++)cells+=`<span class="mood-cal-cell dim"></span>`;
+  for(let d=1;d<=daysInMonth;d++){
+    const k=`${cy}-${pad(cm+1)}-${pad(d)}`;
+    const m=moodDef(byDay[k]);
+    cells+=`<span class="mood-cal-cell${k===todayKey?" today":""}${k>todayKey?" future":""}"${m?` title="${k} · ${m.emoji}${m.label}" style="--tag-bg:${m.bg}"`:""}><small>${d}</small>${m?`<b>${m.emoji}</b>`:""}</span>`;
+  }
+  const isCurMonth=cy===now.getFullYear()&&cm===now.getMonth();
+  const calNav=statsPeriod==="month"?"":`<span class="heat-year"><button type="button" data-mood-month="-1" aria-label="이전 달">‹</button><button type="button" data-mood-month="1" ${isCurMonth?"disabled":""} aria-label="다음 달">›</button></span>`;
+  /* 감정별 개수/비율 */
+  const rows=MOODS.map((m,i)=>({m,n:counts[m.id],i})).sort((a,b)=>b.n-a.n||a.i-b.i);
+  const maxN=Math.max(1,...rows.map(r=>r.n));
+  const rowsHTML=total?rows.map(({m,n})=>`
+    <div class="stats-hrow mood-hrow"><span class="stats-hlabel">${moodPillHTML(m.id)}</span><span class="stats-htrack"><i style="width:${Math.round(n/maxN*100)}%;background:${m.fg}"></i></span><b>${n} · ${Math.round(n/total*100)}%</b></div>`).join("")
+    :'<div class="stats-empty">아직 기분을 기록한 글이 없어. 글 쓸 때 + 메뉴에서 기분을 골라봐.</div>';
+  page.innerHTML=`<div class="page-inner stats-inner">
+    ${pageHead("감정 분석")}
+    <div class="seg stats-seg">${seg}</div>
+    <div class="stat-grid stats-cards-main">
+      <div class="stat-card"><b>${total.toLocaleString()}</b><span>기분 기록</span></div>
+      <div class="stat-card"><b>${topMood&&topMood.n?topMood.m.emoji+topMood.m.label:"-"}</b><span>가장 많은 기분</span></div>
+    </div>
+    <div class="stats-section-head"><span>${cy}년 ${cm+1}월</span>${calNav}</div>
+    <div class="stats-card mood-cal-card">
+      <div class="mood-cal-week">${weekNames.map(w=>`<span>${w}</span>`).join("")}</div>
+      <div class="mood-cal-grid">${cells}</div>
+      <p class="note mood-cal-note">그날 가장 최근에 쓴 글의 기분이야. 지금까지 ${moodDays.toLocaleString()}일 기록했어.</p>
+    </div>
+    <div class="stats-section-head"><span>감정 비율</span></div>
+    <div class="stats-card stats-hcard">${rowsHTML}</div>
+  </div>`;
+  bindBack(page,()=>renderStats(statsPeriod,true));
+  page.querySelectorAll("[data-mood-period]").forEach(b=>b.onclick=()=>{
+    statsPeriod=b.dataset.moodPeriod;
+    renderMoodStats(false);
+  });
+  page.querySelectorAll("[data-mood-month]").forEach(b=>b.onclick=()=>{
+    moodCalCursor=new Date(cy,cm+Number(b.dataset.moodMonth),1);
+    renderMoodStats(false);
+  });
+  if(!show)page.scrollTop=scrollTop;
+}
 
 /* Face ID / Touch ID (WebAuthn 패스키, 플랫폼 인증기)
    자격증명 ID와 사용 여부는 이 기기 localStorage에만 저장한다.
@@ -4133,6 +4297,15 @@ function renderSettings(show=true){
       </button>
     </div>
 
+    <div class="group-label">기능</div>
+    <div class="group">
+      <div class="row">
+        <span class="row-ic">🙂</span>
+        <span class="grow">기분 기록<span class="sub">글에 기분 붙이고 통계에서 감정 분석 보기</span></span>
+        ${toggle("setMoodEnabled",s.moodEnabled)}
+      </div>
+    </div>
+
     <div class="group-label">쓰는 방법</div>
     <div class="group"><div class="choice-row">
       ${writeOptions.map(([value,label,preview])=>`
@@ -4245,6 +4418,12 @@ function renderSettings(show=true){
   page.querySelectorAll("[data-dark]").forEach(b=>b.onclick=()=>updateSettings({dark:b.dataset.dark}));
   page.querySelectorAll("[data-design]").forEach(b=>b.onclick=()=>updateSettings({design:b.dataset.design}));
   $("#setReplyLine",page).onclick=()=>updateSettings({replyLine:!settings().replyLine});
+  $("#setMoodEnabled",page).onclick=()=>{
+    const on=!settings().moodEnabled;
+    if(!on){pendingMood=null;renderPendingTags();autoGrow()}
+    updateSettings({moodEnabled:on});
+    toast(on?"기분 기록을 켰어.":"기분 기록을 껐어.");
+  };
   $("#setSort",page).onclick=()=>openChoiceSheet("정렬 순서",[
     {value:"asc",label:"오래된 일기부터",sub:"답글은 원글 아래에 묶여"},
     {value:"desc",label:"최신 일기부터",sub:"답글은 원글 아래에 묶여"}
