@@ -1,4 +1,4 @@
-const CACHE="shh-diary-v210";
+const CACHE="shh-diary-v211";
 const ASSETS=[".","index.html","styles.css?v=209","app.js?v=209","manifest.webmanifest","icon-192.png?v=209","mascot.png?v=209"];
 self.addEventListener("install",e=>{
   e.waitUntil(

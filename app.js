@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v210";
+const APP_VERSION="v211";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -2455,18 +2455,15 @@ function startDictation(target,btn,onDone){
   try{rec.start()}catch{done()}
 }
 
-/* v210: 마이크 버튼도 + 버튼과 같은 패턴. 키보드가 올라온 상태에서
-   click만 기다리면 첫 탭에 포커스가 빠지며 키보드가 닫히고 위치가
-   밀려 click이 씹힌다(두 번 눌러야 음성인식 시작). touchstart/
-   pointerdown에서 기본 동작(포커스 이동)을 막고 그 자리에서 바로
-   시작하며, 뒤따라오는 click은 삼킨다. 키보드 Enter는 onclick으로. */
+/* v211: v210에서 pointerdown에 바로 시작했더니 iOS에서 받아쓰기가
+   아예 안 켜졌다(혜린 보고). SpeechRecognition 시작은 click 제스처
+   안에서 해야 한다. 그래서 실행은 click으로 되돌리고, pointerdown
+   에서는 포커스 이동만 막아 키보드가 닫히며 위치가 밀리는 것만
+   방지한다(click은 그대로 발생한다). touchstart preventDefault는
+   click 자체를 없앨 수 있어 쓰지 않는다. */
 function bindDictationButton(btn,target,onDone){
   if(!btn)return;
-  btn.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
-  btn.addEventListener("pointerdown",e=>{
-    e.preventDefault();e.stopPropagation();suppressNextClick();
-    startDictation(target,btn,onDone);
-  });
+  btn.addEventListener("pointerdown",e=>{e.preventDefault()});
   btn.onclick=()=>startDictation(target,btn,onDone);
 }
 
