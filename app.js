@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v206";
+const APP_VERSION="v207";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1855,41 +1855,67 @@ function togglePlusMenu(){
   });
   queueKbSync();
 }
-/* 음성녹음: MediaRecorder → 첨부 대기 → 전송 시 글과 함께 저장 */
-let recorder=null,recordChunks=[],recordStart=0,recordTimer=null,recordStream=null;
+/* 음성녹음: MediaRecorder → 첨부 대기 → 전송 시 글과 함께 저장.
+   v207: 일시정지/재개, 완료(저장), 취소(버리기). 취소는 마지막
+   dataavailable가 stop 뒤에 와도 첨부되지 않게 플래그로 막는다
+   (전에는 chunks를 비워도 마지막 조각이 다시 들어와 취소가 안 됐다). */
+let recorder=null,recordChunks=[],recordTimer=null,recordStream=null;
+let recordBaseMs=0,recordSegmentStart=0,recordPaused=false,recordCancelled=false,recordStarting=false;
+function recordElapsedMs(now=Date.now()){return recordBaseMs+(recordPaused||!recordSegmentStart?0:Math.max(0,now-recordSegmentStart))}
+function recordPauseSupported(){return !!(recorder&&typeof recorder.pause==="function"&&typeof recorder.resume==="function")}
 async function startRecording(){
-  if(recorder)return;
+  if(recorder||recordStarting)return;
   if(!navigator.mediaDevices||!window.MediaRecorder){toast("이 브라우저는 음성녹음을 지원하지 않아요.");return}
+  recordStarting=true;
   try{recordStream=await navigator.mediaDevices.getUserMedia({audio:true})}
-  catch{toast("마이크 권한이 필요해요.");return}
+  catch{recordStarting=false;toast("마이크 권한이 필요해요.");return}
+  recordStarting=false;
   const mime=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch{return false}});
   recorder=new MediaRecorder(recordStream,mime?{mimeType:mime}:undefined);
-  recordChunks=[];recordStart=Date.now();
-  recorder.ondataavailable=e=>{if(e.data&&e.data.size)recordChunks.push(e.data)};
+  recordChunks=[];recordBaseMs=0;recordSegmentStart=Date.now();recordPaused=false;recordCancelled=false;
+  recorder.ondataavailable=e=>{if(!recordCancelled&&e.data&&e.data.size)recordChunks.push(e.data)};
   recorder.onstop=finishRecording;
+  recorder.onerror=()=>{recordCancelled=true;if(recorder&&recorder.state!=="inactive"){try{recorder.stop()}catch{}}};
   recorder.start();
   renderRecordBar();
 }
 function renderRecordBar(){
   const bar=$("#recordBar");if(!bar)return;
   bar.classList.remove("hidden");
-  bar.innerHTML=`<span class="record-dot"></span><span>녹음 중 <b id="recordTime">0:00</b></span><button type="button" id="recordCancel">취소</button><button type="button" id="recordStop" class="record-stop">완료</button>`;
-  const tick=()=>{const el=$("#recordTime");if(el)el.textContent=fmtDur((Date.now()-recordStart)/1000)};
-  clearInterval(recordTimer);recordTimer=setInterval(tick,500);tick();
+  const canPause=recordPauseSupported();
+  bar.innerHTML=`<span class="record-dot${recordPaused?" paused":""}"></span><span class="record-label">${recordPaused?"일시정지 중":"녹음 중"} <b id="recordTime">${fmtDur(recordElapsedMs()/1000)}</b></span>${canPause?`<button type="button" id="recordPause">${recordPaused?"재개":"일시정지"}</button>`:""}<button type="button" id="recordCancel">취소</button><button type="button" id="recordStop" class="record-stop">완료</button>`;
+  const tick=()=>{const el=$("#recordTime");if(el)el.textContent=fmtDur(recordElapsedMs()/1000)};
+  clearInterval(recordTimer);recordTimer=setInterval(tick,250);tick();
   bar.querySelectorAll("button").forEach(b=>b.addEventListener("pointerdown",e=>e.preventDefault()));
+  const pauseBtn=$("#recordPause");
+  if(pauseBtn)pauseBtn.onclick=()=>{
+    if(!recorder)return;
+    try{
+      if(recordPaused&&recorder.state==="paused"){recorder.resume();recordSegmentStart=Date.now();recordPaused=false}
+      else if(!recordPaused&&recorder.state==="recording"){recorder.pause();recordBaseMs=recordElapsedMs();recordPaused=true}
+      else return;
+    }catch{toast("이 브라우저에서는 일시정지를 지원하지 않아요.");pauseBtn.remove();return}
+    renderRecordBar();
+  };
   $("#recordStop").onclick=()=>{if(recorder&&recorder.state!=="inactive")recorder.stop()};
-  $("#recordCancel").onclick=()=>{recordChunks=[];if(recorder&&recorder.state!=="inactive")recorder.stop()};
+  $("#recordCancel").onclick=()=>{
+    recordCancelled=true;recordChunks=[];
+    if(recorder&&recorder.state!=="inactive")recorder.stop();
+    else finishRecording();
+  };
   queueKbSync();
 }
 async function finishRecording(){
   clearInterval(recordTimer);
   const bar=$("#recordBar");if(bar){bar.classList.add("hidden");bar.innerHTML=""}
-  const chunks=recordChunks;recordChunks=[];
-  const duration=(Date.now()-recordStart)/1000;
+  const cancelled=recordCancelled;
+  const chunks=cancelled?[]:recordChunks;recordChunks=[];
+  const duration=recordElapsedMs()/1000;
   const mime=(recorder&&recorder.mimeType)||"audio/mp4";
-  recorder=null;
+  recorder=null;recordPaused=false;recordSegmentStart=0;recordBaseMs=0;recordCancelled=false;
   if(recordStream){recordStream.getTracks().forEach(t=>t.stop());recordStream=null}
   queueKbSync();
+  if(cancelled){toast("녹음을 취소했어요.");return}
   if(!chunks.length)return;
   const blob=new Blob(chunks,{type:mime});
   const ext=mime.includes("webm")?"webm":mime.includes("ogg")?"ogg":"m4a";
