@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v198";
+const APP_VERSION="v200";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -54,14 +54,15 @@ const ICONS={
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>'
 };
 
-/* v198: 기분 총 23종 — 걱정·안도·놀람·부끄러움·답답함·후회·그리움 추가.
+/* v199: 긍정 그룹 색을 차분한 초록으로 변경 (혜린 요청).
+   v198: 기분 총 23종 — 걱정·안도·놀람·부끄러움·답답함·후회·그리움 추가.
    v197: 기분 색을 감정 그룹별로 통일 — 색만 봐도 어떤 감정인지 알 수 있게.
-   긍정=따뜻한 노랑, 애매/차분=연보라 회색, 부정=붉은 주황, 우울/가라앉음=슬레이트 파랑.
+   긍정=차분한 초록, 애매/차분=연보라 회색, 부정=붉은 주황, 우울/가라앉음=슬레이트 파랑.
    v191 톤 다운 수준은 유지.
    v187: 기분(감정) 기록 — 설정에서 켠 경우에만 UI/표시/통계가 나타난다.
    표시는 "😊행복"처럼 이모지+이름을 붙인 알약. 한 글에 기분 여러 개, 원글에만. */
 const MOOD_GROUP_COLORS={
-  positive:{bg:"#f7ecd2",fg:"#85602c"}, /* 긍정: 행복·기쁨·즐거움·뿌듯·안도·감사·설렘 */
+  positive:{bg:"#e1efe0",fg:"#527a52"}, /* 긍정: 행복·기쁨·즐거움·뿌듯·안도·감사·설렘 */
   calm:{bg:"#e9e6f0",fg:"#655f78"},     /* 애매/차분: 평온·반성·놀람·부끄러움 */
   negative:{bg:"#f6e1da",fg:"#96503f"}, /* 부정: 화남·불안·걱정·피곤·힘듦·답답함 */
   low:{bg:"#dfe8f2",fg:"#4d637e"}       /* 우울/가라앉음: 슬픔·우울·외로움·무기력·후회·그리움 */
@@ -241,7 +242,7 @@ const extractTags=text=>[...new Set([...String(text).matchAll(/#([^\s#]+)/g)].ma
 const entryTagList=e=>e?[...new Set([...extractTags(e.text||""),...(e.tags||[])])]:[];
 /* 태그 칩: 같은 태그는 항상 같은 색(해시), 태그마다 차분한 다른 색 */
 /* v169: 겹치는 색 정리, 확실히 다른 12종. 기존 지정은 가장 가까운 색으로 매핑. */
-const TAG_PALETTE=[["#fde3e0","#b03a2e"],["#fdeeda","#b05e14"],["#fdf3c4","#8f7414"],["#e6f4d7","#5a7d1e"],["#dcf2e3","#2e7d4f"],["#d9f2ef","#0f766e"],["#dff0fb","#2b6ea6"],["#e0e7fb","#3b4fa0"],["#ece4fb","#6d4fa0"],["#fbe3f1","#a03a78"],["#e8e8ea","#5c5c62"],["#3a3a3e","#f2f2f4"]];
+const TAG_PALETTE=[["#f1c8c4","#9e3429"],["#f1d7ba","#9e5512"],["#ebdfa8","#816812"],["#d0e1b9","#51701b"],["#c0dfcb","#297047"],["#b9deda","#0e6a63"],["#c2dbed","#276395"],["#c6cfec","#354790"],["#d8ccec","#624790"],["#ecc8de","#90346c"],["#d2d2d4","#535358"],["#3a3a3e","#f2f2f4"]];
 const TAG_COLOR_NAMES=["빨강","주황","노랑","연두","초록","청록","하늘","파랑","보라","자홍","회색","검정"];
 function tagColorIndex(tag){const custom=settings().tagColors&&settings().tagColors[tag];if(Number.isInteger(custom)&&TAG_PALETTE[custom])return custom;let h=0;for(const c of String(tag))h=(h*31+c.codePointAt(0))>>>0;return h%TAG_PALETTE.length}
 function tagColor(tag){return TAG_PALETTE[tagColorIndex(tag)]}

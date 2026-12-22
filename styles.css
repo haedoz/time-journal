@@ -1691,3 +1691,10 @@ body.dark .mood-week-day i[style]{background:color-mix(in srgb,var(--tag-bg) 30%
 .mood-ratio-card{border-radius:22px;padding:8px 16px}
 .mood-ratio-card .stats-hrow{padding:4px 0}
 .mood-ratio-card .stats-htrack{height:7px;border-radius:999px;overflow:hidden}
+
+/* v200: 태그/기분 균형 — 태그 팔레트는 한 단계 진하게(app.js),
+   기분 알약 테두리는 살짝 옅게 해서 존재감을 맞춘다 */
+.mood-pill,.pending-mood,.mood-opt{border-color:color-mix(in srgb,var(--tag-fg) 62%,transparent)}
+.mood-opt.sel{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tag-fg) 62%,transparent)}
+body.dark .mood-pill,body.dark .pending-mood,body.dark .mood-opt{border-color:color-mix(in srgb,var(--tag-fg) 26%,#d8d4cc)}
+body.dark .mood-opt.sel{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tag-fg) 26%,#d8d4cc)}
