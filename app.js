@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v181";
+const APP_VERSION="v183";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -236,6 +236,60 @@ function openTagRenameSheet(){
       </button>`}).join("")}
     </div><p class="note" style="text-align:center;margin:12px 0 2px">이름을 바꾸면 모든 글에서 한꺼번에 바뀌어.</p>`:'<div class="empty">아직 태그가 없어.</div>'}`);
   body.querySelectorAll("[data-tag-rename-row]").forEach(b=>b.onclick=()=>openTagRenamePopup(b.dataset.tagRenameRow));
+}
+/* v183: 설정에서 태그 삭제 — 글은 그대로 두고 모든 글에서 그 태그만 제거.
+   본문 속 #태그 토큰과 tags 배열, 지정해 둔 색상까지 지운다. */
+function stripTagFromText(text,tag){
+  const escRe=t=>String(t).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  const re=new RegExp("#"+escRe(tag)+"(?=[\\s#]|$)","g");
+  if(!re.test(text))return null;
+  let s=text.replace(re,"\u0001");
+  /* 태그만 있던 줄은 줄째로 제거 */
+  s=s.split("\n").filter(line=>!/^[\s\u0001]*\u0001[\s\u0001]*$/.test(line)).join("\n");
+  /* 줄 맨 앞 태그는 뒤 공백까지, 중간 태그는 앞 공백까지 같이 제거 */
+  s=s.replace(/^\u0001[ \t]+/gm,"").replace(/[ \t]+\u0001(?=[ \t]|$)/gm,"").replace(/\u0001/g,"");
+  return s;
+}
+function deleteTag(tag){
+  let changed=0;
+  data.entries.forEach(e=>{
+    let touched=false;
+    if(typeof e.text==="string"){
+      const stripped=stripTagFromText(e.text,tag);
+      if(stripped!==null){e.text=stripped;touched=true}
+    }
+    if(Array.isArray(e.tags)&&e.tags.includes(tag)){e.tags=e.tags.filter(t=>t!==tag);touched=true}
+    if(touched){e.updatedAt=new Date().toISOString();changed++}
+  });
+  const tagColors={...(settings().tagColors||{})};
+  if(Object.prototype.hasOwnProperty.call(tagColors,tag)){delete tagColors[tag];settings().tagColors=tagColors}
+  if(typeof pendingTags!=="undefined"&&pendingTags.includes(tag)){pendingTags=pendingTags.filter(t=>t!==tag);if(typeof renderPendingTags==="function")renderPendingTags()}
+  markDirty();renderHome(false);refreshOpenPages();
+  if(!$("#settingsPage").classList.contains("hidden"))renderSettings(false);
+  return changed;
+}
+function openTagDeleteConfirm(tag,count){
+  const body=openSheet(`
+    <h2 class="confirm-msg">#${esc(tag)} 태그를 ${count}개 글에서 지울까? 글은 그대로 남아.</h2>
+    <div class="confirm-actions">
+      <button class="ghost-btn" id="tagDeleteNo" type="button">취소</button>
+      <button class="primary-btn danger-btn" id="tagDeleteYes" type="button">삭제</button>
+    </div>`,{center:true});
+  body.classList.add("confirm-sheet");
+  $("#tagDeleteNo",body).onclick=()=>openTagDeleteSheet();
+  $("#tagDeleteYes",body).onclick=()=>{const n=deleteTag(tag);toast(`#${tag} 태그를 ${n}개 글에서 지웠어.`);openTagDeleteSheet()};
+}
+function openTagDeleteSheet(){
+  const tags=allTagsWithCount();
+  const body=openSheet(`<h2>태그 삭제</h2>
+    ${tags.length?`<div class="group" style="padding:2px 17px">
+      ${tags.map(([t,n])=>{const[bg,fg]=tagColor(t);return`<button class="row" type="button" data-tag-delete-row="${esc(t)}" data-tag-delete-count="${n}">
+        <span class="tag-color-dot" style="background:${bg};color:${fg}">#</span>
+        <span class="grow" style="color:${fg};font-weight:400">#${esc(t)}<span class="sub">${n}개 글</span></span>
+        <span class="chev">›</span>
+      </button>`}).join("")}
+    </div><p class="note" style="text-align:center;margin:12px 0 2px">태그를 지워도 글은 그대로 남아.</p>`:'<div class="empty">아직 태그가 없어.</div>'}`);
+  body.querySelectorAll("[data-tag-delete-row]").forEach(b=>b.onclick=()=>openTagDeleteConfirm(b.dataset.tagDeleteRow,Number(b.dataset.tagDeleteCount)));
 }
 function tagChipHTML(tag,removable=false){const[bg,fg]=tagColor(tag);return `<span class="tag-pill" data-tag="${esc(tag)}" contenteditable="false" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(tag)}${removable?'<button type="button" class="tag-x" aria-label="태그 삭제">×</button>':""}</span>`}
 /* 본문 속 #태그를 칩으로 한 번만 표시 (아래 태그 줄 중복 제거) */
@@ -1047,48 +1101,77 @@ function findMediaById(id){
   for(const e of data.entries||[]){const m=(e.media||[]).find(x=>x.id===id);if(m)return m}
   return (typeof pendingMedia!=="undefined"?pendingMedia:[]).find(x=>x.id===id)||null;
 }
-const mediaRepairTried=new Set();
-/* 깨진 사진 복구: 동기화 레포에서 다시 받아 디코딩→JPEG 재인코딩해 저장.
-   레포 복사본이 없으면 기기 본문으로 같은 시도를 한다. */
+const mediaRepairTried=new Map(); /* id -> 마지막 시도 시각. 실패해도 영구히 포기하지 않고 간격을 두고 재시도한다. */
+function markBrokenImage(img){
+  if(!img||img.classList.contains("media-broken"))return;
+  img.alt="";img.classList.add("media-broken");
+  const cell=img.closest(".collage-cell");
+  if(cell&&!cell.querySelector(".media-broken-note")){
+    const note=document.createElement("div");note.className="media-broken-note";note.textContent="사진을 불러오지 못했어";cell.appendChild(note);return;
+  }
+  const stage=img.closest(".lightbox-stage");
+  if(stage&&!stage.querySelector(".lightbox-broken")){
+    const note=document.createElement("div");note.className="lightbox-broken";note.textContent="사진을 불러오지 못했어";stage.appendChild(note);
+  }
+}
+/* 깨진 사진 복구: 동기화 레포본과 기기 본문을 모두 후보로 시도한다.
+   실제 바이트 형식(sniff)이 jpeg/png/gif/webp면 원본을 그대로 다시 저장해
+   GIF 애니메이션·PNG 투명도를 죽이지 않는다. HEIC 등 그 외 형식만
+   디코딩이 될 때 JPEG로 재인코딩한다. 디코딩 자체가 안 되면 복구 불가. */
 async function repairMediaImage(m){
-  if(!m||m.type==="video"||m.type==="audio"||mediaRepairTried.has(m.id))return;
-  mediaRepairTried.add(m.id);
-  let blob=null;
+  if(!m||m.type==="video"||m.type==="audio")return;
+  const now=Date.now(),last=mediaRepairTried.get(m.id)||0;
+  if(now-last<20000)return;
+  mediaRepairTried.set(m.id,now);
+  const candidates=[];
   if(m.path&&typeof isConfigured==="function"&&isConfigured()){
     try{
       const res=await githubRequest(m.path);
       if(res&&(res.content||res.sha)){
         const bytes=res.content?b64ToBytes(res.content):await githubBlobBytes(res.sha);
-        blob=new Blob([bytes],{type:m.mime||"application/octet-stream"});
+        candidates.push(new Blob([bytes],{type:m.mime||"application/octet-stream"}));
       }
     }catch(err){console.warn(err)}
   }
-  if(!blob)blob=await mediaBlob(m).catch(()=>null);
-  if(!blob||!blob.size)return;
-  const sniffed=await sniffImageMime(blob);
-  try{
-    const bmp=await decodeImageBlob(blob);
-    const scale=Math.min(1,1400/Math.max(bmp.width,bmp.height));
-    const c=document.createElement("canvas");c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));
-    const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bmp,0,0,c.width,c.height);
-    if(bmp.close)bmp.close();
-    const jpeg=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));
-    if(!jpeg)return;
-    await storeMediaBody(m,jpeg);
-    m.mime="image/jpeg";m.name=String(m.name||"사진").replace(/\.[^.]+$/,"")+".jpg";
-    if(m.path){m.path="";markDirty()}else saveLocal();
-  }catch(err){
-    /* 디코딩 불가: mime만 잘못 적힌 경우를 위해 실제 형식으로 다시 저장해 본다 */
-    if(sniffed&&sniffed!==blob.type&&sniffed!=="image/heic"){
-      await storeMediaBody(m,new Blob([blob],{type:sniffed})).catch(()=>{});
-      m.mime=sniffed;saveLocal();
-    }else{console.warn("사진 복구 실패",m.name,err);return}
+  const local=await mediaBlob(m).catch(()=>null);
+  if(local&&local.size)candidates.push(local);
+  for(const blob of candidates){
+    if(!blob||!blob.size)continue;
+    const sniffed=await sniffImageMime(blob);
+    try{
+      const bmp=await decodeImageBlob(blob);
+      const safe=["image/jpeg","image/png","image/gif","image/webp"].includes(sniffed);
+      let out,changed=false;
+      if(safe){
+        out=sniffed===blob.type?blob:new Blob([blob],{type:sniffed});
+        changed=sniffed!==m.mime;
+        if(bmp.close)bmp.close();
+      }else{
+        const scale=Math.min(1,1400/Math.max(bmp.width,bmp.height));
+        const c=document.createElement("canvas");c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));
+        const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bmp,0,0,c.width,c.height);
+        if(bmp.close)bmp.close();
+        out=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));
+        if(!out)continue;
+        changed=true;
+      }
+      const mime=safe?sniffed:"image/jpeg";
+      const ext=mime==="image/jpeg"?"jpg":mime.split("/")[1];
+      if(!(await storeMediaBody(m,out)))continue;
+      if(changed){
+        m.mime=mime;m.name=String(m.name||"사진").replace(/\.[^.]+$/,"")+"."+ext;
+        if(m.path){m.path="";markDirty()}else saveLocal();
+      }
+      mediaRepairTried.delete(m.id);
+      if(!appLocked){renderHome(false);refreshOpenPages();if(typeof composeState!=="undefined"&&composeState)renderComposeMedia()}
+      return;
+    }catch(err){console.warn("사진 복구 후보 실패",m.name,err)}
   }
-  if(!appLocked){renderHome(false);refreshOpenPages();if(typeof composeState!=="undefined"&&composeState)renderComposeMedia()}
 }
 document.addEventListener("error",e=>{
   const img=e.target;
   if(img instanceof HTMLImageElement&&img.dataset.mediaId){
+    markBrokenImage(img);
     const m=findMediaById(img.dataset.mediaId);
     if(m)repairMediaImage(m);
   }
@@ -1474,9 +1557,15 @@ function fileToMedia(file){
        못 그리는 형식이 그대로 들어가면 깨진 사진(물음표)이 된다.
        디코딩으로 검증하고, 안전한 형식(jpeg/png/gif/webp)이 아니면 JPEG로 변환.
        디코딩 자체가 안 되면 저장하지 않고 실패로 알린다. */
-    decodeImageBlob(file).then(bmp=>{
-      const safe=["image/jpeg","image/png","image/gif","image/webp"].includes(file.type);
-      if(safe&&file.size<900000){const r=new FileReader();r.onload=()=>resolve({id:uid(),type:"image",mime:file.type,name:file.name,dataUrl:r.result});r.onerror=reject;r.readAsDataURL(file);return}
+    Promise.all([decodeImageBlob(file),sniffImageMime(file)]).then(([bmp,sniffed])=>{
+      /* 파일이 주장하는 형식이 아니라 실제 바이트로 판단한다.
+         GIF(움짤)는 크기와 무관하게 원본 그대로 저장해야 움직인다. */
+      const safe=["image/jpeg","image/png","image/gif","image/webp"].includes(sniffed);
+      if(safe&&(sniffed==="image/gif"||file.size<900000)){
+        const ext=sniffed==="image/jpeg"?"jpg":sniffed.split("/")[1];
+        const name=file.name.replace(/\.[^.]+$/,"")+"."+ext;
+        const r=new FileReader();r.onload=()=>resolve({id:uid(),type:"image",mime:sniffed,name,dataUrl:r.result});r.onerror=reject;r.readAsDataURL(file);return;
+      }
       const scale=Math.min(1,1400/Math.max(bmp.width,bmp.height));
       const c=document.createElement("canvas");c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));
       const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bmp,0,0,c.width,c.height);
@@ -2744,7 +2833,7 @@ function renderSearch(query="",show=true){
     selectedSearchTags=new Set([...selectedSearchTags].filter(t=>tagCount.has(t)));
     const tags=[...tagCount.entries()].sort((a,b)=>b[1]-a[1]).map(([t])=>t);
     const allOn=!selectedSearchTags.size;
-    /* v181: 연도 모아보기. 태그로 저장하지 않고 기록 날짜에서 연도를 뽑는다.
+    /* v182: 연도 모아보기. 태그로 저장하지 않고 기록 날짜에서 연도를 뽑는다.
        기록이 있는 연도만 자동으로 나오고, 검색어/태그 필터와 조합된다. */
     const years=[...new Set(data.entries.map(e=>new Date(e.createdAt).getFullYear()).filter(y=>Number.isFinite(y)))].sort((a,b)=>a-b);
     if(selectedSearchYear&&!years.includes(selectedSearchYear))selectedSearchYear=null;
@@ -3992,6 +4081,11 @@ function renderSettings(show=true){
         <span class="grow">태그 이름 수정<span class="sub">모든 글에서 한꺼번에 변경</span></span>
         <span class="chev">›</span>
       </button>
+      <button class="row" type="button" id="setTagDelete">
+        <span class="row-ic">${ICONS.tag}</span>
+        <span class="grow">태그 삭제<span class="sub">모든 글에서 태그만 제거</span></span>
+        <span class="chev">›</span>
+      </button>
     </div>
 
     <div class="group-label">라이트모드/다크모드</div>
@@ -4134,6 +4228,7 @@ function renderSettings(show=true){
   $("#setProfile",page).onclick=openProfileSheet;
   $("#setTagColors",page).onclick=openTagColorsSheet;
   $("#setTagRename",page).onclick=openTagRenameSheet;
+  $("#setTagDelete",page).onclick=openTagDeleteSheet;
   page.querySelectorAll("[data-dark]").forEach(b=>b.onclick=()=>updateSettings({dark:b.dataset.dark}));
   page.querySelectorAll("[data-design]").forEach(b=>b.onclick=()=>updateSettings({design:b.dataset.design}));
   $("#setReplyLine",page).onclick=()=>updateSettings({replyLine:!settings().replyLine});
