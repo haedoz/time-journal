@@ -1815,3 +1815,17 @@ body.dark #searchPage .tag-chip.tag-all,body.dark #searchPage .tag-chip.year-chi
 .compose-file svg{width:30px;height:30px;flex:none}
 .compose-file small{font-size:calc(11px * var(--font-scale,1));max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .compose-file .compose-file-size{color:var(--muted);font-size:calc(10.5px * var(--font-scale,1))}
+
+/* v216: 선택 체크를 왼쪽에서 글 오른쪽 끝으로 옮겼다. 왼쪽 여백을
+   만들던 padding을 없애 말풍선 왼쪽 위치가 밀리지 않고, 체크는
+   오른쪽 끝에 동그란 버튼으로 떠 있다. 선택된 글은 말풍선에
+   옅은 테두리가 생긴다. */
+.entry-row.selecting{padding-left:0;padding-right:36px}
+.entry-row.selecting .reply-line{display:block}
+.entry-row .check{left:auto;right:2px;top:50%;bottom:auto;transform:translateY(-50%);width:25px;height:25px;z-index:2;background:var(--card);border:1.5px solid color-mix(in srgb,var(--muted) 55%,transparent);color:var(--bg);font-size:calc(13px * var(--font-scale,1));font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.entry-row .check.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+body.dark .entry-row .check{background:var(--card);border-color:color-mix(in srgb,var(--muted) 60%,transparent)}
+body.dark .entry-row .check.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.entry-row.selected-entry .bubble{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent) 55%,transparent)}
+.home.design-timeline .entry-row.selecting{padding-left:calc(52px + var(--depth)*16px);padding-right:36px}
+.home.design-timeline .entry-row.selecting .check{left:auto;right:2px;top:50%}

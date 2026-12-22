@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v215";
+const APP_VERSION="v216";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1438,7 +1438,7 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hide
     timeInBody=true;
   }
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
-  return `<div class="entry-row ${selecting?"selecting":""}${d>0?" is-reply":""}" data-id="${e.id}" data-depth="${d}" style="--depth:${indent}">${line}${check}${body}${timeInBody?"":`<span class="time">${fmtTime(e.createdAt)}</span>`}</div>`;
+  return `<div class="entry-row ${selecting?"selecting":""}${selecting&&selected.has(e.id)?" selected-entry":""}${d>0?" is-reply":""}" data-id="${e.id}" data-depth="${d}" style="--depth:${indent}">${line}${check}${body}${timeInBody?"":`<span class="time">${fmtTime(e.createdAt)}</span>`}</div>`;
 }
 /* v214: 파일 카드 누르면 열기/다운로드. 본문이 아직 없으면
    IndexedDB/동기화 레포에서 받아온 뒤 연다. */
@@ -1662,14 +1662,14 @@ async function revealSecret(entry){
 function syncSelectChecks(){
   document.querySelectorAll(".entry-row[data-id]").forEach(row=>{
     row.classList.toggle("selecting",selecting);
+    row.classList.toggle("selected-entry",selecting&&selected.has(row.dataset.id));
     let check=row.querySelector(":scope > .check");
     if(selecting){
       if(!check){
         check=document.createElement("button");
         check.type="button";check.className="check";check.dataset.check=row.dataset.id;
         check.setAttribute("aria-label","글 선택");
-        const line=row.querySelector(":scope > .reply-line");
-        if(line)line.after(check);else row.prepend(check);
+        row.appendChild(check); /* v216: 체크는 오른쪽 끝에 둔다 */
       }
       const on=selected.has(row.dataset.id);
       check.classList.toggle("on",on);
@@ -1778,7 +1778,6 @@ function submitInput(){
      비운 입력창을 다시 채웠다. 저장 전에 받아쓰기를 종료하고
      늦은 결과를 버린다. */ 
   stopDictation();
-  dictationSuppressUntil=Date.now()+700; /* 저장 탭이 마이크로 새는 것 차단 */
   /* v154: 표시로만 둔 태그는 저장할 때 글 밑에 붙인다 */
   const addTags=pendingTags.filter(tag=>!extractTags(text).includes(tag));
   if(addTags.length)text=(text?text+"\n":"")+addTags.map(tag=>"#"+tag).join(" ");
@@ -2428,7 +2427,6 @@ function submitCompose(){
   const text=composeFullText();
   if(!text&&!composeState.media.length&&!composeState.moods.length)return;
   stopDictation();
-  dictationSuppressUntil=Date.now()+700;
   const createdAt=composeState.date.toISOString();
   if(composeState.editId){
     const e=entryById(composeState.editId);
@@ -2522,19 +2520,19 @@ function applyWheelValue(name,idx){
 let recognition=null;
 let dictationDiscard=null;
 let dictationFinish=null;
-/* v215: 받아쓰기가 끝난 직후의 탭 누수 차단. 홈에서는 전송 버튼과
-   마이크 버튼이 같은 자리에서 교체돼서, 저장 탭의 touchend/click이
-   새로 나타난 마이크 버튼으로 새어 음성인식이 다시 켜질 수 있었다
-   (취소는 저장 탭이 없어 안 생기고, 완료 후 저장할 때만 재발).
-   종료/저장 후 700ms 동안 마이크 시작을 막는다. */
-let dictationSuppressUntil=0;
+/* v216: 탭 누수 차단을 시간(700ms) 방식에서 탭 정체성 방식으로 바꿨다.
+   v215의 시간 차단은 완료 직후 일부러 마이크를 다시 눌러도 그 탭을
+   삼켜버렸고, 삼킨 탭의 뒤 click까지 lastTouchRun 가드에 막혀
+   "한 번 하고 나면 다시 안 되는" 것처럼 보였다. 이제는 마이크
+   버튼에서 시작된 터치(touchstart/pointerdown가 이 버튼에서 온 탭)만
+   실행하고, 저장 탭처럼 다른 버튼에서 시작돼 이 버튼으로 새어 온
+   touchend/click만 버린다. 의도적인 다음 탭은 즉시 허용된다. */
 /* 저장 등으로 받아쓰기를 끝낼 때: 늦게 오는 인식 결과를 버리고 종료.
    v208 취소와 달리 입력 내용을 되돌리지는 않는다(저장한 글이 기준). */
 function stopDictation(){
-  dictationSuppressUntil=Date.now()+700;
   if(dictationDiscard){dictationDiscard();return}
   if(recognition){
-    const r=recognition;recognition=null;
+    const r=recognition;recognition=null;dictationFinish=null;
     r.onresult=r.onerror=r.onend=null;
     try{r.abort()}catch{try{r.stop()}catch{}}
   }
@@ -2542,10 +2540,15 @@ function stopDictation(){
 function startDictation(target,btn,onDone){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){toast("이 브라우저는 음성 입력을 지원하지 않아요.");if(btn)btn.classList.add("off");return}
-  if(!recognition&&Date.now()<dictationSuppressUntil)return; /* 종료 직후 탭 누수 */
-  if(recognition){/* 듣는 중 마이크를 다시 누르면 완료와 같다 */
-    if(dictationFinish)dictationFinish();else{try{recognition.stop()}catch{}}
+  if(recognition&&dictationFinish){/* 듣는 중 마이크를 다시 누르면 완료와 같다 */
+    dictationFinish();
     return;
+  }
+  if(recognition){/* v216: 종료됐는데 남은 옛 인식 객체면 버리고 새로 시작한다.
+     전에는 이 경우 stop만 하고 돌아가서, 이후 탭이 영영 시작되지 않았다. */
+    const stale=recognition;recognition=null;
+    stale.onresult=stale.onerror=stale.onend=null;
+    try{stale.abort()}catch{}
   }
   const wasFocused=document.activeElement===target;
   const cur=target.isContentEditable?editorText(target):target.value;const base=cur?cur.replace(/\s+$/,"")+" ":"";
@@ -2568,15 +2571,14 @@ function startDictation(target,btn,onDone){
   const teardown=()=>{
     if(finished)return;finished=true;userEnded=true;cancelled=true;
     sessionSeq++;activeSession=0;
-    dictationSuppressUntil=Date.now()+700;
-    if(restartTimer){clearTimeout(restartTimer);restartTimer=null}
+      if(restartTimer){clearTimeout(restartTimer);restartTimer=null}
     const r=rec;rec=null;
     if(r){
       r.onresult=r.onerror=r.onend=null;
       try{r.abort()}catch{try{r.stop()}catch{}}
     }
     hideBar();if(btn)btn.classList.remove("listening");
-    if(recognition===r)recognition=null;
+    recognition=null; /* v216: 옛 세션 객체가 남아 다음 시작을 막지 않게 */
     if(dictationDiscard===discard)dictationDiscard=null;
     if(dictationFinish===finish)dictationFinish=null;
     if(!suppressFocus&&wasFocused&&document.activeElement!==target){try{target.focus({preventScroll:true})}catch{}}
@@ -2622,12 +2624,14 @@ function startDictation(target,btn,onDone){
     };
     rec.onerror=e=>{
       if(!alive())return;
-      if(e.error==="not-allowed"||e.error==="service-not-allowed"){
+      if(e.error==="not-allowed"){
         fatal=true;toast("마이크 권한을 허용해 주세요.");
       }else if(e.error==="audio-capture"){
         fatal=true;toast("마이크를 사용할 수 없어요.");
       }
-      /* no-speech/network 등은 onend에서 재시작으로 이어간다 */
+      /* service-not-allowed/aborted/no-speech/network 등은 종료 직후
+         재시작 때 일시적으로 올 수 있어 onend 재시작으로 이어간다.
+         결과 없이 계속 끊기면 아래 횟수 제한에서 멈추고 안내한다. */
     };
     rec.onend=()=>{
       if(!alive())return;
@@ -2660,16 +2664,31 @@ function startDictation(target,btn,onDone){
 function bindDictationButton(btn,target,onDone){
   if(!btn)return;
   let lastTouchRun=0;
-  btn.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse")e.preventDefault()});
+  const ownTouches=new Set(); /* 이 버튼에서 시작된 터치 id */
+  let ownPointerAt=0; /* 이 버튼에서 pointerdown이 온 시각 */
+  btn.addEventListener("touchstart",e=>{
+    for(const t of e.changedTouches)ownTouches.add(t.identifier);
+  },{passive:true});
+  btn.addEventListener("pointerdown",e=>{
+    ownPointerAt=Date.now();
+    if(e.pointerType==="mouse")e.preventDefault();
+  });
   btn.addEventListener("touchend",e=>{
     e.preventDefault();
+    /* 저장/완료 탭처럼 다른 곳에서 시작돼 새어 온 touchend는 버린다.
+       이 버튼에서 시작한 의도적인 탭은 종료 직후여도 바로 실행한다. */
+    let own=false;
+    for(const t of e.changedTouches){if(ownTouches.delete(t.identifier))own=true}
+    if(!own)return;
     lastTouchRun=Date.now();
-    if(Date.now()<dictationSuppressUntil)return; /* 종료/저장 탭 누수 */
     startDictation(target,btn,onDone);
   },{passive:false});
-  btn.onclick=()=>{
-    if(Date.now()-lastTouchRun<700)return;
-    if(Date.now()<dictationSuppressUntil)return;
+  btn.addEventListener("touchcancel",e=>{
+    for(const t of e.changedTouches)ownTouches.delete(t.identifier);
+  },{passive:true});
+  btn.onclick=e=>{
+    if(Date.now()-lastTouchRun<700)return; /* touchend 실행 뒤 click 중복 */
+    if(e.detail>0&&Date.now()-ownPointerAt>1000)return; /* 다른 버튼 탭 누수 */
     startDictation(target,btn,onDone);
   };
 }
