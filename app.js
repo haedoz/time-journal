@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v194";
+const APP_VERSION="v198";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -54,26 +54,43 @@ const ICONS={
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>'
 };
 
-/* v191: 기분 색 채도를 낮춰 태그 알약과 어우러지게 톤 다운 (구분은 유지).
+/* v198: 기분 총 23종 — 걱정·안도·놀람·부끄러움·답답함·후회·그리움 추가.
+   v197: 기분 색을 감정 그룹별로 통일 — 색만 봐도 어떤 감정인지 알 수 있게.
+   긍정=따뜻한 노랑, 애매/차분=연보라 회색, 부정=붉은 주황, 우울/가라앉음=슬레이트 파랑.
+   v191 톤 다운 수준은 유지.
    v187: 기분(감정) 기록 — 설정에서 켠 경우에만 UI/표시/통계가 나타난다.
    표시는 "😊행복"처럼 이모지+이름을 붙인 알약. 한 글에 기분 여러 개, 원글에만. */
+const MOOD_GROUP_COLORS={
+  positive:{bg:"#f7ecd2",fg:"#85602c"}, /* 긍정: 행복·기쁨·즐거움·뿌듯·안도·감사·설렘 */
+  calm:{bg:"#e9e6f0",fg:"#655f78"},     /* 애매/차분: 평온·반성·놀람·부끄러움 */
+  negative:{bg:"#f6e1da",fg:"#96503f"}, /* 부정: 화남·불안·걱정·피곤·힘듦·답답함 */
+  low:{bg:"#dfe8f2",fg:"#4d637e"}       /* 우울/가라앉음: 슬픔·우울·외로움·무기력·후회·그리움 */
+};
 const MOODS=[
-  {id:"happy",emoji:"🥰",label:"행복",bg:"#f7e7ee",fg:"#985271"},
-  {id:"joy",emoji:"😊",label:"기쁨",bg:"#f7eedb",fg:"#7f632f"},
-  {id:"fun",emoji:"😄",label:"즐거움",bg:"#e2f0e4",fg:"#3e6d4c"},
-  {id:"sad",emoji:"😢",label:"슬픔",bg:"#e3eaf4",fg:"#4f6684"},
-  {id:"angry",emoji:"😡",label:"화남",bg:"#f7e4e4",fg:"#985252"},
-  {id:"anxious",emoji:"😰",label:"불안",bg:"#ece7f4",fg:"#705f8e"},
-  {id:"depressed",emoji:"😔",label:"우울",bg:"#e4e7ed",fg:"#545d6d"},
-  {id:"tired",emoji:"😴",label:"피곤",bg:"#e7e4f0",fg:"#625d77"},
-  {id:"proud",emoji:"🤗",label:"뿌듯",bg:"#e3efeb",fg:"#31685a"},
-  {id:"struggling",emoji:"😫",label:"힘듦",bg:"#f3e8e0",fg:"#865e44"},
-  {id:"calm",emoji:"😌",label:"평온",bg:"#e4ede5",fg:"#516d5c"},
-  {id:"gratitude",emoji:"🙏",label:"감사",bg:"#f1ead8",fg:"#725c2c"},
-  {id:"flutter",emoji:"💗",label:"설렘",bg:"#fae5ed",fg:"#a75577"},
-  {id:"lonely",emoji:"🌙",label:"외로움",bg:"#e3e8ef",fg:"#5c687e"},
-  {id:"lethargic",emoji:"🫠",label:"무기력",bg:"#e8e7e9",fg:"#66636b"}
-];
+  {id:"happy",emoji:"🥰",label:"행복",group:"positive"},
+  {id:"joy",emoji:"😊",label:"기쁨",group:"positive"},
+  {id:"fun",emoji:"😄",label:"즐거움",group:"positive"},
+  {id:"sad",emoji:"😢",label:"슬픔",group:"low"},
+  {id:"angry",emoji:"😡",label:"화남",group:"negative"},
+  {id:"anxious",emoji:"😰",label:"불안",group:"negative"},
+  {id:"worried",emoji:"😟",label:"걱정",group:"negative"},
+  {id:"depressed",emoji:"😔",label:"우울",group:"low"},
+  {id:"tired",emoji:"😴",label:"피곤",group:"negative"},
+  {id:"proud",emoji:"🤗",label:"뿌듯",group:"positive"},
+  {id:"struggling",emoji:"😫",label:"힘듦",group:"negative"},
+  {id:"frustrated",emoji:"😤",label:"답답함",group:"negative"},
+  {id:"calm",emoji:"😌",label:"평온",group:"calm"},
+  {id:"relief",emoji:"😮‍💨",label:"안도",group:"positive"},
+  {id:"reflect",emoji:"🪞",label:"반성",group:"calm"},
+  {id:"surprised",emoji:"😲",label:"놀람",group:"calm"},
+  {id:"embarrassed",emoji:"🙈",label:"부끄러움",group:"calm"},
+  {id:"gratitude",emoji:"🙏",label:"감사",group:"positive"},
+  {id:"flutter",emoji:"💗",label:"설렘",group:"positive"},
+  {id:"lonely",emoji:"🌙",label:"외로움",group:"low"},
+  {id:"lethargic",emoji:"🫠",label:"무기력",group:"low"},
+  {id:"regret",emoji:"😞",label:"후회",group:"low"},
+  {id:"longing",emoji:"🥺",label:"그리움",group:"low"}
+].map(m=>({...m,...MOOD_GROUP_COLORS[m.group]}));
 const moodDef=id=>MOODS.find(m=>m.id===id)||null;
 /* v188: 옛 기분 값 처리 — 좋음→기쁨, 괜찮음→즐거움으로 옮기고,
    보통은 대응하는 새 기분이 없어 비운다. */
@@ -100,17 +117,48 @@ function moodStatsData(entries,period,nowDate){
   const now=nowDate||new Date();
   const counts={};MOODS.forEach(m=>counts[m.id]=0);
   const byDay={};const periodDays=new Set();let total=0;
+  /* v195 추가 통계: 요일별·시간대별 대표 기분(선택 기간 기준),
+     연속 기록과 최근 7일 흐름(기간과 무관하게 전체 기준). */
+  const weekdayCounts=Array.from({length:7},()=>({}));
+  const bandCounts=[{},{},{},{}]; /* 아침(5-11) 낮(11-17) 저녁(17-22) 밤(그 외) */
+  const allDays=new Set();
   (entries||[]).filter(e=>e&&!e.replyTo&&entryMoodIds(e).length).slice().sort(byCreatedAsc).forEach(e=>{
     const d=new Date(e.createdAt);
     if(Number.isNaN(d.getTime()))return;
     const ids=entryMoodIds(e);
     byDay[dateKey(d)]=ids[0]; /* 시간순이라 가장 최근 원글의 첫 기분이 남는다 */
+    allDays.add(dateKey(d));
     if(period==="today"&&dateKey(d)!==dateKey(now))return;
     if(period==="month"&&!(d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()))return;
-    ids.forEach(id=>{counts[id]++;total++});
+    const h=d.getHours();
+    const band=h>=5&&h<11?0:h>=11&&h<17?1:h>=17&&h<22?2:3;
+    ids.forEach(id=>{
+      counts[id]++;total++;
+      weekdayCounts[d.getDay()][id]=(weekdayCounts[d.getDay()][id]||0)+1;
+      bandCounts[band][id]=(bandCounts[band][id]||0)+1;
+    });
     periodDays.add(dateKey(d));
   });
-  return{counts,total,byDay,days:periodDays.size};
+  const topOf=obj=>{
+    let best=null;
+    MOODS.forEach(m=>{const n=obj[m.id]||0;if(n&&(!best||n>best.n))best={id:m.id,n}});
+    return best;
+  };
+  const weekday=weekdayCounts.map(topOf);
+  const bands=bandCounts.map(obj=>({...topOf(obj),total:Object.values(obj).reduce((a,b)=>a+b,0)}));
+  /* 연속 기록: 오늘 기록이 없으면 어제까지 이어진 연속으로 센다 */
+  let streak=0;
+  {
+    const cur=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    if(!allDays.has(dateKey(cur)))cur.setDate(cur.getDate()-1);
+    while(allDays.has(dateKey(cur))){streak++;cur.setDate(cur.getDate()-1)}
+  }
+  const recent7=[...Array(7)].map((_,i)=>{
+    const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(6-i));
+    const k=dateKey(d);
+    return{key:k,day:d.getDate(),weekday:d.getDay(),moodId:byDay[k]||null,isToday:i===6};
+  });
+  return{counts,total,byDay,days:periodDays.size,weekday,bands,streak,recent7,hasAny:allDays.size>0};
 }
 const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"light",theme:"mono",fontFamily:"default",customFont:null,customFonts:[],profileImage:"",tagColors:{},tagPaletteV2:false,moodEnabled:false,pinEnabled:false,pinHash:""};
 let data=loadData();
@@ -3075,7 +3123,7 @@ function renderSearch(query="",show=true){
   run(query);
   if(show)setTimeout(()=>input.focus(),60);
 }
-let statsPeriod="all",statsMetric="count",statsHeatYear=null,statsView="main",moodCalCursor=null,moodPeriod="all"; /* 감정 분석 기간은 통계 기간과 분리 */
+let statsPeriod="all",statsMetric="count",statsHeatYear=null,statsView="main",moodCalCursor=null,moodPeriod="today"; /* 감정 분석 기간은 통계 기간과 분리 */
 function renderStats(period=statsPeriod,show=true){
   statsPeriod=period;statsView="main";
   const page=show?showPage("statsPage"):$("#statsPage");
@@ -3348,7 +3396,7 @@ function renderMoodStats(show=true){
   if(!moodCalCursor)moodCalCursor=new Date(now.getFullYear(),now.getMonth(),1);
   if(moodPeriod!=="all")moodCalCursor=new Date(now.getFullYear(),now.getMonth(),1); /* 오늘/이번 달은 이번 달 달력 고정 */
   const cy=moodCalCursor.getFullYear(),cm=moodCalCursor.getMonth();
-  const {counts,total,byDay,days:moodDays}=moodStatsData(data.entries,moodPeriod,now);
+  const {counts,total,byDay,days:moodDays,weekday,bands,streak,recent7,hasAny}=moodStatsData(data.entries,moodPeriod,now);
   const topMood=MOODS.map((m,i)=>({m,n:counts[m.id],i})).sort((a,b)=>b.n-a.n||a.i-b.i)[0];
   const seg=[["today","오늘"],["month","이번 달"],["all","전체"]]
     .map(([v,label])=>`<button type="button" data-mood-period="${v}" class="${moodPeriod===v?"sel":""}">${label}</button>`).join("");
@@ -3373,6 +3421,29 @@ function renderMoodStats(show=true){
   const rowsHTML=total?rows.filter(r=>r.n>0).map(({m,n})=>`
     <div class="stats-hrow mood-hrow"><span class="stats-hlabel">${moodPillHTML(m.id)}</span><span class="stats-htrack"><i style="width:${Math.round(n/maxN*100)}%;background:${m.fg}"></i></span><b>${n} · ${Math.round(n/total*100)}%</b></div>`).join("")
     :'<div class="stats-empty mood-empty">아직 기분 기록이 없어.</div>';
+  /* 최근 7일 흐름 + 연속 기록 */
+  const recentHTML=hasAny?`
+    <div class="stats-section-head"><span>최근 7일</span>${streak?`<span class="mood-streak">${streak}일 연속 기록 중</span>`:""}</div>
+    <div class="stats-card mood-recent-card"><div class="mood-recent-row">${recent7.map(r=>{
+      const m=moodDef(r.moodId);
+      return `<span class="mood-recent-day${r.isToday?" today":""}"${m?` title="${r.key} · ${m.emoji}${m.label}"`:""}><small>${DAYS[r.weekday]}</small><i${m?` style="--tag-bg:${m.bg}"`:""}>${m?m.emoji:"·"}</i><small>${r.day}일</small></span>`;
+    }).join("")}</div></div>`:"";
+  /* 요일별·시간대별 패턴 (선택 기간 기준) */
+  const weekOrder=[...Array(7)].map((_,i)=>(weekStart+i)%7);
+  const patternHTML=total?`
+    <div class="stats-section-head"><span>패턴</span></div>
+    <div class="stats-card mood-pattern-card">
+      <div class="mood-pattern-label">요일별 대표 기분</div>
+      <div class="mood-week-row">${weekOrder.map(w=>{
+        const t=weekday[w];const m=t?moodDef(t.id):null;
+        return `<span class="mood-week-day"${m?` title="${DAYS[w]}요일 · ${m.emoji}${m.label} ${t.n}번"`:""}><small>${DAYS[w]}</small><i${m?` style="--tag-bg:${m.bg}"`:""}>${m?m.emoji:"·"}</i></span>`;
+      }).join("")}</div>
+      <div class="mood-pattern-label">시간대별 대표 기분</div>
+      <div class="mood-band-row">${[["아침","5–11시"],["낮","11–17시"],["저녁","17–22시"],["밤","22–5시"]].map(([label,sub],i)=>{
+        const t=bands[i];const m=t&&t.id?moodDef(t.id):null;
+        return `<span class="mood-band"${m?` title="${label} · ${m.emoji}${m.label} ${t.n}번"`:""}><small>${label}</small>${m?moodPillHTML(m.id):'<span class="mood-band-none">기록 없음</span>'}<small class="mood-band-sub">${m?`${t.total}번 기록`:sub}</small></span>`;
+      }).join("")}</div>
+    </div>`:"";
   page.innerHTML=`<div class="page-inner stats-inner mood-stats-inner">
     ${pageHead("감정 분석")}
     <div class="seg stats-seg">${seg}</div>
@@ -3381,6 +3452,7 @@ function renderMoodStats(show=true){
       <div class="mood-sum-item"><b>${moodDays.toLocaleString()}일</b><span>기록한 날</span></div>
       <div class="mood-sum-item mood-sum-top">${topMood&&topMood.n?moodPillHTML(topMood.m.id):"<b>-</b>"}<span>가장 많은 기분</span></div>
     </div>
+    ${recentHTML}
     <div class="stats-section-head"><span>${cy}년 ${cm+1}월</span>${calNav}</div>
     <div class="stats-card mood-cal-card">
       <div class="mood-cal-week">${weekNames.map(w=>`<span>${w}</span>`).join("")}</div>
@@ -3389,6 +3461,7 @@ function renderMoodStats(show=true){
     </div>
     <div class="stats-section-head"><span>감정 비율</span></div>
     <div class="stats-card stats-hcard mood-ratio-card">${rowsHTML}</div>
+    ${patternHTML}
   </div>`;
   bindBack(page,()=>renderSettings());
   page.querySelectorAll("[data-mood-period]").forEach(b=>b.onclick=()=>{
@@ -4452,7 +4525,7 @@ function renderSettings(show=true){
   </div>`;
   bindBack(page);
   $("#setStats",page).onclick=()=>renderStats();
-  {const moodStatsBtn=$("#setMoodStats",page);if(moodStatsBtn)moodStatsBtn.onclick=()=>renderMoodStats();}
+  {const moodStatsBtn=$("#setMoodStats",page);if(moodStatsBtn)moodStatsBtn.onclick=()=>{moodPeriod="today";moodCalCursor=null;renderMoodStats()};}
   $("#setTheme",page).onclick=openThemeSheet;
   $("#setProfile",page).onclick=openProfileSheet;
   $("#setTagColors",page).onclick=openTagColorsSheet;
