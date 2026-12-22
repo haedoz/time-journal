@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v238";
+const APP_VERSION="v240";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -67,6 +67,7 @@ const ICONS={
  expand:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 4H4v5M4 4l6 6M15 20h5v-5M20 20l-6-6"/></svg>',
  info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none"/></svg>',
  pie:'<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z" fill="currentColor"/><path d="M14 3.2A9 9 0 0 1 20.8 10H14z" fill="currentColor" opacity=".25"/></svg>',
+ palette:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.9 1.8-1.8 0-.8-.6-1.4-.6-2.2 0-.9.7-1.6 1.7-1.6H17a4.5 4.5 0 0 0 4.5-4.5C21.5 6.4 17.2 3 12 3z"/><circle cx="7.5" cy="10.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="11" cy="7.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="9" r="1.1" fill="currentColor" stroke="none"/></svg>',
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>'
 };
 
@@ -1955,7 +1956,7 @@ function renderAttachBar(){
     return `<div class="attach-thumb">${inner}${m.type==="video"?'<span class="attach-play">▶</span>':""}<button class="attach-del" data-del-attach="${i}" type="button" aria-label="첨부 삭제">✕</button></div>`;
   }).join("");
   bar.querySelectorAll("[data-del-attach]").forEach(b=>{
-    b.addEventListener("pointerdown",e=>{e.preventDefault();pendingMedia.splice(Number(b.dataset.delAttach),1);renderAttachBar();autoGrow()});
+    b.addEventListener("pointerdown",e=>{e.preventDefault();const m=pendingMedia[Number(b.dataset.delAttach)];if(!m)return;confirmSheet("이 첨부를 삭제할까요?",()=>{const i=pendingMedia.indexOf(m);if(i>=0)pendingMedia.splice(i,1);renderAttachBar();autoGrow()})});
   });
   queueKbSync();
 }
@@ -2518,8 +2519,8 @@ function renderComposeMedia(){
   box.querySelectorAll("[data-del-media]").forEach(b=>{
     b.addEventListener("pointerdown",e=>e.stopPropagation());
     b.onclick=()=>{
-      composeState.media.splice(Number(b.dataset.delMedia),1);
-      renderComposeMedia();updateComposeSend();
+      const m=composeState.media[Number(b.dataset.delMedia)];if(!m)return;
+      confirmSheet("이 첨부를 삭제할까요?",()=>{const i=composeState.media.indexOf(m);if(i>=0)composeState.media.splice(i,1);renderComposeMedia();updateComposeSend()});
     };
   });
   if(sortable)bindComposeMediaDrag(box);
@@ -2906,7 +2907,7 @@ function closeSheet(){
   wrap.classList.add("hidden");
   $("#sheetBody").innerHTML="";
 }
-function confirmSheet(message,onConfirm,{confirmText="삭제",danger=true}={}){
+function confirmSheet(message,onConfirm,{confirmText="삭제",danger=true,onCancel=null}={}){
   const body=openSheet(`
     <h2 class="confirm-msg">${esc(message)}</h2>
     <div class="confirm-actions">
@@ -2914,7 +2915,7 @@ function confirmSheet(message,onConfirm,{confirmText="삭제",danger=true}={}){
       <button class="primary-btn${danger?" danger-btn":""}" id="confirmYes" type="button">${esc(confirmText)}</button>
     </div>`,{center:true});
   body.classList.add("confirm-sheet");
-  $("#confirmNo",body).onclick=closeSheet;
+  $("#confirmNo",body).onclick=()=>{if(onCancel)onCancel();else closeSheet()};
   $("#confirmYes",body).onclick=()=>{closeSheet();onConfirm()};
 }
 function deleteEntry(id,silent=false){
@@ -3672,11 +3673,10 @@ function renderSearch(query="",show=true){
       searchShowAll=false;input.value=b.dataset.recent;saveRecentSearch(input.value);run(input.value);
     });
     body.querySelectorAll("[data-clear-recent]").forEach(b=>b.onclick=()=>{
-      store.set(accountRecentKey(currentAccount),"[]");run(input.value);
+      confirmSheet("최근 검색을 모두 삭제할까요?",()=>{store.set(accountRecentKey(currentAccount),"[]");run(input.value)});
     });
     body.querySelectorAll("[data-del-recent]").forEach(b=>b.onclick=()=>{
-      store.set(accountRecentKey(currentAccount),JSON.stringify(recentSearches().filter(x=>x!==b.dataset.delRecent)));
-      run(input.value);
+      confirmSheet("이 최근 검색을 삭제할까요?",()=>{store.set(accountRecentKey(currentAccount),JSON.stringify(recentSearches().filter(x=>x!==b.dataset.delRecent)));run(input.value)});
     });
     /* v170: 검색 결과 탭은 편집이 아니라 달력의 그 글 위치로 이동. 편집은 길게 누르기. */
     bindEntryRows(body,entry=>{
@@ -4718,7 +4718,7 @@ function driveStatusText(){
 function googleStatusText(){
   const p=googleConfig.profile;
   if(googleLoggedIn()&&p)return driveStatusText();
-  if(p)return silentLoginPending?"로그인 확인 중이에요…":"다시 연결이 필요해요 · 지금 동기화를 눌러 주세요";
+  if(p)return "다시 연결이 필요해요 · 지금 동기화를 눌러 주세요";
   return "";
 }
 function refreshSettingsIfIdle(){
@@ -4747,23 +4747,28 @@ function loadGoogleScript(){
   return googleScriptPromise;
 }
 async function googleLogin({silent=false}={}){
+  if(silent)return false; /* v239: 자동 팝업 금지 — 수동 버튼에서만 연다 */
   if(googleBusy)return false;
   googleBusy=true;
   try{
     await loadGoogleScript();
     const token=await new Promise((resolve,reject)=>{
+      let settled=false,timer=null;
+      const done=(fn,v)=>{if(settled)return;settled=true;clearTimeout(timer);fn(v)};
       const client=google.accounts.oauth2.initTokenClient({
         client_id:GOOGLE_CLIENT_ID,
         scope:GOOGLE_SCOPES,
-        hint:(googleConfig.profile&&googleConfig.profile.email)||undefined,
+        /* v239: 수동 로그인은 hint 없이 select_account로 깨끗하게 요청한다.
+           (기존 hint는 GIS 파라미터명이 아니고, prompt:"none" 팝업이
+           accounts.google.com 500으로 이어질 수 있어 자동 시도에서 뺐다) */
         callback:resp=>{
-          if(resp&&resp.access_token)resolve(resp);
-          else reject(new Error((resp&&resp.error)||"no token"));
+          if(resp&&resp.access_token)done(resolve,resp);
+          else done(reject,new Error((resp&&resp.error)||"no token"));
         },
-        error_callback:err=>reject(new Error((err&&err.type)||"oauth error"))
+        error_callback:err=>done(reject,new Error((err&&err.type)||"oauth error"))
       });
-      client.requestAccessToken({prompt:silent?"none":(googleConfig.profile?"":"consent")});
-      if(silent)setTimeout(()=>reject(new Error("silent timeout")),10000);
+      client.requestAccessToken({prompt:"select_account"});
+      timer=setTimeout(()=>done(reject,new Error("oauth timeout")),120000);
     });
     silentLoginFailed=false;
     googleAccessToken=token.access_token;
@@ -4813,16 +4818,15 @@ async function googleLogin({silent=false}={}){
    만료 문구가 뜨지 않게 한다. 실패했을 때만 짧게 안내하고,
    지금 동기화 버튼이 재로그인(조용히 → 안 되면 계정 선택)을 시도한다. */
 function maybeSilentGoogleLogin(force=false){
-  if(!googleConfig.profile||googleLoggedIn()||googleBusy||appLocked)return Promise.resolve(false);
-  if(!force&&Date.now()-silentLoginTriedAt<60000)return Promise.resolve(false);
-  if(force&&silentLoginFailed&&Date.now()-silentLoginTriedAt<15000)return Promise.resolve(false);
-  silentLoginTriedAt=Date.now();
-  silentLoginPending=true;silentLoginFailed=false;updateDriveStatusUI();
-  return googleLogin({silent:true}).then(ok=>{
-    silentLoginPending=false;silentLoginFailed=!ok;
-    updateDriveStatusUI();refreshSettingsIfIdle();
-    return ok;
-  }).catch(()=>{silentLoginPending=false;silentLoginFailed=true;updateDriveStatusUI();return false});
+  /* v239: GIS 토큰 흐름은 requestAccessToken이 항상 팝업을 연다.
+     prompt:"none" 자동 시도가 iPhone에서 accounts.google.com 500 화면으로
+     이어져 수동 로그인까지 막았으므로, 자동 팝업은 열지 않는다.
+     토큰 만료 시에는 상태 문구로 안내하고, 지금 동기화/로그인 버튼을
+     눌렀을 때만 select_account로 깨끗하게 다시 로그인한다. */
+  silentLoginPending=false;
+  if(googleConfig.profile&&!googleLoggedIn())silentLoginFailed=true;
+  updateDriveStatusUI();
+  return Promise.resolve(false);
 }
 function googleLogout(){
   saveLocal();
@@ -4877,9 +4881,11 @@ function openGoogleProfileSheet(){
   $("#profileAvatarBtn",body).onclick=changeImage;
   const reset=$("#profileReset",body);
   if(reset)reset.onclick=()=>{
-    persistName();closeSheet();
-    updateSettings({profileImage:"",profileImageMode:"default"});
-    toast("기본 이미지로 바꿨어요.");
+    persistName();
+    confirmSheet("프로필 이미지를 삭제할까요?",()=>{
+      updateSettings({profileImage:"",profileImageMode:"default"});
+      toast("기본 이미지로 바꿨어요.");
+    },{onCancel:()=>openGoogleProfileSheet()});
   };
   const save=()=>{
     persistName();closeSheet();refreshSettings();
@@ -5180,7 +5186,7 @@ function driveQuotaAcct(){
 function driveQuotaTexts(){
   const gp=googleConfig.profile;
   if(!gp)return{sub:"",val:""};
-  if(!googleLoggedIn())return{sub:silentLoginPending?"확인 중이에요":"다시 연결이 필요해요",val:"—"};
+  if(!googleLoggedIn())return{sub:"다시 연결이 필요해요",val:"—"};
   if(driveQuotaAccount!==driveQuotaAcct()||driveQuotaLoading)return{sub:"확인 중이에요",val:"—"};
   if(driveQuotaFailed||!driveQuota)return{sub:"확인하지 못했어요",val:"—"};
   const usage=Number(driveQuota.usage)||0;
@@ -5494,9 +5500,9 @@ ${googleAccountHTML}
     <div class="group-label">태그</div>
     <div class="group">
       <div class="tag-actions">
-        <button class="account-btn tag-action-btn" type="button" id="setTagColors">태그 색상</button>
-        <button class="account-btn tag-action-btn" type="button" id="setTagRename">태그 수정</button>
-        <button class="account-btn account-btn-danger tag-action-btn" type="button" id="setTagDelete">태그 삭제</button>
+        <button class="account-btn tag-action-btn" type="button" id="setTagColors">${ICONS.palette}<span>태그 색상</span></button>
+        <button class="account-btn tag-action-btn" type="button" id="setTagRename">${ICONS.edit}<span>태그 수정</span></button>
+        <button class="account-btn account-btn-danger tag-action-btn" type="button" id="setTagDelete">${ICONS.trash}<span>태그 삭제</span></button>
       </div>
     </div>
 
@@ -5758,7 +5764,7 @@ ${googleAccountHTML}
   {const b=$("#driveSyncNowBtn",page);if(b)b.onclick=async()=>{
     if(googleLoggedIn()){driveSyncNow({manual:true});return}
     b.disabled=true;
-    const ok=await maybeSilentGoogleLogin(true)||await googleLogin();
+    const ok=await googleLogin();
     refreshSettings();
     if(ok)driveSyncNow({manual:true});
   };}
