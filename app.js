@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v200";
+const APP_VERSION="v202";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -113,28 +113,48 @@ function moodPillHTML(id){
 const moodPillsHTML=ids=>normalizeMoodIds(ids).map(moodPillHTML).join("");
 /* 감정 분석 집계: 원글만, 기간(today/month/all) 필터. 한 글에 기분이
    여러 개면 각각 센다. 날짜 대표 기분은 그날 가장 최근 원글의 첫 번째 기분.
-   byDay는 달력 표시용으로 전체를 담고, days는 선택 기간 안의 기록한 날 수. */
+   byDay는 달력 표시용으로 전체를 담고, days는 선택 기간 안의 기록한 날 수.
+   v202: 기간별 화면 재구성용으로 오늘 시간순 목록, 그룹 비율,
+   월별 흐름, 최장 연속 기록을 함께 낸다. */
+const MOOD_GROUPS=[
+  {id:"positive",label:"긍정"},
+  {id:"calm",label:"애매·차분"},
+  {id:"negative",label:"부정"},
+  {id:"low",label:"우울·가라앉음"}
+].map(g=>({...g,...MOOD_GROUP_COLORS[g.id]}));
 function moodStatsData(entries,period,nowDate){
   const now=nowDate||new Date();
   const counts={};MOODS.forEach(m=>counts[m.id]=0);
-  const byDay={};const periodDays=new Set();let total=0;
+  const byDay={};const periodDays=new Set();let total=0,entryCount=0;
   /* v195 추가 통계: 요일별·시간대별 대표 기분(선택 기간 기준),
      연속 기록과 최근 7일 흐름(기간과 무관하게 전체 기준). */
   const weekdayCounts=Array.from({length:7},()=>({}));
   const bandCounts=[{},{},{},{}]; /* 아침(5-11) 낮(11-17) 저녁(17-22) 밤(그 외) */
   const allDays=new Set();
+  const todayList=[]; /* 오늘 화면: 시간순 기분 목록 */
+  const groupCounts={positive:0,calm:0,negative:0,low:0};
+  const monthMap=new Map(); /* 전체 화면: 월별 흐름 (전체 기준) */
   (entries||[]).filter(e=>e&&!e.replyTo&&entryMoodIds(e).length).slice().sort(byCreatedAsc).forEach(e=>{
     const d=new Date(e.createdAt);
     if(Number.isNaN(d.getTime()))return;
     const ids=entryMoodIds(e);
     byDay[dateKey(d)]=ids[0]; /* 시간순이라 가장 최근 원글의 첫 기분이 남는다 */
     allDays.add(dateKey(d));
+    if(dateKey(d)===dateKey(now))todayList.push({time:fmtTime(d),ids:[...ids]});
+    { /* 월별 흐름은 기간과 무관하게 전체를 쌓는다 */
+      const mk=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+      if(!monthMap.has(mk))monthMap.set(mk,{key:mk,year:d.getFullYear(),month:d.getMonth()+1,total:0,counts:{},groups:{positive:0,calm:0,negative:0,low:0}});
+      const mo=monthMap.get(mk);
+      ids.forEach(id=>{mo.total++;mo.counts[id]=(mo.counts[id]||0)+1;mo.groups[moodDef(id).group]++});
+    }
     if(period==="today"&&dateKey(d)!==dateKey(now))return;
     if(period==="month"&&!(d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()))return;
+    entryCount++;
     const h=d.getHours();
     const band=h>=5&&h<11?0:h>=11&&h<17?1:h>=17&&h<22?2:3;
     ids.forEach(id=>{
       counts[id]++;total++;
+      groupCounts[moodDef(id).group]++;
       weekdayCounts[d.getDay()][id]=(weekdayCounts[d.getDay()][id]||0)+1;
       bandCounts[band][id]=(bandCounts[band][id]||0)+1;
     });
@@ -159,7 +179,22 @@ function moodStatsData(entries,period,nowDate){
     const k=dateKey(d);
     return{key:k,day:d.getDate(),weekday:d.getDay(),moodId:byDay[k]||null,isToday:i===6};
   });
-  return{counts,total,byDay,days:periodDays.size,weekday,bands,streak,recent7,hasAny:allDays.size>0};
+  /* 최장 연속 기록 (전체 기준) */
+  let longestStreak=0;
+  {
+    const sorted=[...allDays].sort();
+    let run=0,prev=null;
+    sorted.forEach(k=>{
+      const [y,m,dd]=k.split("-").map(Number);
+      const cur=new Date(y,m-1,dd);
+      run=prev&&Math.round((cur-prev)/864e5)===1?run+1:1;
+      if(run>longestStreak)longestStreak=run;
+      prev=cur;
+    });
+  }
+  const months=[...monthMap.values()].sort((a,b)=>a.key<b.key?-1:1)
+    .map(mo=>({...mo,topId:(topOf(mo.counts)||{}).id||null}));
+  return{counts,total,entryCount,byDay,days:periodDays.size,weekday,bands,streak,longestStreak,recent7,todayList,groupCounts,months,hasAny:allDays.size>0};
 }
 const defaultSettings={design:"chat",designResetV11:false,replyLine:true,sortAsc:true,writeMode:"inline",fontSize:14,language:"device",weekStart:0,dark:"light",theme:"mono",fontFamily:"default",customFont:null,customFonts:[],profileImage:"",tagColors:{},tagPaletteV2:false,moodEnabled:false,pinEnabled:false,pinHash:""};
 let data=loadData();
@@ -242,7 +277,7 @@ const extractTags=text=>[...new Set([...String(text).matchAll(/#([^\s#]+)/g)].ma
 const entryTagList=e=>e?[...new Set([...extractTags(e.text||""),...(e.tags||[])])]:[];
 /* 태그 칩: 같은 태그는 항상 같은 색(해시), 태그마다 차분한 다른 색 */
 /* v169: 겹치는 색 정리, 확실히 다른 12종. 기존 지정은 가장 가까운 색으로 매핑. */
-const TAG_PALETTE=[["#f1c8c4","#9e3429"],["#f1d7ba","#9e5512"],["#ebdfa8","#816812"],["#d0e1b9","#51701b"],["#c0dfcb","#297047"],["#b9deda","#0e6a63"],["#c2dbed","#276395"],["#c6cfec","#354790"],["#d8ccec","#624790"],["#ecc8de","#90346c"],["#d2d2d4","#535358"],["#3a3a3e","#f2f2f4"]];
+const TAG_PALETTE=[["#f1c8c4","#9e3429"],["#f1d7ba","#9e5512"],["#ebdfa8","#816812"],["#d0e1b9","#51701b"],["#c0dfcb","#297047"],["#b9deda","#0e6a63"],["#c2dbed","#276395"],["#c6cfec","#354790"],["#d8ccec","#624790"],["#ecc8de","#90346c"],["#d2d2d4","#535358"],["#3a3a3e","#2b2b30"]];
 const TAG_COLOR_NAMES=["빨강","주황","노랑","연두","초록","청록","하늘","파랑","보라","자홍","회색","검정"];
 function tagColorIndex(tag){const custom=settings().tagColors&&settings().tagColors[tag];if(Number.isInteger(custom)&&TAG_PALETTE[custom])return custom;let h=0;for(const c of String(tag))h=(h*31+c.codePointAt(0))>>>0;return h%TAG_PALETTE.length}
 function tagColor(tag){return TAG_PALETTE[tagColorIndex(tag)]}
@@ -261,7 +296,7 @@ function openTagColorSheet(tag,{backToList=false}={}){
   const body=openSheet(`<h2>#${esc(tag)} 색상</h2>
     <div class="tag-color-grid">
       ${TAG_PALETTE.map(([bg,fg],i)=>`<button class="tag-color-opt${i===current?" sel":""}" type="button" data-tag-color="${i}" aria-label="${TAG_COLOR_NAMES[i]}">
-        <span class="tag-color-swatch" style="background:${bg};color:${fg}">#</span>
+        <span class="tag-color-swatch" style="--tag-bg:${bg};--tag-fg:${fg}">#</span>
         <span>${TAG_COLOR_NAMES[i]}</span>
         ${i===current?'<span class="tag-color-check">✓</span>':""}
       </button>`).join("")}
@@ -277,7 +312,7 @@ function openTagColorsSheet(){
   const body=openSheet(`<h2>태그 색상</h2>
     ${tags.length?`<div class="group" style="padding:2px 17px">
       ${tags.map(([t,n])=>{const[bg,fg]=tagColor(t);const custom=settings().tagColors&&Object.prototype.hasOwnProperty.call(settings().tagColors,t);return`<button class="row" type="button" data-tag-color-row="${esc(t)}">
-        <span class="tag-color-dot" style="background:${bg};color:${fg}">#</span>
+        <span class="tag-color-dot" style="--tag-bg:${bg};--tag-fg:${fg}">#</span>
         <span class="grow" style="color:${fg};font-weight:400">#${esc(t)}<span class="sub">${n}개${custom?" · 지정한 색":""}</span></span>
         <span class="chev">›</span>
       </button>`}).join("")}
@@ -337,7 +372,7 @@ function openTagRenameSheet(){
   const body=openSheet(`<h2>태그 이름 수정</h2>
     ${tags.length?`<div class="group" style="padding:2px 17px">
       ${tags.map(([t,n])=>{const[bg,fg]=tagColor(t);return`<button class="row" type="button" data-tag-rename-row="${esc(t)}">
-        <span class="tag-color-dot" style="background:${bg};color:${fg}">#</span>
+        <span class="tag-color-dot" style="--tag-bg:${bg};--tag-fg:${fg}">#</span>
         <span class="grow" style="color:${fg};font-weight:400">#${esc(t)}<span class="sub">${n}개 글</span></span>
         <span class="chev">›</span>
       </button>`}).join("")}
@@ -391,7 +426,7 @@ function openTagDeleteSheet(){
   const body=openSheet(`<h2>태그 삭제</h2>
     ${tags.length?`<div class="group" style="padding:2px 17px">
       ${tags.map(([t,n])=>{const[bg,fg]=tagColor(t);return`<button class="row" type="button" data-tag-delete-row="${esc(t)}" data-tag-delete-count="${n}">
-        <span class="tag-color-dot" style="background:${bg};color:${fg}">#</span>
+        <span class="tag-color-dot" style="--tag-bg:${bg};--tag-fg:${fg}">#</span>
         <span class="grow" style="color:${fg};font-weight:400">#${esc(t)}<span class="sub">${n}개 글</span></span>
         <span class="chev">›</span>
       </button>`}).join("")}
@@ -3124,7 +3159,7 @@ function renderSearch(query="",show=true){
   run(query);
   if(show)setTimeout(()=>input.focus(),60);
 }
-let statsPeriod="all",statsMetric="count",statsHeatYear=null,statsView="main",moodCalCursor=null,moodPeriod="today"; /* 감정 분석 기간은 통계 기간과 분리 */
+let statsPeriod="all",statsMetric="count",statsHeatYear=null,statsView="main",moodPeriod="today"; /* 감정 분석 기간은 통계 기간과 분리 */
 function renderStats(period=statsPeriod,show=true){
   statsPeriod=period;statsView="main";
   const page=show?showPage("statsPage"):$("#statsPage");
@@ -3386,80 +3421,129 @@ function renderStats(period=statsPeriod,show=true){
 
 
 /* v187: 감정 분석 — 기분 기능을 켠 경우에만 설정 통계 아래 항목에서 들어온다.
-   달력: 날짜마다 대표 기분(그날 가장 최근 원글) 아이콘, 전체 기간에서만 월 이동.
-   분석: 기간(오늘/이번 달/전체, 통계 기간과 분리된 moodPeriod)별 감정 개수·비율. */
+   v202: 기간별 구성 재설계 (혜린 지적: 오늘에 달력은 안 맞고,
+   전체는 전체 통계에 맞는 구성이어야 한다).
+   - 오늘: 달력 없이 오늘 기분을 시간순으로 + 비율 + 시간대별.
+   - 이번 달: 이번 달 달력 + 최근 7일 + 비율 + 패턴.
+   - 전체: 달력 대신 전체 요약·그룹 비율·월별 흐름·비율·패턴.
+   기간은 통계 기간과 분리된 moodPeriod. */
 function renderMoodStats(show=true){
   if(!moodEnabled()){renderSettings(show);return}
   statsView="mood";
   const page=show?showPage("statsPage"):$("#statsPage");
   const scrollTop=show?0:page.scrollTop;
   const now=new Date();
-  if(!moodCalCursor)moodCalCursor=new Date(now.getFullYear(),now.getMonth(),1);
-  if(moodPeriod!=="all")moodCalCursor=new Date(now.getFullYear(),now.getMonth(),1); /* 오늘/이번 달은 이번 달 달력 고정 */
-  const cy=moodCalCursor.getFullYear(),cm=moodCalCursor.getMonth();
-  const {counts,total,byDay,days:moodDays,weekday,bands,streak,recent7,hasAny}=moodStatsData(data.entries,moodPeriod,now);
+  const cy=now.getFullYear(),cm=now.getMonth();
+  const {counts,total,entryCount,byDay,days:moodDays,weekday,bands,streak,longestStreak,recent7,todayList,groupCounts,months,hasAny}=moodStatsData(data.entries,moodPeriod,now);
   const topMood=MOODS.map((m,i)=>({m,n:counts[m.id],i})).sort((a,b)=>b.n-a.n||a.i-b.i)[0];
   const seg=[["today","오늘"],["month","이번 달"],["all","전체"]]
     .map(([v,label])=>`<button type="button" data-mood-period="${v}" class="${moodPeriod===v?"sel":""}">${label}</button>`).join("");
-  /* 달력 */
   const weekStart=settings().weekStart;
-  const first=new Date(cy,cm,1),startOffset=(first.getDay()-weekStart+7)%7;
-  const daysInMonth=new Date(cy,cm+1,0).getDate();
-  const weekNames=[...Array(7)].map((_,i)=>DAYS[(weekStart+i)%7]);
   const todayKey=dateKey(now);
-  let cells="";
-  for(let i=0;i<startOffset;i++)cells+=`<span class="mood-cal-cell dim"></span>`;
-  for(let d=1;d<=daysInMonth;d++){
-    const k=`${cy}-${pad(cm+1)}-${pad(d)}`;
-    const m=moodDef(byDay[k]);
-    cells+=`<span class="mood-cal-cell${k===todayKey?" today":""}${k>todayKey?" future":""}"${m?` title="${k} · ${m.emoji}${m.label}" style="--tag-bg:${m.bg}"`:""}><small>${d}</small>${m?`<b>${m.emoji}</b>`:""}</span>`;
+  /* 요약 카드: 전체는 4개(총 기록·기록한 날·가장 많은 기분·최장 연속),
+     오늘은 기록한 글 수, 이번 달은 기록한 날 수로 가운데 항목이 바뀐다. */
+  const summaryHTML=moodPeriod==="all"?`
+    <div class="stats-card mood-summary mood-summary-all">
+      <div class="mood-sum-item"><b>${total.toLocaleString()}</b><span>총 기분 기록</span></div>
+      <div class="mood-sum-item"><b>${moodDays.toLocaleString()}일</b><span>기록한 날</span></div>
+      <div class="mood-sum-item mood-sum-top">${topMood&&topMood.n?moodPillHTML(topMood.m.id):"<b>-</b>"}<span>가장 많은 기분</span></div>
+      <div class="mood-sum-item"><b>${longestStreak.toLocaleString()}일</b><span>최장 연속 기록</span></div>
+    </div>`:`
+    <div class="stats-card mood-summary">
+      <div class="mood-sum-item"><b>${total.toLocaleString()}</b><span>기분 기록</span></div>
+      <div class="mood-sum-item"><b>${moodPeriod==="today"?entryCount.toLocaleString():moodDays.toLocaleString()}${moodPeriod==="today"?"개":"일"}</b><span>${moodPeriod==="today"?"기분 남긴 글":"기록한 날"}</span></div>
+      <div class="mood-sum-item mood-sum-top">${topMood&&topMood.n?moodPillHTML(topMood.m.id):"<b>-</b>"}<span>가장 많은 기분</span></div>
+    </div>`;
+  /* 오늘: 시간순 기분 목록 (달력 없음) */
+  const todayHTML=moodPeriod!=="today"?"":`
+    <div class="stats-section-head"><span>오늘의 기분</span></div>
+    <div class="stats-card mood-today-card">${todayList.length?todayList.map(t=>`
+      <div class="mood-today-row"><span class="mood-today-time">${t.time}</span><span class="mood-today-pills">${moodPillsHTML(t.ids)}</span></div>`).join("")
+      :'<div class="stats-empty mood-empty">오늘은 아직 기분 기록이 없어.</div>'}</div>`;
+  /* 최근 7일 흐름 + 연속 기록 (이번 달 화면에만) */
+  const recentHTML=moodPeriod!=="month"||!hasAny?"":`
+    <div class="stats-section-head"><span>최근 7일</span>${streak?`<span class="mood-streak">${streak}일 연속 기록 중</span>`:""}</div>
+    <div class="stats-card mood-recent-card"><div class="mood-recent-row">${recent7.map(r=>{
+      const m=moodDef(r.moodId);
+      return `<span class="mood-recent-day${r.isToday?" today":""}"${m?` title="${r.key} · ${m.emoji}${m.label}"`:""}><small>${DAYS[r.weekday]}</small><i${m?` style="--tag-bg:${m.bg}"`:""}>${m?m.emoji:"·"}</i><small>${r.day}일</small></span>`;
+    }).join("")}</div></div>`;
+  /* 이번 달 달력 (이번 달 화면에만) */
+  let calHTML="";
+  if(moodPeriod==="month"){
+    const first=new Date(cy,cm,1),startOffset=(first.getDay()-weekStart+7)%7;
+    const daysInMonth=new Date(cy,cm+1,0).getDate();
+    const weekNames=[...Array(7)].map((_,i)=>DAYS[(weekStart+i)%7]);
+    let cells="";
+    for(let i=0;i<startOffset;i++)cells+=`<span class="mood-cal-cell dim"></span>`;
+    for(let d=1;d<=daysInMonth;d++){
+      const k=`${cy}-${pad(cm+1)}-${pad(d)}`;
+      const m=moodDef(byDay[k]);
+      cells+=`<span class="mood-cal-cell${k===todayKey?" today":""}${k>todayKey?" future":""}"${m?` title="${k} · ${m.emoji}${m.label}" style="--tag-bg:${m.bg}"`:""}><small>${d}</small>${m?`<b>${m.emoji}</b>`:""}</span>`;
+    }
+    calHTML=`
+    <div class="stats-section-head"><span>${cy}년 ${cm+1}월</span></div>
+    <div class="stats-card mood-cal-card">
+      <div class="mood-cal-week">${weekNames.map(w=>`<span>${w}</span>`).join("")}</div>
+      <div class="mood-cal-grid">${cells}</div>
+      <p class="note mood-cal-note">그날 가장 최근에 쓴 글의 첫 번째 기분이야.</p>
+    </div>`;
   }
-  const isCurMonth=cy===now.getFullYear()&&cm===now.getMonth();
-  const calNav=moodPeriod!=="all"?"":`<span class="heat-year"><button type="button" data-mood-month="-1" aria-label="이전 달">‹</button><button type="button" data-mood-month="1" ${isCurMonth?"disabled":""} aria-label="다음 달">›</button></span>`;
+  /* 전체: 그룹 비율 (긍정/애매·차분/부정/우울·가라앉음) */
+  const groupHTML=moodPeriod!=="all"||!total?"":`
+    <div class="stats-section-head"><span>그룹 비율</span></div>
+    <div class="stats-card mood-group-card">
+      <div class="mood-group-bar">${MOOD_GROUPS.filter(g=>groupCounts[g.id]>0).map(g=>`<i style="width:${groupCounts[g.id]/total*100}%;background:${g.fg}" title="${g.label} ${groupCounts[g.id]} · ${Math.round(groupCounts[g.id]/total*100)}%"></i>`).join("")}</div>
+      <div class="mood-group-legend">${MOOD_GROUPS.map(g=>`
+        <span class="mood-group-item${groupCounts[g.id]?"":" dim"}"><i style="background:${g.fg}"></i>${g.label}<b>${groupCounts[g.id]} · ${Math.round(groupCounts[g.id]/total*100)}%</b></span>`).join("")}
+      </div>
+    </div>`;
+  /* 전체: 월별 흐름 (달마다 그룹 비율 막대 + 대표 기분). 한 달뿐이면 숨긴다. */
+  const monthsHTML=moodPeriod!=="all"||months.length<2?"":`
+    <div class="stats-section-head"><span>월별 흐름</span></div>
+    <div class="stats-card mood-months-card">${months.map(mo=>{
+      const top=moodDef(mo.topId);
+      return `
+      <div class="mood-month-row">
+        <span class="mood-month-label">${mo.year===cy?`${mo.month}월`:`${mo.year}년 ${mo.month}월`}</span>
+        <span class="mood-group-bar mood-month-bar">${MOOD_GROUPS.filter(g=>mo.groups[g.id]>0).map(g=>`<i style="width:${mo.groups[g.id]/mo.total*100}%;background:${g.fg}" title="${g.label} ${mo.groups[g.id]}"></i>`).join("")}</span>
+        <span class="mood-month-top" title="대표 기분">${top?top.emoji:""}</span>
+        <b class="mood-month-n">${mo.total}</b>
+      </div>`;
+    }).join("")}
+      <p class="note mood-cal-note">막대는 긍정·애매·부정·우울 그룹 비율, 오른쪽은 그달 대표 기분이야.</p>
+    </div>`;
   /* 감정별 개수/비율 */
   const rows=MOODS.map((m,i)=>({m,n:counts[m.id],i})).sort((a,b)=>b.n-a.n||a.i-b.i);
   const maxN=Math.max(1,...rows.map(r=>r.n));
   const rowsHTML=total?rows.filter(r=>r.n>0).map(({m,n})=>`
     <div class="stats-hrow mood-hrow"><span class="stats-hlabel">${moodPillHTML(m.id)}</span><span class="stats-htrack"><i style="width:${Math.round(n/maxN*100)}%;background:${m.fg}"></i></span><b>${n} · ${Math.round(n/total*100)}%</b></div>`).join("")
     :'<div class="stats-empty mood-empty">아직 기분 기록이 없어.</div>';
-  /* 최근 7일 흐름 + 연속 기록 */
-  const recentHTML=hasAny?`
-    <div class="stats-section-head"><span>최근 7일</span>${streak?`<span class="mood-streak">${streak}일 연속 기록 중</span>`:""}</div>
-    <div class="stats-card mood-recent-card"><div class="mood-recent-row">${recent7.map(r=>{
-      const m=moodDef(r.moodId);
-      return `<span class="mood-recent-day${r.isToday?" today":""}"${m?` title="${r.key} · ${m.emoji}${m.label}"`:""}><small>${DAYS[r.weekday]}</small><i${m?` style="--tag-bg:${m.bg}"`:""}>${m?m.emoji:"·"}</i><small>${r.day}일</small></span>`;
-    }).join("")}</div></div>`:"";
-  /* 요일별·시간대별 패턴 (선택 기간 기준) */
+  /* 패턴: 오늘은 시간대별만, 이번 달/전체는 요일별+시간대별 (선택 기간 기준) */
   const weekOrder=[...Array(7)].map((_,i)=>(weekStart+i)%7);
-  const patternHTML=total?`
-    <div class="stats-section-head"><span>패턴</span></div>
-    <div class="stats-card mood-pattern-card">
-      <div class="mood-pattern-label">요일별 대표 기분</div>
-      <div class="mood-week-row">${weekOrder.map(w=>{
-        const t=weekday[w];const m=t?moodDef(t.id):null;
-        return `<span class="mood-week-day"${m?` title="${DAYS[w]}요일 · ${m.emoji}${m.label} ${t.n}번"`:""}><small>${DAYS[w]}</small><i${m?` style="--tag-bg:${m.bg}"`:""}>${m?m.emoji:"·"}</i></span>`;
-      }).join("")}</div>
+  const bandHTML=`
       <div class="mood-pattern-label">시간대별 대표 기분</div>
       <div class="mood-band-row">${[["아침","5–11시"],["낮","11–17시"],["저녁","17–22시"],["밤","22–5시"]].map(([label,sub],i)=>{
         const t=bands[i];const m=t&&t.id?moodDef(t.id):null;
         return `<span class="mood-band"${m?` title="${label} · ${m.emoji}${m.label} ${t.n}번"`:""}><small>${label}</small>${m?moodPillHTML(m.id):'<span class="mood-band-none">기록 없음</span>'}<small class="mood-band-sub">${m?`${t.total}번 기록`:sub}</small></span>`;
-      }).join("")}</div>
-    </div>`:"";
+      }).join("")}</div>`;
+  const patternHTML=!total?"":`
+    <div class="stats-section-head"><span>패턴</span></div>
+    <div class="stats-card mood-pattern-card">${moodPeriod==="today"?"":`
+      <div class="mood-pattern-label">요일별 대표 기분</div>
+      <div class="mood-week-row">${weekOrder.map(w=>{
+        const t=weekday[w];const m=t?moodDef(t.id):null;
+        return `<span class="mood-week-day"${m?` title="${DAYS[w]}요일 · ${m.emoji}${m.label} ${t.n}번"`:""}><small>${DAYS[w]}</small><i${m?` style="--tag-bg:${m.bg}"`:""}>${m?m.emoji:"·"}</i></span>`;
+      }).join("")}</div>`}${bandHTML}
+    </div>`;
   page.innerHTML=`<div class="page-inner stats-inner mood-stats-inner">
     ${pageHead("감정 분석")}
     <div class="seg stats-seg">${seg}</div>
-    <div class="stats-card mood-summary">
-      <div class="mood-sum-item"><b>${total.toLocaleString()}</b><span>기분 기록</span></div>
-      <div class="mood-sum-item"><b>${moodDays.toLocaleString()}일</b><span>기록한 날</span></div>
-      <div class="mood-sum-item mood-sum-top">${topMood&&topMood.n?moodPillHTML(topMood.m.id):"<b>-</b>"}<span>가장 많은 기분</span></div>
-    </div>
+    ${summaryHTML}
+    ${todayHTML}
     ${recentHTML}
-    <div class="stats-section-head"><span>${cy}년 ${cm+1}월</span>${calNav}</div>
-    <div class="stats-card mood-cal-card">
-      <div class="mood-cal-week">${weekNames.map(w=>`<span>${w}</span>`).join("")}</div>
-      <div class="mood-cal-grid">${cells}</div>
-      <p class="note mood-cal-note">그날 가장 최근에 쓴 글의 첫 번째 기분이야.</p>
-    </div>
+    ${calHTML}
+    ${groupHTML}
+    ${monthsHTML}
     <div class="stats-section-head"><span>감정 비율</span></div>
     <div class="stats-card stats-hcard mood-ratio-card">${rowsHTML}</div>
     ${patternHTML}
@@ -3469,12 +3553,9 @@ function renderMoodStats(show=true){
     moodPeriod=b.dataset.moodPeriod;
     renderMoodStats(false);
   });
-  page.querySelectorAll("[data-mood-month]").forEach(b=>b.onclick=()=>{
-    moodCalCursor=new Date(cy,cm+Number(b.dataset.moodMonth),1);
-    renderMoodStats(false);
-  });
   if(!show)page.scrollTop=scrollTop;
 }
+
 
 /* Face ID / Touch ID (WebAuthn 패스키, 플랫폼 인증기)
    자격증명 ID와 사용 여부는 이 기기 localStorage에만 저장한다.
@@ -4526,7 +4607,7 @@ function renderSettings(show=true){
   </div>`;
   bindBack(page);
   $("#setStats",page).onclick=()=>renderStats();
-  {const moodStatsBtn=$("#setMoodStats",page);if(moodStatsBtn)moodStatsBtn.onclick=()=>{moodPeriod="today";moodCalCursor=null;renderMoodStats()};}
+  {const moodStatsBtn=$("#setMoodStats",page);if(moodStatsBtn)moodStatsBtn.onclick=()=>{moodPeriod="today";renderMoodStats()};}
   $("#setTheme",page).onclick=openThemeSheet;
   $("#setProfile",page).onclick=openProfileSheet;
   $("#setTagColors",page).onclick=openTagColorsSheet;
