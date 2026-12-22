@@ -1848,3 +1848,34 @@ body.selecting-mode #composer,body.selecting-mode #fab{display:none}
 body.selecting-mode #home{padding-bottom:92px}
 body.selecting-mode .page-inner{padding-bottom:104px}
 .select-bar{bottom:calc(env(safe-area-inset-bottom) + 14px)}
+
+/* v220: 선택 표시를 직관적인 동그란 체크박스로. 오른쪽 세로
+   가운데에 24px로 또렷하게 두고, 빈 동그라미/채워진 동그라미로
+   선택 여부를 한눈에 구분한다. */
+.entry-row.selecting{padding-right:38px}
+.home.design-timeline .entry-row.selecting{padding-right:38px}
+.entry-row .check{left:auto;right:6px;top:50%;bottom:auto;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;background:var(--card);border:2px solid color-mix(in srgb,var(--muted) 75%,transparent);color:transparent;font-size:calc(13px * var(--font-scale,1));font-weight:800;box-shadow:none}
+.entry-row .check.on{background:var(--accent);border-color:var(--accent);color:#fff}
+body.dark .entry-row .check{background:var(--card);border-color:color-mix(in srgb,var(--muted) 80%,transparent)}
+body.dark .entry-row .check.on{background:var(--accent);border-color:var(--accent);color:#202327}
+.home.design-timeline .entry-row.selecting .check{right:6px;top:50%}
+
+/* v221: 잠긴 일기 카드 + 잠금/해제 애니메이션 + 메뉴 구분선.
+   거대한 자물쇠 금지 — 말풍선 크기에 작은 아이콘 동그라미. */
+.locked-bubble{display:flex;align-items:center;gap:9px;color:var(--ink);padding:8px 13px 8px 9px;cursor:pointer}
+.locked-ico{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 12%,var(--pill));color:color-mix(in srgb,var(--accent) 72%,var(--muted))}
+.locked-ico svg{width:15px;height:15px;display:block}
+.locked-text{display:flex;flex-direction:column;line-height:1.25}
+.locked-text b{font-size:calc(13.5px * var(--font-scale,1));font-weight:600}
+.locked-text small{font-size:calc(11px * var(--font-scale,1));color:var(--muted)}
+.entry-row.anim-lock .bubble{animation:lockIn .38s ease}
+.entry-row.anim-lock .locked-ico{animation:lockPop .38s ease}
+.entry-row.anim-unlock .bubble,.entry-row.anim-unlock .entry-stack{animation:unlockIn .35s ease}
+@keyframes lockIn{0%{opacity:.35;transform:scale(.97)}55%{transform:scale(1.015)}100%{opacity:1;transform:scale(1)}}
+@keyframes lockPop{0%{transform:scale(.6)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes unlockIn{0%{opacity:0;transform:translateY(4px) scale(.985)}100%{opacity:1;transform:none}}
+.ctx-sep{height:1px;margin:5px 12px;background:color-mix(in srgb,var(--line) 80%,transparent)}
+@media (prefers-reduced-motion:reduce){
+  .entry-row.anim-lock .bubble,.entry-row.anim-lock .locked-ico,
+  .entry-row.anim-unlock .bubble,.entry-row.anim-unlock .entry-stack{animation:none}
+}

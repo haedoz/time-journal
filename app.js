@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v219";
+const APP_VERSION="v221";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1443,7 +1443,7 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hide
   const hideTags=!!e.replyTo||d>0; /* v184: 답글은 목록에서 태그 표시 숨김(데이터 유지) */
   const moods=(moodEnabled()&&!hideTags&&!e.secret)?entryMoodIds(e):[]; /* 기분은 원글에만, 기능 켠 경우에만 */
   const moodHTML=moodPillsHTML(moods);
-  const quote=parent&&!hideQuote?`<div class="reply-quote">${ICONS.reply}<span class="reply-quote-text">${esc(parent.secret?"비밀 일기":(parent.text||"사진").slice(0,80))}</span></div>`:"";
+  const quote=parent&&!hideQuote?`<div class="reply-quote">${ICONS.reply}<span class="reply-quote-text">${esc(parent.secret?"잠긴 일기":(parent.text||"사진").slice(0,80))}</span></div>`:"";
   const line=parent&&settings().replyLine&&(lineAbove||prevId===parent.id)?`<div class="reply-line" aria-hidden="true"></div>`:"";
   const visualMedia=(e.media||[]).filter(m=>m.type!=="audio"&&m.type!=="file");
   /* v214: 파일 첨부 카드 (이름·크기, 누르면 열기/다운로드) */
@@ -1457,7 +1457,7 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hide
     return `<div class="audio-player"><button type="button" class="audio-play" aria-label="음성 재생"><span class="audio-play-ico"></span></button><span class="audio-wave">${bars}</span><span class="audio-dur">${fmtDur(m.duration)}</span><audio preload="metadata" src="${src}"></audio></div>`;
   }).join("");
   let body;
-  if(e.secret)body=`<div class="bubble secret-bubble">${ICONS.lock}<span>비밀 일기 · 눌러서 보기</span></div>`;
+  if(e.secret)body=`<div class="bubble secret-bubble locked-bubble"><span class="locked-ico">${ICONS.lock}</span><span class="locked-text"><b>잠긴 일기</b><small>눌러서 열기</small></span></div>`;
   else if(visualMedia.length&&!e.text)body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}${moodHTML?`<span class="bubble-tag-row only">${moodHTML}</span>`:""}${audioHTML}${fileHTML}</div>`;
   else if(!e.text&&(audioHTML||fileHTML))body=`<div class="entry-stack">${quote}${audioHTML}${fileHTML}${moodHTML?`<span class="bubble-tag-row only">${moodHTML}</span>`:""}</div>`;
   else if(audioHTML||fileHTML)body=`<div class="entry-stack"><div class="bubble">${quote}${richTextHTML(e.text,false,hideTags,moods)}</div>${audioHTML}${fileHTML}</div>`;
@@ -1682,11 +1682,29 @@ function bindEntryRows(root,onTap=null){
     });
   });
 }
+/* v221: 잠긴 글은 입력해 둔 PIN으로만 열린다. PIN이 없으면 설정 안내. */
+async function ensureUnlocked(entry){
+  if(!entry.secret||entry._revealed)return true;
+  if(!settings().pinHash){toast("설정에서 암호 잠금을 먼저 켜 주세요.");return false}
+  return askPin("비밀번호를 입력해 주세요");
+}
+function animateEntry(id,kind){
+  document.querySelectorAll(`.entry-row[data-id="${id}"]`).forEach(row=>{
+    row.classList.remove("anim-lock","anim-unlock");
+    void row.offsetWidth;
+    row.classList.add(kind==="lock"?"anim-lock":"anim-unlock");
+    setTimeout(()=>row.classList.remove("anim-lock","anim-unlock"),650);
+  });
+}
 async function revealSecret(entry){
-  if(settings().pinEnabled&&settings().pinHash){const ok=await askPin("비밀번호를 입력해 주세요");if(!ok)return}
+  if(!(await ensureUnlocked(entry)))return;
   entry._revealed=true;
-  const row=document.querySelector(`.entry-row[data-id="${entry.id}"]`);
-  if(row){const tmp={...entry,secret:false};row.outerHTML=entryHTML(tmp,{lineAbove:!!row.querySelector(".reply-line"),depth:+row.dataset.depth||0});bindEntryRows($("#home"))}
+  document.querySelectorAll(`.entry-row[data-id="${entry.id}"]`).forEach(row=>{
+    const tmp={...entry,secret:false};
+    row.outerHTML=entryHTML(tmp,{lineAbove:!!row.querySelector(".reply-line"),depth:+row.dataset.depth||0});
+  });
+  bindEntryRows(document.body);
+  animateEntry(entry.id,"unlock");
 }
 /* v214: 여러 글 선택 삭제. 길게 누르기 메뉴 "선택"으로 들어가고,
    홈·달력·검색 어디서든 체크 표시가 그 자리에서 갱신된다
@@ -1723,13 +1741,14 @@ function renderSelectBar(){
   const visible=selectVisibleIds();
   const allOn=visible.length>0&&visible.every(id=>selected.has(id));
   const bar=document.createElement("div");bar.className="select-bar";
-  bar.innerHTML=`<span class="sel-count">${selected.size}개 선택</span><button type="button" id="selAll">${allOn?"전체 해제":"전체 선택"}</button><button type="button" id="selCancel">취소</button><button type="button" id="selDelete" class="del">삭제</button>`;
+  bar.innerHTML=`<span class="sel-count">${selected.size}개 선택</span><button type="button" id="selAll">${allOn?"전체 해제":"전체 선택"}</button><button type="button" id="selShare">공유</button><button type="button" id="selCancel">취소</button><button type="button" id="selDelete" class="del">삭제</button>`;
   document.body.appendChild(bar);
   $("#selAll").onclick=()=>{
     if(allOn)visible.forEach(id=>selected.delete(id));
     else visible.forEach(id=>selected.add(id));
     syncSelectChecks();renderSelectBar();
   };
+  $("#selShare").onclick=shareSelected;
   $("#selCancel").onclick=exitSelect;
   $("#selDelete").onclick=()=>{
     if(!selected.size)return toast("삭제할 일기를 선택해 주세요.");
@@ -1740,6 +1759,34 @@ function renderSelectBar(){
       toast("삭제했어요.");
     });
   };
+}
+/* v221: 선택한 글들을 날짜/시간 순서로 묶어 텍스트 공유.
+   잠긴 글은 제외하고 제외 개수를 안내한다. */
+async function shareSelected(){
+  if(!selected.size)return toast("공유할 일기를 선택해 주세요.");
+  const entries=[...selected].map(entryById).filter(Boolean)
+    .sort((a,b)=>new Date(a.createdAt)-new Date(b.createdAt));
+  const locked=entries.filter(e=>e.secret).length;
+  const open=entries.filter(e=>!e.secret);
+  if(!open.length)return toast("잠긴 일기는 공유할 수 없어요.");
+  const text=open.map(e=>{
+    const body=(e.text||"").trim()||((e.media||[]).length?"(첨부 파일)":"");
+    return `[${fmtDayLabel(dateKey(e.createdAt)).replace("오늘 · ","").replace("어제 · ","")} ${fmtTime(e.createdAt)}]\n${body}`;
+  }).join("\n\n");
+  const note=locked?`잠긴 일기 ${locked}개는 제외했어요.`:"";
+  if(navigator.share){
+    try{
+      await navigator.share({text});
+      if(note)toast(note);
+      return;
+    }catch(err){
+      if(err&&err.name==="AbortError")return;
+    }
+  }
+  try{
+    await navigator.clipboard.writeText(text);
+    toast(note?`공유를 지원하지 않아 글을 복사했어요. ${note}`:"공유를 지원하지 않아 글을 복사했어요.");
+  }catch{toast("공유에 실패했어요.")}
 }
 function exitSelect(){selecting=false;selected.clear();syncSelectChecks();renderSelectBar()}
 
@@ -1799,7 +1846,7 @@ function renderReplyBar(){
   const first=replyTo.media&&replyTo.media[0];
   const thumbSrc=first?(first.type==="video"?first.poster:mediaSrc(first)):"";
   const thumb=thumbSrc?`<img class="reply-bar-thumb" src="${thumbSrc}" alt="">`:"";
-  const preview=replyTo.secret?"비밀 일기":(replyTo.text||"사진");
+  const preview=replyTo.secret?"잠긴 일기":(replyTo.text||"사진");
   bar.classList.remove("hidden");queueKbSync();
   bar.innerHTML=`${thumb}<span class="reply-bar-text"><span class="reply-bar-label">답글 다는 중</span><span class="reply-bar-preview">${esc(preview.slice(0,80))}</span></span><button id="replyCancel" class="reply-bar-x" type="button" aria-label="답글 취소">✕</button>`;
   $("#replyCancel").onclick=()=>{replyTo=null;renderReplyBar();autoGrow()};
@@ -2207,7 +2254,7 @@ function openCompose(opts={}){
       </div>
       <div class="compose-pop hidden" id="composePop"></div>
       <div class="compose-body">
-        ${replyTo?`<div class="reply-quote compose-reply"><span class="compose-reply-label">답글 다는 중</span>${esc((replyTo.secret?"비밀 일기":(replyTo.text||"사진")).slice(0,80))}</div>`:""}
+        ${replyTo?`<div class="reply-quote compose-reply"><span class="compose-reply-label">답글 다는 중</span>${esc((replyTo.secret?"잠긴 일기":(replyTo.text||"사진")).slice(0,80))}</div>`:""}
         <div id="composeInput" contenteditable="true" role="textbox" aria-multiline="true"></div>
         <div id="composeMedia" class="compose-media"></div>
         <div class="compose-tag-mood-row" id="composeTagMoodRow">
@@ -2758,12 +2805,14 @@ function deleteEntry(id,silent=false){
 const CTX_ICONS={
   copy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" transform="translate(2 2)"/></svg>',
   image:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 18 5-5 3.5 3.5L16 13l4 4"/></svg>',
-  select:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/><path d="m9 15 9.5-9.5a2.1 2.1 0 0 1 3 3L12 18l-4 1z" transform="translate(-1.5 -1.5)"/></svg>'
+  select:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></svg>',
+  share:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L8 8m4-4 4 4"/><path d="M5 13v6a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6"/></svg>',
+  unlock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 7.9-.9"/></svg>'
 };
 function closeContextMenu(){const el=document.getElementById("ctxMenu");if(el)el.remove()}
 async function copyEntryText(e){
   const text=e.secret?"":(e.text||"");
-  if(!text){toast(e.secret?"비밀 일기는 복사할 수 없어요.":"복사할 글이 없어요.");return}
+  if(!text){toast(e.secret?"잠긴 일기는 복사할 수 없어요.":"복사할 글이 없어요.");return}
   try{
     await navigator.clipboard.writeText(text);
     toast("복사했어요.");
@@ -2776,6 +2825,44 @@ async function copyEntryText(e){
     toast(ok?"복사했어요.":"복사에 실패했어요.");
   }
 }
+/* v221: 공유 — Web Share API로 글 텍스트, 가능하면 첨부 파일까지.
+   지원하지 않으면 복사 폴백. 잠긴 글은 공유할 수 없다. */
+async function shareEntry(e){
+  if(e.secret){toast("잠긴 일기는 공유할 수 없어요.");return}
+  const text=(e.text||"").trim();
+  const fallback=async()=>{
+    if(!text){toast("공유할 글이 없어요.");return}
+    try{await navigator.clipboard.writeText(text);toast("공유를 지원하지 않아 글을 복사했어요.")}
+    catch{toast("공유에 실패했어요.")}
+  };
+  if(!navigator.share){await fallback();return}
+  /* 첨부 파일 준비: 본문이 있는 미디어만 File로 변환 */
+  let files=[];
+  try{
+    for(const m of (e.media||[])){
+      let src=mediaSrc(m);
+      if(!src)src=await hydrateMedia(m).catch(()=>"");
+      if(!src)continue;
+      const blob=await (await fetch(src)).blob();
+      const name=m.name||`moment-${m.id}.${mediaExt(m)}`;
+      files.push(new File([blob],name,{type:m.mime||blob.type||"application/octet-stream"}));
+    }
+  }catch{files=[]}
+  try{
+    if(files.length&&navigator.canShare&&navigator.canShare({files})){
+      await navigator.share(text?{text,files}:{files});
+    }else if(text){
+      await navigator.share({text});
+    }else if(files.length){
+      await navigator.share({files});
+    }else{
+      toast("공유할 내용이 없어요.");
+    }
+  }catch(err){
+    if(err&&err.name==="AbortError")return; /* 사용자가 취소 */
+    await fallback();
+  }
+}
 function openContextMenu(id,anchor){
   const e=entryById(id);if(!e)return;
   window.getSelection()?.removeAllRanges();
@@ -2784,11 +2871,12 @@ function openContextMenu(id,anchor){
   wrap.className="ctx-backdrop";wrap.id="ctxMenu";
   wrap.innerHTML=`<div class="ctx-card" role="menu">
     <button type="button" data-act="reply">${ICONS.reply}<span>답글 달기</span></button>
-    <button type="button" data-act="copy">${CTX_ICONS.copy}<span>복사</span></button>
     <button type="button" data-act="edit">${ICONS.edit}<span>편집</span></button>
-    <button type="button" data-act="image">${CTX_ICONS.image}<span>이미지로</span></button>
-    <button type="button" data-act="secret">${ICONS.lock}<span>${e.secret?"비밀 해제":"비밀로 하기"}</span></button>
+    <button type="button" data-act="copy">${CTX_ICONS.copy}<span>복사</span></button>
+    <button type="button" data-act="share">${CTX_ICONS.share}<span>공유</span></button>
+    <button type="button" data-act="secret">${e.secret?CTX_ICONS.unlock:ICONS.lock}<span>${e.secret?"잠금 해제":"잠그기"}</span></button>
     <button type="button" data-act="select">${CTX_ICONS.select}<span>선택</span></button>
+    <div class="ctx-sep" aria-hidden="true"></div>
     <button type="button" data-act="delete" class="danger">${ICONS.trash}<span>삭제</span></button>
   </div>`;
   document.body.appendChild(wrap);
@@ -2803,7 +2891,7 @@ function openContextMenu(id,anchor){
   }
   // 시트와 같은 이유로 click에서만 닫아 뒤 요소로 클릭이 새지 않게 한다.
   wrap.addEventListener("click",ev=>{if(ev.target===wrap)closeContextMenu()});
-  wrap.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{
+  wrap.querySelectorAll("[data-act]").forEach(b=>b.onclick=async()=>{
     const act=b.dataset.act;
     closeContextMenu();
     if(act==="reply"){
@@ -2818,17 +2906,28 @@ function openContextMenu(id,anchor){
       }
     }else if(act==="copy"){
       copyEntryText(e);
+    }else if(act==="share"){
+      shareEntry(e);
     }else if(act==="edit"){
+      if(!(await ensureUnlocked(e)))return;
       closePages();
       editingId=null;
       openCompose({entry:e});
-    }else if(act==="image"){
-      exportEntryImage(e);
-    }else if(act==="secret"){
-      e.secret=!e.secret;delete e._revealed;
-      e.updatedAt=new Date().toISOString();
-      markDirty();renderHome(false);refreshOpenPages();
-      toast(e.secret?"비밀로 했어요.":"비밀을 풀었어요.");
+        }else if(act==="secret"){
+      if(e.secret){
+        if(!(await ensureUnlocked(e)))return;
+        e.secret=false;delete e._revealed;
+        e.updatedAt=new Date().toISOString();
+        markDirty();renderHome(false);refreshOpenPages();
+        animateEntry(e.id,"unlock");
+        toast("잠금을 풀었어요.");
+      }else{
+        e.secret=true;delete e._revealed;
+        e.updatedAt=new Date().toISOString();
+        markDirty();renderHome(false);refreshOpenPages();
+        animateEntry(e.id,"lock");
+        toast("잠갔어요.");
+      }
     }else if(act==="select"){
       selecting=true;selected=new Set([id]);
       syncSelectChecks();renderSelectBar();
@@ -2877,7 +2976,7 @@ async function exportEntryImage(e){
     const meas=document.createElement("canvas").getContext("2d");
     meas.font=`${fontSize}px ${fontStack()}`;
     const textW=W-pad*2-bubblePad*2;
-    const bodyText=e.secret?"비밀 일기":(e.text||"");
+    const bodyText=e.secret?"잠긴 일기":(e.text||"");
     const lines=bodyText?wrapCanvasText(meas,bodyText,textW):[];
     const tagLine=e.tags&&e.tags.length?e.tags.map(t=>"#"+t).join(" "):"";
     let img=null,imgH=0;
@@ -3593,7 +3692,7 @@ function renderStats(period=statsPeriod,show=true){
     </button>
     <button class="memorable-row" type="button" data-stat-date="${dateKey(longestEntry.createdAt)}">
       <span class="memorable-icon">${docIcon}</span>
-      <span class="memorable-text"><small>가장 긴 일기</small><b>${fullDate(dateKey(longestEntry.createdAt))} · ${(longestEntry.text||"").length.toLocaleString()}자</b><span class="memorable-preview">${esc(longestEntry.secret?"비밀 일기":((longestEntry.text||"").trim()||"사진·동영상 기록"))}</span></span>
+      <span class="memorable-text"><small>가장 긴 일기</small><b>${fullDate(dateKey(longestEntry.createdAt))} · ${(longestEntry.text||"").length.toLocaleString()}자</b><span class="memorable-preview">${esc(longestEntry.secret?"잠긴 일기":((longestEntry.text||"").trim()||"사진·동영상 기록"))}</span></span>
       <span class="stats-chev">›</span>
     </button>`:'<div class="stats-empty">아직 이 기간의 기록이 없어요.</div>';
 
@@ -4114,9 +4213,15 @@ async function askPin(title="비밀번호를 입력해 주세요"){
   const pin=await pinEntry(title,{cancelable:true,bio:true});
   if(pin===null)return false;
   const ok=pin===BIO_OK||await verifyPin(pin);
+  if(!ok){
+    shakeLock();
+    await new Promise(r=>setTimeout(r,380));
+    hideLock();
+    toast("비밀번호가 달라요.");
+    return false;
+  }
   hideLock();
-  if(!ok)toast("비밀번호가 달라요.");
-  return ok;
+  return true;
 }
 async function createPin(){
   const p1=await pinEntry("새 비밀번호를 입력해 주세요",{cancelable:true});
