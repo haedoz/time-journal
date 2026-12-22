@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v247";
+const APP_VERSION="v248";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -5753,6 +5753,7 @@ ${googleAccountHTML}
       <input class="text-input" id="syncToken" type="password" placeholder="github_pat_…" value="${esc(config.token)}" autocomplete="off">
       <button class="primary-btn" id="syncSave" type="button">저장하고 동기화</button>
       <button class="ghost-btn" id="syncNowBtn" type="button">지금 동기화</button>
+      ${config.name&&config.token?`<button class="ghost-btn account-btn-danger" id="syncDisconnectBtn" type="button">깃허브 연결 끊기</button>`:""}
       <p class="note" id="syncStatus" style="margin-top:12px">${syncStatus}</p>
     </div>
 
@@ -5896,6 +5897,15 @@ ${googleAccountHTML}
   };
   $("#syncSave",page).onclick=async()=>{saveSyncConfig();await syncNow();refreshSettings()};
   $("#syncNowBtn",page).onclick=async()=>{saveSyncConfig();await syncNow();refreshSettings()};
+  {const b=$("#syncDisconnectBtn",page);if(b)b.onclick=()=>confirmSheet("깃허브 연결을 끊을까요? 일기는 이 기기에 그대로 남아요.",()=>{
+    /* v248: 이름·토큰만 지우고 동기화를 멈춘다. 일기 데이터는 건드리지 않는다. */
+    clearTimeout(pushTimer);pushTimer=null;pushRetryDelay=0;
+    config.name="";config.token="";saveConfig();
+    githubOwner="";store.del(LS.githubOwner);
+    repoSizeKB=null;repoSizeFailed=false;
+    toast("깃허브 연결을 끊었어요.");
+    refreshSettings();
+  },{confirmText:"연결 끊기"});}
   {const b=$("#googleLoginBtn",page);if(b)b.onclick=async()=>{if(googleBusy)return;b.disabled=true;const sp=b.querySelector("span");if(sp)sp.textContent="로그인 중이에요…";await googleLogin();refreshSettings();};}
   {const b=$("#googleProfileBtn",page);if(b)b.onclick=openGoogleProfileSheet;}
   {const b=$("#googleLogoutBtn",page);if(b)b.onclick=()=>confirmSheet("로그아웃할까요?",googleLogout,{confirmText:"로그아웃"});}
