@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v202";
+const APP_VERSION="v203";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -3106,8 +3106,8 @@ function renderSearch(query="",show=true){
     if(!q&&!selectedSearchTags.size&&!selectedSearchYear&&!searchShowAll){
       const recent=recentSearches();
       body.innerHTML=`
-        ${recent.length?`<div class="section-label">최근 검색 <button type="button" data-clear-recent style="float:right;color:var(--muted);font-size:12px;padding:0">전체 삭제</button></div>
-        ${recent.map(r=>`<div class="recent-item"><button type="button" data-recent="${esc(r)}" style="flex:1;text-align:left;padding:0">${esc(r)}</button><button type="button" data-del-recent="${esc(r)}" aria-label="최근 검색 삭제" style="color:var(--muted);padding:0 4px">✕</button></div>`).join("")}`:""}
+        ${recent.length?`<div class="section-label recent-head">최근 검색 <button type="button" class="recent-clear" data-clear-recent>전체 삭제</button></div>
+        <div class="recent-list">${recent.map(r=>`<div class="recent-item"><button type="button" class="recent-word" data-recent="${esc(r)}">${esc(r)}</button><button type="button" class="recent-del" data-del-recent="${esc(r)}" aria-label="최근 검색 삭제">✕</button></div>`).join("")}</div>`:""}
         ${!tags.length&&!recent.length?'<div class="empty">글 내용이나 #태그로 검색할 수 있어.</div>':""}`;
     }else{
       const isTag=q.startsWith("#");
