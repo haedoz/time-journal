@@ -1978,3 +1978,90 @@ body.dark .login-google-btn{background:#ffffff;color:#1a1a1a;border-color:rgba(2
 .tag-menu-ic svg{width:16px;height:16px}
 .tag-menu button.danger{color:var(--red)}
 .tag-menu button.danger .tag-menu-ic{background:color-mix(in srgb,var(--red) 10%,var(--card));color:var(--red)}
+
+/* v249: 통계 페이지 디자인 새로 — 히어로 요약 카드, 섹션 제목 점, 차트/히트맵/도넛 다듬기.
+   감정 분석과 같은 카드 언어(흰 카드·작은 밀도·테마 포인트 연한 색)를 공유한다. */
+.stats-inner{padding-bottom:76px}
+.stats-seg{border-radius:999px;margin:2px 0 14px}
+.stats-seg button{border-radius:999px;padding:9px 4px}
+.stats-card{border-radius:24px}
+.stats-section-head{margin:26px 4px 9px;color:var(--ink);font-weight:700}
+.stats-section-title{display:inline-flex;align-items:center;gap:7px}
+.stats-section-title::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.55;flex:none}
+.mood-stats-inner .stats-section-head{margin:22px 4px 8px}
+.mood-stats-inner .stats-section-head>span:first-child{display:inline-flex;align-items:center;gap:7px}
+.mood-stats-inner .stats-section-head>span:first-child::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.55;flex:none}
+
+/* 히어로 요약: 큰 숫자 두 개 + 아래 작은 지표 세 개를 한 카드에 */
+.stats-hero{padding:20px 20px 16px;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 9%,var(--card)),var(--card) 62%)}
+body.dark .stats-hero{background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 13%,var(--card)),var(--card) 62%)}
+.stats-hero-top{display:grid;grid-template-columns:1fr 1fr}
+.stats-hero-item{min-width:0;text-align:center}
+.stats-hero-top .stats-hero-item+.stats-hero-item{border-left:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.stats-hero-item.main span{display:block;color:var(--muted);font-size:calc(12px * var(--font-scale,1));font-weight:600;letter-spacing:.2px}
+.stats-hero-item.main b{display:block;margin-top:2px;font-size:calc(38px * var(--font-scale,1));font-weight:800;line-height:1.12;letter-spacing:-1.4px;font-variant-numeric:tabular-nums}
+.stats-hero-item b small{font-size:calc(13px * var(--font-scale,1));font-weight:600;color:var(--muted);margin-left:2px;letter-spacing:0}
+.stats-hero-sub{display:grid;grid-template-columns:repeat(3,1fr);margin-top:16px;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.stats-hero-sub .stats-hero-item+.stats-hero-item{border-left:1px solid color-mix(in srgb,var(--line) 45%,transparent)}
+.stats-hero-sub .stats-hero-item b{display:block;font-size:calc(19px * var(--font-scale,1));font-weight:800;line-height:1.2;letter-spacing:-.5px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats-hero-sub .stats-hero-item span{display:block;margin-top:2px;color:var(--muted);font-size:calc(11.5px * var(--font-scale,1));font-weight:500}
+
+/* 히트맵 */
+.heat-card{padding:18px 18px 14px}
+.heat-cell{border-radius:5px}
+.heat-cell.today{box-shadow:inset 0 0 0 2px var(--accent)}
+.heat-legend{margin-top:10px}
+.heat-year{background:color-mix(in srgb,var(--muted) 12%,var(--bg));border-radius:999px;padding:2px 4px}
+.heat-year button{width:24px;height:24px}
+.heat-year button:not(:disabled):active{background:var(--card)}
+
+/* 막대 차트: 기준선 + 알약 막대 */
+.stats-chart-card{padding:20px 18px 16px}
+.stats-bars{position:relative}
+.stats-chart-card .stats-bars::before{content:"";position:absolute;left:0;right:0;bottom:21px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.stats-bar{border-radius:999px 999px 6px 6px}
+.stats-bars.daily .stats-bar{border-radius:999px 999px 4px 4px}
+.stats-bar-col.cur .stats-bar-label{color:var(--ink);font-weight:700}
+.weekday-bars .stats-bar{background:color-mix(in srgb,var(--accent) 34%,var(--card))}
+.weekday-bars .stats-bar-col.cur .stats-bar{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 88%,#fff),var(--accent))}
+.weekday-bars .stats-bar-col.cur .stats-bar-value{color:var(--ink)}
+.stats-weekday-label{margin:20px 0 4px;font-weight:600}
+
+/* 기억에 남는 날 */
+.memorable-card{padding:6px 18px}
+.memorable-row{padding:15px 0}
+.memorable-row:active{opacity:.65}
+.memorable-icon{width:42px;height:42px;border-radius:14px}
+.memorable-text small{font-weight:600;letter-spacing:.1px}
+.memorable-text b{font-size:calc(14.5px * var(--font-scale,1))}
+
+/* 가로 막대 (태그/시간대/감정 비율 공통) */
+.stats-hcard{padding:14px 18px}
+.stats-hrow{padding:7px 0}
+.stats-htrack{height:9px}
+.stats-hrow.top .stats-hlabel{font-weight:700}
+.stats-hrow.top b{color:var(--ink)}
+.stats-hicon{border-radius:10px}
+
+/* 도넛 */
+.donut-card{padding:22px 22px}
+.donut-legend{gap:11px}
+.donut-legend>div{padding:7px 10px;border-radius:12px;background:color-mix(in srgb,var(--bg) 55%,var(--card))}
+.donut-legend>div.dim{opacity:.45}
+.donut-legend b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* 감정 분석 톤 맞춤 */
+.mood-summary{border-radius:24px;padding:16px 10px;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 9%,var(--card)),var(--card) 62%)}
+body.dark .mood-summary{background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 13%,var(--card)),var(--card) 62%)}
+.mood-sum-item b{font-size:calc(21px * var(--font-scale,1))}
+.mood-cal-card,.mood-ratio-card,.mood-recent-card,.mood-today-card,.mood-group-card,.mood-months-card,.mood-pattern-card{border-radius:24px}
+.mood-ratio-card{padding:12px 18px}
+.stats-empty{padding:20px 8px}
+
+@media(max-width:390px){
+  .stats-hero{padding:18px 14px 14px}
+  .stats-hero-item.main b{font-size:calc(33px * var(--font-scale,1))}
+  .stats-hero-sub .stats-hero-item b{font-size:calc(17px * var(--font-scale,1))}
+  .donut-card{padding:20px 16px}
+  .donut-legend>div{padding:6px 8px}
+}

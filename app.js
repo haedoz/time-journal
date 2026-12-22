@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v248";
+const APP_VERSION="v249";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -3765,7 +3765,7 @@ function renderStats(period=statsPeriod,show=true){
     const k=dateKey(d),n=countByDay.get(k)||0;
     const outside=d.getFullYear()!==heatYear;
     const level=n===0?"":n===1?" l1":n===2?" l2":n===3?" l3":" l4";
-    heatCells+=`<i class="heat-cell${level}${outside?" outside":""}"${outside?"":` title="${k} · ${n}개"`}></i>`;
+    heatCells+=`<i class="heat-cell${level}${outside?" outside":""}${k===todayKey?" today":""}"${outside?"":` title="${k} · ${n}개"`}></i>`;
   }
   const heatYearControl=period==="all"
     ?`<span class="heat-year"><button type="button" data-heat-year="-1" ${heatYear<=minYear?"disabled":""} aria-label="이전 연도">‹</button><b>${heatYear}</b><button type="button" data-heat-year="1" ${heatYear>=maxYear?"disabled":""} aria-label="다음 연도">›</button></span>`
@@ -3851,7 +3851,7 @@ function renderStats(period=statsPeriod,show=true){
   list.forEach(e=>weekdayCounts[new Date(e.createdAt).getDay()]++);
   const weekdayMax=Math.max(1,...weekdayCounts);
   const weekdayBars=weekdayCounts.map((n,i)=>`
-    <div class="stats-bar-col weekday">
+    <div class="stats-bar-col weekday${n===weekdayMax&&n>0?" cur":""}">
       <span class="stats-bar-value">${n||""}</span>
       <div class="stats-bar-track"><div class="stats-bar solid" style="height:${n?Math.max(5,Math.round(n/weekdayMax*82)):3}px"></div></div>
       <span class="stats-bar-label">${DAYS[i]}</span>
@@ -3880,17 +3880,19 @@ function renderStats(period=statsPeriod,show=true){
   page.innerHTML=`<div class="page-inner stats-inner">
     ${pageHead("통계")}
     <div class="seg stats-seg">${seg}</div>
-    <div class="stat-grid stats-cards-main">
-      <div class="stat-card"><b>${list.length.toLocaleString()}</b><span>일기 수</span></div>
-      <div class="stat-card"><b>${days.size.toLocaleString()}</b><span>쓴 날</span></div>
-    </div>
-    <div class="stat-grid3 stats-cards-sub">
-      <div class="stat-card"><b>${chars.toLocaleString()}</b><span>쓴 글자 수</span></div>
-      <div class="stat-card"><b>${currentStreak.toLocaleString()}<small>일</small></b><span>지금 연속</span></div>
-      <div class="stat-card"><b>${longestStreak.toLocaleString()}<small>일</small></b><span>최장 연속</span></div>
+    <div class="stats-card stats-hero">
+      <div class="stats-hero-top">
+        <div class="stats-hero-item main"><span>일기 수</span><b>${list.length.toLocaleString()}<small>개</small></b></div>
+        <div class="stats-hero-item main"><span>쓴 날</span><b>${days.size.toLocaleString()}<small>일</small></b></div>
+      </div>
+      <div class="stats-hero-sub">
+        <div class="stats-hero-item"><b>${chars.toLocaleString()}<small>자</small></b><span>쓴 글자 수</span></div>
+        <div class="stats-hero-item"><b>${currentStreak.toLocaleString()}<small>일</small></b><span>지금 연속</span></div>
+        <div class="stats-hero-item"><b>${longestStreak.toLocaleString()}<small>일</small></b><span>최장 연속</span></div>
+      </div>
     </div>
 
-    <div class="stats-section-head"><span>쓴 날</span>${heatYearControl}</div>
+    <div class="stats-section-head"><span class="stats-section-title">쓴 날</span>${heatYearControl}</div>
     <div class="stats-card heat-card">
       <div class="heat-scroll" id="heatScroll">
         <div class="heat-months" style="--weeks:${heatWeeks}">${monthLabels}</div>
@@ -3900,28 +3902,28 @@ function renderStats(period=statsPeriod,show=true){
     </div>
 
     <div class="stats-section-head">
-      <span>${chartIsDaily?"일별 일기":"월별 일기"}</span>
+      <span class="stats-section-title">${chartIsDaily?"일별 일기":"월별 일기"}</span>
       <span class="stats-metric">
         <button type="button" data-stats-metric="count" class="${statsMetric==="count"?"sel":""}">개수</button>
         <button type="button" data-stats-metric="chars" class="${statsMetric==="chars"?"sel":""}">글자 수</button>
       </span>
     </div>
-    <div class="stats-card"><div class="stats-bars${chartIsDaily?" daily":""}">${chartBars}</div></div>
+    <div class="stats-card stats-chart-card"><div class="stats-bars${chartIsDaily?" daily":""}">${chartBars}</div></div>
 
-    <div class="stats-section-head"><span>기억에 남는 날</span></div>
+    <div class="stats-section-head"><span class="stats-section-title">기억에 남는 날</span></div>
     <div class="stats-card memorable-card">${memorableHTML}</div>
 
-    <div class="stats-section-head"><span>자주 쓰는 태그</span></div>
+    <div class="stats-section-head"><span class="stats-section-title">자주 쓰는 태그</span></div>
     <div class="stats-card stats-hcard">${tagsHTML}</div>
 
-    <div class="stats-section-head"><span>쓰는 시간대</span></div>
+    <div class="stats-section-head"><span class="stats-section-title">쓰는 시간대</span></div>
     <div class="stats-card stats-hcard">
-      ${timeBands.map(band=>`<div class="stats-hrow time"><span class="stats-hlabel"><span class="stats-hicon">${band.icon}</span>${band.label}</span><span class="stats-htrack"><i style="width:${Math.round(band.n/bandMax*100)}%"></i></span><b>${band.n}</b></div>`).join("")}
+      ${timeBands.map(band=>`<div class="stats-hrow time${band.n===bandMax&&band.n>0?" top":""}"><span class="stats-hlabel"><span class="stats-hicon">${band.icon}</span>${band.label}</span><span class="stats-htrack"><i style="width:${Math.round(band.n/bandMax*100)}%"></i></span><b>${band.n}</b></div>`).join("")}
       <div class="stats-weekday-label">요일</div>
       <div class="stats-bars weekday-bars">${weekdayBars}</div>
     </div>
 
-    <div class="stats-section-head"><span>남긴 방법</span></div>
+    <div class="stats-section-head"><span class="stats-section-title">남긴 방법</span></div>
     <div class="stats-card donut-card">
       <div class="donut-wrap">
         <svg class="donut" viewBox="0 0 140 140" role="img" aria-label="남긴 방법 비율">
@@ -3930,7 +3932,7 @@ function renderStats(period=statsPeriod,show=true){
         <div class="donut-center"><b>${list.length.toLocaleString()}</b><span>일기 수</span></div>
       </div>
       <div class="donut-legend">
-        ${methods.map((m,i)=>`<div><span class="donut-dot method-${i}"></span><span>${m.label}</span><b>${m.n.toLocaleString()}</b></div>`).join("")}
+        ${methods.map((m,i)=>`<div class="${m.n?"":"dim"}"><span class="donut-dot method-${i}"></span><span>${m.label}</span><b>${m.n.toLocaleString()}${list.length?` · ${Math.round(m.n/list.length*100)}%`:""}</b></div>`).join("")}
       </div>
     </div>
   </div>`;
