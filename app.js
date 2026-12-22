@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v204";
+const APP_VERSION="v206";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -241,7 +241,7 @@ function localDataPayload(){
 }
 function saveLocal(){
   const ok=store.set(LS.data,JSON.stringify(localDataPayload()));
-  if(!ok)toast("기기 저장 공간이 부족해.");
+  if(!ok)toast("기기 저장 공간이 부족해요.");
   store.set(LS.dirty,dirty?"1":"0");
   if(remoteSha)store.set(LS.sha,remoteSha);
 }
@@ -301,11 +301,11 @@ function openTagColorSheet(tag,{backToList=false}={}){
         ${i===current?'<span class="tag-color-check">✓</span>':""}
       </button>`).join("")}
     </div>
-    ${custom?'<button class="ghost-btn" id="tagColorReset" type="button">기본값으로 되돌리기</button>':'<p class="note" style="text-align:center;margin:14px 0 2px">지금은 기본 색이야.</p>'}`);
+    ${custom?'<button class="ghost-btn" id="tagColorReset" type="button">기본값으로 되돌리기</button>':'<p class="note" style="text-align:center;margin:14px 0 2px">지금은 기본 색이에요.</p>'}`);
   const done=()=>{if(backToList)openTagColorsSheet();else closeSheet()};
-  body.querySelectorAll("[data-tag-color]").forEach(b=>b.onclick=()=>{setTagColor(tag,Number(b.dataset.tagColor));toast(`#${tag} 색을 바꿨어.`);done()});
+  body.querySelectorAll("[data-tag-color]").forEach(b=>b.onclick=()=>{setTagColor(tag,Number(b.dataset.tagColor));toast(`#${tag} 색을 바꿨어요.`);done()});
   const reset=$("#tagColorReset",body);
-  if(reset)reset.onclick=()=>{setTagColor(tag,null);toast(`#${tag} 기본 색으로 되돌렸어.`);done()};
+  if(reset)reset.onclick=()=>{setTagColor(tag,null);toast(`#${tag} 기본 색으로 되돌렸어요.`);done()};
 }
 function openTagColorsSheet(){
   const tags=allTagsWithCount();
@@ -316,7 +316,7 @@ function openTagColorsSheet(){
         <span class="grow" style="color:${fg};font-weight:400">#${esc(t)}<span class="sub">${n}개${custom?" · 지정한 색":""}</span></span>
         <span class="chev">›</span>
       </button>`}).join("")}
-    </div>`:'<div class="empty">아직 태그가 없어. 일기에 #태그를 쓰면 여기에서 색을 정할 수 있어.</div>'}`);
+    </div>`:'<div class="empty">아직 태그가 없어요. 일기에 #태그를 쓰면 여기에서 색을 정할 수 있어요.</div>'}`);
   body.querySelectorAll("[data-tag-color-row]").forEach(b=>b.onclick=()=>openTagColorSheet(b.dataset.tagColorRow,{backToList:true}));
 }
 /* v155: 설정에서 태그 이름 수정 — 모든 글의 그 태그를 일괄 변경.
@@ -355,11 +355,11 @@ function openTagRenamePopup(tag){
   const field=$("#tagRenameField",body);
   const submit=()=>{
     const name=field.value.trim().replace(/^#+/,"");
-    if(!name||/[\s#,]/.test(name)){toast("공백 없이 한 단어로 써줘.");field.focus();return}
+    if(!name||/[\s#,]/.test(name)){toast("공백 없이 한 단어로 써 주세요.");field.focus();return}
     if(name===tag){openTagRenameSheet();return}
     const exists=allTagsWithCount().some(([t])=>t===name);
-    const doRename=()=>{const n=renameTag(tag,name);toast(`#${tag} → #${name} · ${n}개 글 바꿨어.`);openTagRenameSheet()};
-    if(exists)confirmSheet(`#${name} 태그가 이미 있어. 하나로 합칠까?`,doRename,{confirmText:"합치기",danger:false});
+    const doRename=()=>{const n=renameTag(tag,name);toast(`#${tag} → #${name} · ${n}개 글 바꿨어요.`);openTagRenameSheet()};
+    if(exists)confirmSheet(`#${name} 태그가 이미 있어요. 하나로 합칠까요?`,doRename,{confirmText:"합치기",danger:false});
     else doRename();
   };
   $("#tagRenameNo",body).onclick=()=>openTagRenameSheet();
@@ -376,7 +376,7 @@ function openTagRenameSheet(){
         <span class="grow" style="color:${fg};font-weight:400">#${esc(t)}<span class="sub">${n}개 글</span></span>
         <span class="chev">›</span>
       </button>`}).join("")}
-    </div><p class="note" style="text-align:center;margin:12px 0 2px">이름을 바꾸면 모든 글에서 한꺼번에 바뀌어.</p>`:'<div class="empty">아직 태그가 없어.</div>'}`);
+    </div><p class="note" style="text-align:center;margin:12px 0 2px">이름을 바꾸면 모든 글에서 한꺼번에 바뀌어요.</p>`:'<div class="empty">아직 태그가 없어요.</div>'}`);
   body.querySelectorAll("[data-tag-rename-row]").forEach(b=>b.onclick=()=>openTagRenamePopup(b.dataset.tagRenameRow));
 }
 /* v183: 설정에서 태그 삭제 — 글은 그대로 두고 모든 글에서 그 태그만 제거.
@@ -412,14 +412,14 @@ function deleteTag(tag){
 }
 function openTagDeleteConfirm(tag,count){
   const body=openSheet(`
-    <h2 class="confirm-msg">#${esc(tag)} 태그를 ${count}개 글에서 지울까? 글은 그대로 남아.</h2>
+    <h2 class="confirm-msg">#${esc(tag)} 태그를 ${count}개 글에서 지울까요? 글은 그대로 남아요.</h2>
     <div class="confirm-actions">
       <button class="ghost-btn" id="tagDeleteNo" type="button">취소</button>
       <button class="primary-btn danger-btn" id="tagDeleteYes" type="button">삭제</button>
     </div>`,{center:true});
   body.classList.add("confirm-sheet");
   $("#tagDeleteNo",body).onclick=()=>openTagDeleteSheet();
-  $("#tagDeleteYes",body).onclick=()=>{const n=deleteTag(tag);toast(`#${tag} 태그를 ${n}개 글에서 지웠어.`);openTagDeleteSheet()};
+  $("#tagDeleteYes",body).onclick=()=>{const n=deleteTag(tag);toast(`#${tag} 태그를 ${n}개 글에서 지웠어요.`);openTagDeleteSheet()};
 }
 function openTagDeleteSheet(){
   const tags=allTagsWithCount();
@@ -430,7 +430,7 @@ function openTagDeleteSheet(){
         <span class="grow" style="color:${fg};font-weight:400">#${esc(t)}<span class="sub">${n}개 글</span></span>
         <span class="chev">›</span>
       </button>`}).join("")}
-    </div><p class="note" style="text-align:center;margin:12px 0 2px">태그를 지워도 글은 그대로 남아.</p>`:'<div class="empty">아직 태그가 없어.</div>'}`);
+    </div><p class="note" style="text-align:center;margin:12px 0 2px">태그를 지워도 글은 그대로 남아요.</p>`:'<div class="empty">아직 태그가 없어요.</div>'}`);
   body.querySelectorAll("[data-tag-delete-row]").forEach(b=>b.onclick=()=>openTagDeleteConfirm(b.dataset.tagDeleteRow,Number(b.dataset.tagDeleteCount)));
 }
 function tagChipHTML(tag,removable=false){const[bg,fg]=tagColor(tag);return `<span class="tag-pill" data-tag="${esc(tag)}" contenteditable="false" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(tag)}${removable?'<button type="button" class="tag-x" aria-label="태그 삭제">×</button>':""}</span>`}
@@ -821,7 +821,7 @@ function renderTagPicker(){
     (tags.length
       ? tags.map(({tag,count})=>{const[bg,fg]=tagColor(tag);const on=present.has(tag);
           return `<button type="button" class="tag-pick${on?" on":""}" data-pick-tag="${esc(tag)}" aria-pressed="${on}" style="--tag-bg:${bg};--tag-fg:${fg}">${on?"✓ ":""}#${esc(tag)}<span class="tag-pick-count">${count}</span></button>`}).join("")
-      : `<span class="tag-pick-empty">아직 쓴 태그가 없어</span>`)+
+      : `<span class="tag-pick-empty">아직 쓴 태그가 없어요</span>`)+
     `<button type="button" class="tag-pick-close" data-pick-close aria-label="태그 목록 닫기">✕</button>`;
   tagPickerEl.querySelectorAll("button").forEach(b=>{
     /* v179: pointerdown에서 바로 실행(키보드 내려가며 click 씹힘 방지),
@@ -893,7 +893,7 @@ function openTagInputPopup(el,onChange,beforeInsert,onTags){
     const present=new Set([...extractTags(editorText(el)),...(onTags?pendingTags:[])]);
     const fresh=tags.filter(t=>!present.has(t));
     closeSheet();
-    if(!fresh.length){toast("이미 있는 태그야.");refocus();return}
+    if(!fresh.length){toast("이미 있는 태그예요.");refocus();return}
     if(beforeInsert)beforeInsert();
     if(onTags){onTags(fresh);renderPendingTags()}else fresh.forEach(t=>insertTagChip(el,t));
     if(onChange)onChange();
@@ -1263,11 +1263,11 @@ function markBrokenImage(img){
   img.alt="";img.classList.add("media-broken");
   const cell=img.closest(".collage-cell");
   if(cell&&!cell.querySelector(".media-broken-note")){
-    const note=document.createElement("div");note.className="media-broken-note";note.textContent="사진을 불러오지 못했어";cell.appendChild(note);return;
+    const note=document.createElement("div");note.className="media-broken-note";note.textContent="사진을 불러오지 못했어요";cell.appendChild(note);return;
   }
   const stage=img.closest(".lightbox-stage");
   if(stage&&!stage.querySelector(".lightbox-broken")){
-    const note=document.createElement("div");note.className="lightbox-broken";note.textContent="사진을 불러오지 못했어";stage.appendChild(note);
+    const note=document.createElement("div");note.className="lightbox-broken";note.textContent="사진을 불러오지 못했어요";stage.appendChild(note);
   }
 }
 /* 깨진 사진 복구: 동기화 레포본과 기기 본문을 모두 후보로 시도한다.
@@ -1629,7 +1629,7 @@ function bindEntryRows(root,onTap=null){
   });
 }
 async function revealSecret(entry){
-  if(settings().pinEnabled&&settings().pinHash){const ok=await askPin("비밀번호를 입력해줘");if(!ok)return}
+  if(settings().pinEnabled&&settings().pinHash){const ok=await askPin("비밀번호를 입력해 주세요");if(!ok)return}
   entry._revealed=true;
   const row=document.querySelector(`.entry-row[data-id="${entry.id}"]`);
   if(row){const tmp={...entry,secret:false};row.outerHTML=entryHTML(tmp,{lineAbove:!!row.querySelector(".reply-line"),depth:+row.dataset.depth||0});bindEntryRows($("#home"))}
@@ -1642,7 +1642,7 @@ function renderSelectBar(){
   bar.innerHTML=`<span style="padding:0 8px;color:var(--muted)">${selected.size}개 선택</span><button id="selCancel">취소</button><button id="selDelete" class="del">삭제</button>`;
   document.body.appendChild(bar);
   $("#selCancel").onclick=exitSelect;
-  $("#selDelete").onclick=()=>{if(!selected.size)return toast("삭제할 일기를 선택해줘.");confirmSheet(`${selected.size}개 일기를 삭제할까?`,()=>{[...selected].forEach(id=>deleteEntry(id,true));exitSelect();markDirty();renderHome(false);toast("삭제했어.")})};
+  $("#selDelete").onclick=()=>{if(!selected.size)return toast("삭제할 일기를 선택해 주세요.");confirmSheet(`${selected.size}개 일기를 삭제할까요?`,()=>{[...selected].forEach(id=>deleteEntry(id,true));exitSelect();markDirty();renderHome(false);toast("삭제했어요.")})};
 }
 function exitSelect(){selecting=false;selected.clear();renderSelectBar();renderHome(false)}
 
@@ -1716,7 +1716,7 @@ function submitInput(){
   pendingTags=[];
   const moods=replyTo?[]:[...pendingMoods];pendingMoods=[];renderPendingTags();
   const media=pendingMedia;pendingMedia=[];
-  if(editingId){const e=entryById(editingId);if(e){e.text=text;e.tags=extractTags(text);if(media.length)e.media=[...(e.media||[]),...media];if(moods.length&&!e.replyTo){e.moods=moods;delete e.mood}e.updatedAt=new Date().toISOString()}editingId=null;markDirty();renderHome(false);toast("수정했어.")}
+  if(editingId){const e=entryById(editingId);if(e){e.text=text;e.tags=extractTags(text);if(media.length)e.media=[...(e.media||[]),...media];if(moods.length&&!e.replyTo){e.moods=moods;delete e.mood}e.updatedAt=new Date().toISOString()}editingId=null;markDirty();renderHome(false);toast("수정했어요.")}
   else addEntry(text,media,{moods});
   setEditor(t,"");renderAttachBar();closeTagPicker();autoGrow();
 }
@@ -1847,7 +1847,7 @@ function togglePlusMenu(){
       closePlusMenu();
       if(kind==="tag")toggleTagPicker($("#input"),document.querySelector(".composer-row"),autoGrow,{pending:true});
       else if(kind==="mood"){
-        if(replyTo){toast("기분은 원글에만 붙어.");return}
+        if(replyTo){toast("기분은 원글에만 붙어요.");return}
         openMoodSheet(pendingMoods,ids=>{pendingMoods=ids;renderPendingTags();autoGrow()});
       }
       else if(kind==="record")startRecording();
@@ -1859,9 +1859,9 @@ function togglePlusMenu(){
 let recorder=null,recordChunks=[],recordStart=0,recordTimer=null,recordStream=null;
 async function startRecording(){
   if(recorder)return;
-  if(!navigator.mediaDevices||!window.MediaRecorder){toast("이 브라우저는 음성녹음을 지원하지 않아.");return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){toast("이 브라우저는 음성녹음을 지원하지 않아요.");return}
   try{recordStream=await navigator.mediaDevices.getUserMedia({audio:true})}
-  catch{toast("마이크 권한이 필요해.");return}
+  catch{toast("마이크 권한이 필요해요.");return}
   const mime=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch{return false}});
   recorder=new MediaRecorder(recordStream,mime?{mimeType:mime}:undefined);
   recordChunks=[];recordStart=Date.now();
@@ -1901,14 +1901,14 @@ async function finishRecording(){
     m.dataUrl=await blobToDataUrl(blob);
   }
   pendingMedia.push(m);renderAttachBar();autoGrow();
-  toast("음성녹음을 첨부했어.");
+  toast("음성녹음을 첨부했어요.");
 }
 
 async function attachFiles(files){
   const list=[...files];if(!list.length)return;
   toast("첨부하는 중…");
   const media=[];let failed=0;for(const f of list){try{media.push(await fileToMedia(f))}catch{failed++}}
-  if(failed)toast("읽을 수 없는 사진 "+failed+"장은 건너뛰었어.");
+  if(failed)toast("읽을 수 없는 사진 "+failed+"장은 건너뛰었어요.");
   if(!media.length)return;
   for(const m of media)await storeMediaBody(m);
   if(composeState){composeState.media.push(...media);renderComposeMedia();updateComposeSend()}
@@ -2091,7 +2091,7 @@ function openCompose(opts={}){
   const delBtn=$("#composeDelete");
   if(delBtn)delBtn.onclick=()=>{
     const id=composeState&&composeState.editId;if(!id)return;
-    confirmSheet("이 일기를 삭제할까?",()=>{closeCompose();deleteEntry(id);toast("삭제했어.")});
+    confirmSheet("이 일기를 삭제할까요?",()=>{closeCompose();deleteEntry(id);toast("삭제했어요.")});
   };
   $("#composeDatePill").onclick=()=>toggleComposePop("date");
   $("#composeTimePill").onclick=()=>toggleComposePop("time");
@@ -2297,7 +2297,7 @@ function submitCompose(){
   if(composeState.editId){
     const e=entryById(composeState.editId);
     if(e){e.text=text;e.media=composeState.media;e.tags=extractTags(text);if(!e.replyTo){e.moods=normalizeMoodIds(composeState.moods);delete e.mood}e.createdAt=createdAt;e.updatedAt=new Date().toISOString()}
-    markDirty();renderHome(false);toast("수정했어.");
+    markDirty();renderHome(false);toast("수정했어요.");
   }else{
     addEntry(text,composeState.media,{createdAt,moods:composeState.moods});
   }
@@ -2382,7 +2382,7 @@ function applyWheelValue(name,idx){
 let recognition=null;
 function startDictation(target,btn,onDone){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){toast("이 브라우저는 음성 입력을 지원하지 않아.");if(btn)btn.classList.add("off");return}
+  if(!SR){toast("이 브라우저는 음성 입력을 지원하지 않아요.");if(btn)btn.classList.add("off");return}
   if(recognition){try{recognition.stop()}catch{}return}
   const rec=new SR();recognition=rec;
   rec.lang="ko-KR";rec.interimResults=true;rec.continuous=true;
@@ -2401,7 +2401,7 @@ function startDictation(target,btn,onDone){
   const done=()=>{if(btn)btn.classList.remove("listening");if(recognition===rec)recognition=null;if(onDone)onDone()};
   rec.onend=done;
   rec.onerror=e=>{
-    if(e.error==="not-allowed"||e.error==="service-not-allowed")toast("마이크 권한을 허용해줘.");
+    if(e.error==="not-allowed"||e.error==="service-not-allowed")toast("마이크 권한을 허용해 주세요.");
     done();
   };
   try{rec.start()}catch{done()}
@@ -2454,17 +2454,17 @@ const CTX_ICONS={
 function closeContextMenu(){const el=document.getElementById("ctxMenu");if(el)el.remove()}
 async function copyEntryText(e){
   const text=e.secret?"":(e.text||"");
-  if(!text){toast(e.secret?"비밀 일기는 복사할 수 없어.":"복사할 글이 없어.");return}
+  if(!text){toast(e.secret?"비밀 일기는 복사할 수 없어요.":"복사할 글이 없어요.");return}
   try{
     await navigator.clipboard.writeText(text);
-    toast("복사했어.");
+    toast("복사했어요.");
   }catch{
     const ta=document.createElement("textarea");
     ta.value=text;ta.style.position="fixed";ta.style.opacity="0";
     document.body.appendChild(ta);ta.select();
     let ok=false;try{ok=document.execCommand("copy")}catch{}
     ta.remove();
-    toast(ok?"복사했어.":"복사에 실패했어.");
+    toast(ok?"복사했어요.":"복사에 실패했어요.");
   }
 }
 function openContextMenu(id,anchor){
@@ -2519,13 +2519,13 @@ function openContextMenu(id,anchor){
       e.secret=!e.secret;delete e._revealed;
       e.updatedAt=new Date().toISOString();
       markDirty();renderHome(false);refreshOpenPages();
-      toast(e.secret?"비밀로 했어.":"비밀을 풀었어.");
+      toast(e.secret?"비밀로 했어요.":"비밀을 풀었어요.");
     }else if(act==="select"){
       closePages();
       selecting=true;selected=new Set([id]);
       renderHome(false);renderSelectBar();
     }else if(act==="delete"){
-      confirmSheet("이 일기를 삭제할까?",()=>{deleteEntry(id);toast("삭제했어.")});
+      confirmSheet("이 일기를 삭제할까요?",()=>{deleteEntry(id);toast("삭제했어요.")});
     }
   });
 }
@@ -2613,10 +2613,10 @@ async function exportEntryImage(e){
     a.href=canvas.toDataURL("image/png");
     a.download=`일기-${dateKey(e.createdAt)}.png`;
     document.body.appendChild(a);a.click();a.remove();
-    toast("이미지로 저장했어.");
+    toast("이미지로 저장했어요.");
   }catch(err){
     console.warn(err);
-    toast("이미지를 만들지 못했어.");
+    toast("이미지를 만들지 못했어요.");
   }
 }
 
@@ -2930,7 +2930,7 @@ function renderCalendar(show=true){
   /* 달력 아래 목록도 선택한 홈 디자인(채팅/카드/타임라인) 그대로 적용 */
   const design=settings().design;
   let entriesHTML;
-  if(!rows.length)entriesHTML='<div class="empty">이 날은 기록이 없어.</div>';
+  if(!rows.length)entriesHTML='<div class="empty">이 날은 기록이 없어요.</div>';
   else if(design==="card"){
     const[yy,mm,dd]=calSelected.split("-").map(Number);
     const dow=DAYS[new Date(yy,mm-1,dd).getDay()];
@@ -3108,7 +3108,7 @@ function renderSearch(query="",show=true){
       body.innerHTML=`
         ${recent.length?`<div class="section-label recent-head">최근 검색 <button type="button" class="recent-clear" data-clear-recent>전체 삭제</button></div>
         <div class="recent-list">${recent.map(r=>`<div class="recent-item"><button type="button" class="recent-word" data-recent="${esc(r)}">${esc(r)}</button><button type="button" class="recent-del" data-del-recent="${esc(r)}" aria-label="최근 검색 삭제">✕</button></div>`).join("")}</div>`:""}
-        ${!tags.length&&!recent.length?'<div class="empty">글 내용이나 #태그로 검색할 수 있어.</div>':""}`;
+        ${!tags.length&&!recent.length?'<div class="empty">글 내용이나 #태그로 검색할 수 있어요.</div>':""}`;
     }else{
       const isTag=q.startsWith("#");
       const needle=(isTag?q.slice(1):q).toLowerCase();
@@ -3130,7 +3130,7 @@ function renderSearch(query="",show=true){
         const isReply=!!(e.replyTo&&entryById(e.replyTo));
         html+=`<div class="search-hit">${entryHTML(e,{depth:isReply?1:0,hideQuote:true,noIndent:true})}</div>`;
       });
-      body.innerHTML=`<div class="search-results">${hits.length?html:'<div class="empty">검색 결과가 없어.</div>'}</div>`;
+      body.innerHTML=`<div class="search-results">${hits.length?html:'<div class="empty">검색 결과가 없어요.</div>'}</div>`;
     }
     body.querySelectorAll("[data-recent]").forEach(b=>b.onclick=()=>{
       searchShowAll=false;input.value=b.dataset.recent;saveRecentSearch(input.value);run(input.value);
@@ -3287,7 +3287,7 @@ function renderStats(period=statsPeriod,show=true){
       <span class="memorable-icon">${docIcon}</span>
       <span class="memorable-text"><small>가장 긴 일기</small><b>${fullDate(dateKey(longestEntry.createdAt))} · ${(longestEntry.text||"").length.toLocaleString()}자</b><span class="memorable-preview">${esc(longestEntry.secret?"비밀 일기":((longestEntry.text||"").trim()||"사진·동영상 기록"))}</span></span>
       <span class="stats-chev">›</span>
-    </button>`:'<div class="stats-empty">아직 이 기간의 기록이 없어.</div>';
+    </button>`:'<div class="stats-empty">아직 이 기간의 기록이 없어요.</div>';
 
   /* 자주 쓰는 태그 */
   const tagCount=new Map();
@@ -3299,7 +3299,7 @@ function renderStats(period=statsPeriod,show=true){
   const tagMax=Math.max(1,...topTags.map(([,n])=>n));
   const tagsHTML=topTags.length?topTags.map(([tag,n])=>`
     <div class="stats-hrow"><span class="stats-hlabel">${tagChipHTML(tag)}</span><span class="stats-htrack"><i style="width:${Math.round(n/tagMax*100)}%;background:${tagColor(tag)[1]}"></i></span><b>${n}</b></div>`).join("")
-    :'<div class="stats-empty">아직 쓴 태그가 없어.</div>';
+    :'<div class="stats-empty">아직 쓴 태그가 없어요.</div>';
 
   /* 쓰는 시간대와 요일 */
   const cloudIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.2 12 3.5 3.5 0 0 0 7 18z"/><path d="M8.5 5.5 7 4M12 4V2.5M15.5 5.5 17 4"/></svg>';
@@ -3459,7 +3459,7 @@ function renderMoodStats(show=true){
     <div class="stats-section-head"><span>오늘의 기분</span></div>
     <div class="stats-card mood-today-card">${todayList.length?todayList.map(t=>`
       <div class="mood-today-row"><span class="mood-today-time">${t.time}</span><span class="mood-today-pills">${moodPillsHTML(t.ids)}</span></div>`).join("")
-      :'<div class="stats-empty mood-empty">오늘은 아직 기분 기록이 없어.</div>'}</div>`;
+      :'<div class="stats-empty mood-empty">오늘은 아직 기분 기록이 없어요.</div>'}</div>`;
   /* 최근 7일 흐름 + 연속 기록 (이번 달 화면에만) */
   const recentHTML=moodPeriod!=="month"||!hasAny?"":`
     <div class="stats-section-head"><span>최근 7일</span>${streak?`<span class="mood-streak">${streak}일 연속 기록 중</span>`:""}</div>
@@ -3485,7 +3485,7 @@ function renderMoodStats(show=true){
     <div class="stats-card mood-cal-card">
       <div class="mood-cal-week">${weekNames.map(w=>`<span>${w}</span>`).join("")}</div>
       <div class="mood-cal-grid">${cells}</div>
-      <p class="note mood-cal-note">그날 가장 최근에 쓴 글의 첫 번째 기분이야.</p>
+      <p class="note mood-cal-note">그날 가장 최근에 쓴 글의 첫 번째 기분이에요.</p>
     </div>`;
   }
   /* 전체: 그룹 비율 (긍정/애매·차분/부정/우울·가라앉음) */
@@ -3510,14 +3510,14 @@ function renderMoodStats(show=true){
         <b class="mood-month-n">${mo.total}</b>
       </div>`;
     }).join("")}
-      <p class="note mood-cal-note">막대는 긍정·애매·부정·우울 그룹 비율, 오른쪽은 그달 대표 기분이야.</p>
+      <p class="note mood-cal-note">막대는 긍정·애매·부정·우울 그룹 비율, 오른쪽은 그달 대표 기분이에요.</p>
     </div>`;
   /* 감정별 개수/비율 */
   const rows=MOODS.map((m,i)=>({m,n:counts[m.id],i})).sort((a,b)=>b.n-a.n||a.i-b.i);
   const maxN=Math.max(1,...rows.map(r=>r.n));
   const rowsHTML=total?rows.filter(r=>r.n>0).map(({m,n})=>`
     <div class="stats-hrow mood-hrow"><span class="stats-hlabel">${moodPillHTML(m.id)}</span><span class="stats-htrack"><i style="width:${Math.round(n/maxN*100)}%;background:${m.fg}"></i></span><b>${n} · ${Math.round(n/total*100)}%</b></div>`).join("")
-    :'<div class="stats-empty mood-empty">아직 기분 기록이 없어.</div>';
+    :'<div class="stats-empty mood-empty">아직 기분 기록이 없어요.</div>';
   /* 패턴: 오늘은 시간대별만, 이번 달/전체는 요일별+시간대별 (선택 기간 기준) */
   const weekOrder=[...Array(7)].map((_,i)=>(weekStart+i)%7);
   const bandHTML=`
@@ -3796,29 +3796,29 @@ function shakeLock(){
 async function setupLock(){
   if(!(settings().pinEnabled&&settings().pinHash))return;
   while(true){
-    const pin=await pinEntry("비밀번호를 입력해줘",{bio:true});
+    const pin=await pinEntry("비밀번호를 입력해 주세요",{bio:true});
     if(pin===BIO_OK||(pin!==null&&await verifyPin(pin)))break;
     shakeLock();
   }
   hideLock();
 }
-async function askPin(title="비밀번호를 입력해줘"){
+async function askPin(title="비밀번호를 입력해 주세요"){
   const pin=await pinEntry(title,{cancelable:true,bio:true});
   if(pin===null)return false;
   const ok=pin===BIO_OK||await verifyPin(pin);
   hideLock();
-  if(!ok)toast("비밀번호가 달라.");
+  if(!ok)toast("비밀번호가 달라요.");
   return ok;
 }
 async function createPin(){
-  const p1=await pinEntry("새 비밀번호를 입력해줘",{cancelable:true});
+  const p1=await pinEntry("새 비밀번호를 입력해 주세요",{cancelable:true});
   if(p1===null)return null;
   await nextPaint();
-  const p2=await pinEntry("한 번 더 입력해줘",{cancelable:true});
+  const p2=await pinEntry("한 번 더 입력해 주세요",{cancelable:true});
   if(p2===null)return null;
   await nextPaint();
   hideLock();
-  if(p1!==p2){toast("비밀번호가 서로 달라.");return null}
+  if(p1!==p2){toast("비밀번호가 서로 달라요.");return null}
   return hashPin(p1);
 }
 
@@ -3977,15 +3977,15 @@ async function pullRemote(silent=false){
       data=mergeData(data,remote.data);
       applySettings();renderHome(false);refreshOpenPages();saveLocal();
       migrateAndHydrateMedia().catch(()=>{});
-      if(!silent)toast("동기화했어.");
-    }else if(!silent)toast("원격에 아직 데이터가 없어.");
+      if(!silent)toast("동기화했어요.");
+    }else if(!silent)toast("원격에 아직 데이터가 없어요.");
     lastSyncAt=new Date().toISOString();
     syncState=dirty?"pending":"idle";
     return true;
   }catch(err){
     console.warn(err);
     syncState=dirty?"error":"idle";
-    if(!silent)toast("동기화에 실패했어. 이름·토큰을 확인해줘.");
+    if(!silent)toast("동기화에 실패했어요. 이름·토큰을 확인해 주세요.");
     if(dirty)scheduleRetry();
     return false;
   }finally{
@@ -4063,15 +4063,15 @@ async function pushRemote(){
   }
 }
 async function syncNow(){
-  if(!isConfigured()){toast("이름·토큰을 먼저 입력해줘.");return false}
+  if(!isConfigured()){toast("이름·토큰을 먼저 입력해 주세요.");return false}
   if(syncing){toast("동기화 중…");schedulePush(800);return false}
   clearTimeout(pushTimer);pushTimer=null;pushRetryDelay=0;
   toast("동기화 중…");
   const pulled=await pullRemote(true);
   const pushed=await pushRemote();
-  if(!dirty&&(pulled||pushed))toast("동기화했어.");
-  else if(dirty)toast("아직 올리지 못했어. 자동으로 다시 시도할게.");
-  else toast("동기화에 실패했어. 이름·토큰을 확인해줘.");
+  if(!dirty&&(pulled||pushed))toast("동기화했어요.");
+  else if(dirty)toast("아직 올리지 못했어요. 자동으로 다시 시도할게요.");
+  else toast("동기화에 실패했어요. 이름·토큰을 확인해 주세요.");
   updateSyncStatusUI();
   return !dirty;
 }
@@ -4091,10 +4091,10 @@ function scheduleRetry(){
   schedulePush(pushRetryDelay);
 }
 function syncStatusText(){
-  if(!isConfigured())return "이름·토큰을 입력하면 기기끼리 같은 일기를 볼 수 있어. 토큰은 이 기기에만 저장돼.";
+  if(!isConfigured())return "이름·토큰을 입력하면 기기끼리 같은 일기를 볼 수 있어요. 토큰은 이 기기에만 저장돼요.";
   if(syncState==="syncing")return "동기화 중…";
-  if(dirty&&syncState==="error")return `아직 올리지 않은 변경이 있어 · 자동으로 다시 시도할게${lastSyncAt?` · 마지막 동기화 ${fmtTime(lastSyncAt)}`:""}`;
-  if(dirty)return "아직 올리지 않은 변경이 있어 · 곧 자동으로 올라가";
+  if(dirty&&syncState==="error")return `아직 올리지 않은 변경이 있어요 · 자동으로 다시 시도할게요${lastSyncAt?` · 마지막 동기화 ${fmtTime(lastSyncAt)}`:""}`;
+  if(dirty)return "아직 올리지 않은 변경이 있어요 · 곧 자동으로 올라가요";
   return `연결됨${lastSyncAt?` · 마지막 동기화 ${fmtTime(lastSyncAt)}`:" · 동기화 완료"}`;
 }
 function updateSyncStatusUI(){
@@ -4149,22 +4149,22 @@ async function exportBackup(){
   a.download=`일기-백업-${dateKey(new Date())}.json`;
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  toast("백업 파일을 내보냈어.");
+  toast("백업 파일을 내보냈어요.");
 }
 async function restoreBackup(file){
   if(!file)return;
   try{
     const parsed=JSON.parse(await file.text());
     const backup=normalizeData(parsed);
-    confirmSheet(`백업 일기 ${backup.entries.length}개를 지금 일기와 합쳐서 복원할까?`,async()=>{
+    confirmSheet(`백업 일기 ${backup.entries.length}개를 지금 일기와 합쳐서 복원할까요?`,async()=>{
       for(const e of backup.entries||[])
         for(const m of e.media||[])if(m.dataUrl)await storeMediaBody(m);
       data=mergeData(data,backup);
       applySettings();markDirty();renderHome(false);refreshOpenPages();
-      toast("복원했어.");
+      toast("복원했어요.");
     },{confirmText:"복원",danger:false});
   }catch{
-    toast("백업 파일을 읽지 못했어.");
+    toast("백업 파일을 읽지 못했어요.");
   }
 }
 function fmtBytes(n){
@@ -4251,7 +4251,7 @@ function openProfileSheet(){
     ${settings().profileImage?'<button class="ghost-btn" id="profileReset" type="button">기본 이미지로 되돌리기</button>':""}`);
   $("#profileChange",body).onclick=()=>$("#profilePicker").click();
   const reset=$("#profileReset",body);
-  if(reset)reset.onclick=()=>{closeSheet();updateSettings({profileImage:""});toast("기본 이미지로 바꿨어.")};
+  if(reset)reset.onclick=()=>{closeSheet();updateSettings({profileImage:""});toast("기본 이미지로 바꿨어요.")};
 }
 function handleProfileImage(file){
   if(!file)return;
@@ -4265,9 +4265,9 @@ function handleProfileImage(file){
     URL.revokeObjectURL(url);
     closeSheet();
     updateSettings({profileImage:canvas.toDataURL("image/jpeg",.85)});
-    toast("프로필 이미지를 바꿨어.");
+    toast("프로필 이미지를 바꿨어요.");
   };
-  img.onerror=()=>{URL.revokeObjectURL(url);toast("이미지를 읽지 못했어.")};
+  img.onerror=()=>{URL.revokeObjectURL(url);toast("이미지를 읽지 못했어요.")};
   img.src=url;
 }
 function readFileDataUrl(file){
@@ -4328,9 +4328,9 @@ async function handleFontUpload(files){
       const sel=customFonts().find(f=>f.id===lastId)||null;
       updateSettings({customFonts:customFonts(),customFont:sel,fontFamily:lastId});
     }
-    if(added&&!failed)toast(syncFailed?"폰트는 이 기기에 추가했어. 동기화 업로드는 실패했어.":added>1?`폰트 ${added}개를 목록에 추가했어.`:"폰트를 목록에 추가했어.");
-    else if(added)toast(`폰트 ${added}개 추가, ${failed}개는 올리지 못했어. (woff2·woff·ttf·otf · 최대 10MB)`);
-    else toast("폰트 파일을 읽지 못했어. woff2·woff·ttf·otf · 최대 10MB 파일로 다시 시도해줘.");
+    if(added&&!failed)toast(syncFailed?"폰트는 이 기기에 추가했어요. 동기화 업로드는 실패했어요.":added>1?`폰트 ${added}개를 목록에 추가했어요.`:"폰트를 목록에 추가했어요.");
+    else if(added)toast(`폰트 ${added}개 추가, ${failed}개는 올리지 못했어요. (woff2·woff·ttf·otf · 최대 10MB)`);
+    else toast("폰트 파일을 읽지 못했어요. woff2·woff·ttf·otf · 최대 10MB 파일로 다시 시도해 주세요.");
   }finally{
     fontUploading=false;
     refreshSettings();
@@ -4339,7 +4339,7 @@ async function handleFontUpload(files){
 function deleteCustomFont(id){
   const cf=customFonts().find(f=>f.id===id);
   if(!cf)return;
-  confirmSheet(`'${cf.name}' 폰트를 목록에서 삭제할까?`,async()=>{
+  confirmSheet(`'${cf.name}' 폰트를 목록에서 삭제할까요?`,async()=>{
     const fonts=customFonts().filter(f=>f.id!==id);
     const fontFamily=settings().fontFamily===id?"default":settings().fontFamily;
     const sel=fonts.find(f=>f.id===fontFamily)||null;
@@ -4357,7 +4357,7 @@ function deleteCustomFont(id){
         if(existing&&existing.sha)await githubRequest(cf.path,{method:"DELETE",body:{message:"일기 폰트 삭제",sha:existing.sha,branch:config.branch}});
       }catch(err){console.warn(err)}
     }
-    toast("폰트를 삭제했어.");
+    toast("폰트를 삭제했어요.");
   });
 }
 function homeDesignPreview(kind){
@@ -4415,7 +4415,7 @@ function renderSettings(show=true){
       <span class="grow"><span class="font-row-title">폰트 추가</span><span class="sub">여러 개 선택 가능 · woff2 · woff · ttf · otf · 개당 최대 10MB</span></span>
       <span class="font-upload-pill">${fontUploading?"올리는 중":"파일 선택"}</span>
     </button>
-    <p class="font-upload-note">추가한 폰트는 목록에 쌓이고, 눌러서 바꿀 수 있어. 큰 폰트는 localStorage에 넣지 않고 이 기기 저장소에 따로 보관해. 동기화를 켜면 비공개 레포에도 올라가서 다른 기기에서 받아와.</p>`;
+    <p class="font-upload-note">추가한 폰트는 목록에 쌓이고, 눌러서 바꿀 수 있어요. 큰 폰트는 localStorage에 넣지 않고 이 기기 저장소에 따로 보관해요. 동기화를 켜면 비공개 레포에도 올라가서 다른 기기에서 받아와요.</p>`;
   const syncStatus=syncStatusText();
   page.innerHTML=`<div class="page-inner">
     ${pageHead("설정")}
@@ -4553,7 +4553,7 @@ function renderSettings(show=true){
       </div>
       <div class="row">
         <span class="row-ic">${ICONS.faceid}</span>
-        <span class="grow">${bioLabel()}로 열기<span class="sub">${bioSupport===false?"이 기기에서는 사용할 수 없어":s.pinEnabled?"이 기기에서만 등록돼":"암호 잠금을 먼저 켜줘"}</span></span>
+        <span class="grow">${bioLabel()}로 열기<span class="sub">${bioSupport===false?"이 기기에서는 사용할 수 없어요":s.pinEnabled?"이 기기에서만 등록돼요":"암호 잠금을 먼저 켜 주세요"}</span></span>
         ${toggle("setBioEnabled",bioUsable())}
       </div>
       <button class="row" type="button" id="setPinChange">
@@ -4620,11 +4620,11 @@ function renderSettings(show=true){
     const on=!settings().moodEnabled;
     if(!on){pendingMoods=[];renderPendingTags();autoGrow()}
     updateSettings({moodEnabled:on});
-    toast(on?"기분 기록을 켰어.":"기분 기록을 껐어.");
+    toast(on?"기분 기록을 켰어요.":"기분 기록을 껐어요.");
   };
   $("#setSort",page).onclick=()=>openChoiceSheet("정렬 순서",[
-    {value:"asc",label:"오래된 일기부터",sub:"답글은 원글 아래에 묶여"},
-    {value:"desc",label:"최신 일기부터",sub:"답글은 원글 아래에 묶여"}
+    {value:"asc",label:"오래된 일기부터",sub:"답글은 원글 아래에 묶여요"},
+    {value:"desc",label:"최신 일기부터",sub:"답글은 원글 아래에 묶여요"}
   ],settings().sortAsc?"asc":"desc",v=>updateSettings({sortAsc:v==="asc"}));
   page.querySelectorAll("[data-write]").forEach(b=>b.onclick=()=>updateSettings({writeMode:b.dataset.write}));
   const range=$("#fontSizeRange",page);
@@ -4649,49 +4649,49 @@ function renderSettings(show=true){
   ],settings().weekStart,v=>updateSettings({weekStart:Number(v)}));
   $("#setPinEnabled",page).onclick=async()=>{
     if(settings().pinEnabled){
-      if(await askPin("비밀번호를 입력해줘")){
+      if(await askPin("비밀번호를 입력해 주세요")){
         if(bioState.enabled){bioState.enabled=false;saveBio()}
         updateSettings({pinEnabled:false});
-        toast("암호 잠금을 껐어.");
+        toast("암호 잠금을 껐어요.");
       }
     }else if(settings().pinHash){
       updateSettings({pinEnabled:true});
-      toast("암호 잠금을 켰어.");
+      toast("암호 잠금을 켰어요.");
     }else{
       const pinHash=await createPin();
       if(pinHash){
         updateSettings({pinHash,pinEnabled:true});
-        toast("암호 잠금을 켰어.");
+        toast("암호 잠금을 켰어요.");
       }
     }
   };
   $("#setBioEnabled",page).onclick=async()=>{
     if(bioState.enabled){
       bioState.enabled=false;saveBio();refreshSettings();
-      toast(`${bioLabel()}를 껐어.`);
+      toast(`${bioLabel()}를 껐어요.`);
       return;
     }
-    if(!(settings().pinEnabled&&settings().pinHash)){toast("암호 잠금을 먼저 켜줘.");return}
-    if(!(await checkBioSupport())){toast(`이 기기에서는 ${bioLabel()}를 사용할 수 없어.`);refreshSettings();return}
-    if(!(await askPin("비밀번호를 입력해줘")))return;
+    if(!(settings().pinEnabled&&settings().pinHash)){toast("암호 잠금을 먼저 켜 주세요.");return}
+    if(!(await checkBioSupport())){toast(`이 기기에서는 ${bioLabel()}를 사용할 수 없어요.`);refreshSettings();return}
+    if(!(await askPin("비밀번호를 입력해 주세요")))return;
     try{
       /* 이미 등록된 자격증명이 있으면 인증 테스트로 재사용하고, 안 되면 새로 등록한다. */
       let ok=false;
       if(bioState.credId){try{ok=await authenticateBio()}catch{ok=false}}
       if(ok){bioState.enabled=true;saveBio()}
       else ok=await registerBio();
-      if(ok)toast(`${bioLabel()}를 켰어.`);
+      if(ok)toast(`${bioLabel()}를 켰어요.`);
     }catch{
-      toast(`${bioLabel()} 등록을 마치지 못했어.`);
+      toast(`${bioLabel()} 등록을 마치지 못했어요.`);
     }
     refreshSettings();
   };
   $("#setPinChange",page).onclick=async()=>{
-    if(settings().pinHash&&!(await askPin("지금 비밀번호를 입력해줘")))return;
+    if(settings().pinHash&&!(await askPin("지금 비밀번호를 입력해 주세요")))return;
     const pinHash=await createPin();
     if(pinHash){
       updateSettings({pinHash,pinEnabled:true});
-      toast("암호를 바꿨어.");
+      toast("암호를 바꿨어요.");
     }
   };
   const saveSyncConfig=()=>{
@@ -5011,7 +5011,7 @@ function init(){
   bindPicker("#fontPicker",files=>handleFontUpload(files));
   bindPicker("#backupPicker",files=>restoreBackup(files[0]));
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){$("#micBtn").classList.add("off");$("#micBtn").title="이 브라우저는 음성 입력을 지원하지 않아"}
+  if(!SR){$("#micBtn").classList.add("off");$("#micBtn").title="이 브라우저는 음성 입력을 지원하지 않아요"}
   $("#micBtn").onclick=e=>startDictation($("#input"),e.currentTarget,autoGrow);
   // 팝오버/메뉴는 바깥을 누르는 즉시 닫는다. 여는 버튼과 팝오버 안쪽은 제외해
   // 토글·날짜/시간 전환·휠 스크롤이 그대로 동작하게 한다.
