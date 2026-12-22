@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v207";
+const APP_VERSION="v208";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -2078,6 +2078,7 @@ function openCompose(opts={}){
           <div id="composeMood" class="compose-mood hidden"></div>
         </div>
       </div>
+      <div id="dictationBarCompose" class="record-bar dictation-bar-compose hidden"></div>
       <div class="compose-toolbar">
         <label class="tool-btn" id="composeCamera" for="cameraPicker" aria-label="사진 찍기">${ICONS.camera}</label>
         <label class="tool-btn" id="composeLibrary" for="filePicker" aria-label="보관함에서 선택">${ICONS.photo}</label>
@@ -2404,7 +2405,11 @@ function applyWheelValue(name,idx){
   d.setSeconds(0,0);
   updateComposePills();
 }
-/* 음성 입력: Web Speech, ko-KR, 중간 결과까지 실시간 반영. 다시 누르면 멈춘다. */
+/* 음성 입력(음성인식): Web Speech, ko-KR, 중간 결과까지 실시간 반영.
+   v208: 듣는 중 바에 취소/완료. 완료는 받아쓴 글을 그대로 두고 멈추고,
+   취소는 시작 전 원래 글로 되돌린 뒤 늦게 오는 인식 결과를 버린다.
+   마이크를 다시 눌러도 완료와 같다. (음성인식에는 일시정지가 없어
+   녹음 바와 달리 일시정지 버튼은 없다.) */
 let recognition=null;
 function startDictation(target,btn,onDone){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -2413,9 +2418,25 @@ function startDictation(target,btn,onDone){
   const rec=new SR();recognition=rec;
   rec.lang="ko-KR";rec.interimResults=true;rec.continuous=true;
   const cur=target.isContentEditable?editorText(target):target.value;const base=cur?cur.replace(/\s+$/,"")+" ":"";
-  let finalText="";
+  let finalText="",cancelled=false,finished=false;
+  const bar=target.id==="composeInput"?$("#dictationBarCompose"):$("#dictationBar");
+  const hideBar=()=>{if(bar){bar.classList.add("hidden");bar.innerHTML=""}queueKbSync()};
   if(btn)btn.classList.add("listening");
+  if(bar){
+    bar.classList.remove("hidden");
+    bar.innerHTML=`<span class="record-dot"></span><span class="record-label">듣는 중</span><button type="button" id="dictationCancel">취소</button><button type="button" id="dictationStop" class="record-stop">완료</button>`;
+    bar.querySelectorAll("button").forEach(b=>b.addEventListener("pointerdown",e=>e.preventDefault()));
+    $("#dictationStop",bar).onclick=()=>{try{rec.stop()}catch{done()}};
+    $("#dictationCancel",bar).onclick=()=>{
+      cancelled=true;
+      if(target.isContentEditable)setEditor(target,cur);else target.value=cur;
+      try{rec.abort()}catch{try{rec.stop()}catch{}}
+      done();toast("음성 입력을 취소했어요.");
+    };
+    queueKbSync();
+  }
   rec.onresult=e=>{
+    if(cancelled)return;
     let interim="";
     for(let i=e.resultIndex;i<e.results.length;i++){
       const r=e.results[i];
@@ -2424,10 +2445,10 @@ function startDictation(target,btn,onDone){
     if(target.isContentEditable)setEditor(target,base+finalText+interim);else target.value=base+finalText+interim;
     if(onDone)onDone();
   };
-  const done=()=>{if(btn)btn.classList.remove("listening");if(recognition===rec)recognition=null;if(onDone)onDone()};
+  const done=()=>{if(finished)return;finished=true;hideBar();if(btn)btn.classList.remove("listening");if(recognition===rec)recognition=null;if(onDone)onDone()};
   rec.onend=done;
   rec.onerror=e=>{
-    if(e.error==="not-allowed"||e.error==="service-not-allowed")toast("마이크 권한을 허용해 주세요.");
+    if(!cancelled&&(e.error==="not-allowed"||e.error==="service-not-allowed"))toast("마이크 권한을 허용해 주세요.");
     done();
   };
   try{rec.start()}catch{done()}
