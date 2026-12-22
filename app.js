@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v245";
+const APP_VERSION="v247";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -4707,23 +4707,49 @@ let googleDriveScopeOk=true,driveLastError="";
 /* v244: 액세스 토큰(1시간)을 기기에만 저장해 앱을 다시 열어도 만료 전에는
    바로 자동 동기화한다. 만료·로그아웃·401이면 지운다. */
 const GOOGLE_TOKEN_KEY="shhDiary.googleToken.v1";
-function saveGoogleToken(){try{store.set(GOOGLE_TOKEN_KEY,JSON.stringify({token:googleAccessToken,expiry:googleTokenExpiry,scopeOk:googleDriveScopeOk}))}catch{}}
+/* v246: 토큰 유지 버그 수정.
+   - 로그인 실패(팝업 닫기·네트워크 오류)로 기존 유효 토큰까지 지우지 않는다.
+   - 만료 시각이 지났어도 실제 동기화가 401로 실패하기 전에는 "다시 연결"로
+     고정하지 않는다. 만료 5분 전~직후에는 상태만 유지하고 동기화를 시도해
+     서버 판정을 받는다(만료 계산에 이미 60초 여유를 뒀다).
+   - 프로필 저장이 꼬였어도 토큰만으로 복원하고, 프로필은 userinfo로 채운다. */
+let googleAuthFailed=false;
+function saveGoogleToken(){
+  if(!googleAccessToken)return;
+  try{store.set(GOOGLE_TOKEN_KEY,JSON.stringify({token:googleAccessToken,expiry:googleTokenExpiry,scopeOk:googleDriveScopeOk,email:(googleConfig.profile&&googleConfig.profile.email)||""}))}catch{}
+}
 function clearGoogleToken(){googleAccessToken="";googleTokenExpiry=0;store.del(GOOGLE_TOKEN_KEY)}
 function armGoogleTokenTimer(){
   clearTimeout(googleTokenTimer);
+  /* 만료 시각에 토큰을 바로 지우지 않는다. 상태만 다시 그려 두고,
+     실제 동기화 실패(401) 때만 재연결을 안내한다. */
   googleTokenTimer=setTimeout(()=>{
-    clearGoogleToken();
     updateDriveStatusUI();refreshSettingsIfIdle();
   },Math.max(1000,googleTokenExpiry-Date.now()));
 }
-try{
-  const saved=JSON.parse(store.get(GOOGLE_TOKEN_KEY)||"null");
-  if(saved&&saved.token&&Number(saved.expiry)>Date.now()&&googleConfig.profile){
-    googleAccessToken=saved.token;googleTokenExpiry=Number(saved.expiry);
+function restoreGoogleToken(){
+  try{
+    const saved=JSON.parse(store.get(GOOGLE_TOKEN_KEY)||"null");
+    if(!saved||!saved.token)return false;
+    const expiry=Number(saved.expiry)||0;
+    /* 만료 후 5분까지는 복원해 동기화를 시도한다. 그보다 오래됐으면 정리. */
+    if(expiry<=Date.now()-5*60*1000){store.del(GOOGLE_TOKEN_KEY);return false}
+    const profileEmail=googleConfig.profile&&googleConfig.profile.email;
+    if(saved.email&&profileEmail&&saved.email.toLowerCase()!==profileEmail.toLowerCase())return false;
+    googleAccessToken=saved.token;googleTokenExpiry=expiry;
     googleDriveScopeOk=saved.scopeOk!==false;
+    googleAuthFailed=false;
     armGoogleTokenTimer();
-  }
-}catch{}
+    return true;
+  }catch{return false}
+}
+restoreGoogleToken();
+/* 다른 탭/창에서 로그인·로그아웃하면 이 창도 토큰 상태를 맞춘다. */
+window.addEventListener("storage",e=>{
+  if(e.key!==GOOGLE_TOKEN_KEY)return;
+  if(e.newValue){if(restoreGoogleToken()){updateDriveStatusUI();refreshSettingsIfIdle()}}
+  else{googleAccessToken="";googleTokenExpiry=0;updateDriveStatusUI();refreshSettingsIfIdle()}
+});
 function googleScopeHasDrive(scopeStr){
   return String(scopeStr||"").split(/\s+/).includes("https://www.googleapis.com/auth/drive.appdata");
 }
@@ -4740,7 +4766,9 @@ function driveErrorText(err){
 let driveSyncing=false,driveSyncQueued=false,driveTimer=null,driveRetryDelay=0;
 let driveSyncState=driveDirty?"pending":"idle",drivePulledAccount="",lastDrivePullAt=0;
 let silentLoginTriedAt=0,silentLoginPending=false,silentLoginFailed=false;
-const googleLoggedIn=()=>!!(googleAccessToken&&Date.now()<googleTokenExpiry);
+/* 토큰이 있고 실제 인증 실패가 없으면 연결된 것으로 본다.
+   만료 시각을 살짝 넘겨도 동기화를 시도해 서버 판정을 받는다. */
+const googleLoggedIn=()=>!!(googleAccessToken&&!googleAuthFailed&&Date.now()<googleTokenExpiry+5*60*1000);
 function saveGoogleConfig(){store.set(LS.google,JSON.stringify({profile:googleConfig.profile||null}))}
 function driveStatusText(){
   if(driveSyncState==="syncing")return "동기화 중이에요…";
@@ -4785,6 +4813,7 @@ async function googleLogin({silent=false,forceConsent=false}={}){
   if(silent)return false; /* v239: 자동 팝업 금지 — 수동 버튼에서만 연다 */
   if(googleBusy)return false;
   googleBusy=true;
+  const prevToken=googleAccessToken,prevExpiry=googleTokenExpiry,prevScopeOk=googleDriveScopeOk;
   try{
     await loadGoogleScript();
     const requestToken=prompt=>new Promise((resolve,reject)=>{
@@ -4812,7 +4841,7 @@ async function googleLogin({silent=false,forceConsent=false}={}){
       token=await requestToken("consent");
     }
     googleDriveScopeOk=googleScopeHasDrive(token.scope);
-    silentLoginFailed=false;
+    silentLoginFailed=false;googleAuthFailed=false;
     googleAccessToken=token.access_token;
     googleTokenExpiry=Date.now()+((Number(token.expires_in)||3600)-60)*1000;
     saveGoogleToken();
@@ -4828,6 +4857,7 @@ async function googleLogin({silent=false,forceConsent=false}={}){
     const prevAccount=currentAccount;
     googleConfig.profile=profile;
     saveGoogleConfig();
+    saveGoogleToken(); /* 프로필 이메일까지 포함해 다시 저장 */
     if(acct!==currentAccount){
       /* 게스트로 쓰던 일기는 이 기기에서 처음 로그인하는 계정에만 복사해 이어받는다.
          게스트 원본은 지우지 않는다. 이미 쓰던 계정이면 계정 데이터만 보여 준다. */
@@ -4851,7 +4881,14 @@ async function googleLogin({silent=false,forceConsent=false}={}){
     return true;
   }catch(err){
     console.warn(err);
-    clearGoogleToken();
+    /* 팝업 닫기·네트워크 오류 같은 로그인 실패로 기존 유효 토큰까지
+       지우지 않는다. 새 토큰을 받았던 경우에만 이전 상태로 되돌린다. */
+    if(prevToken&&prevExpiry>Date.now()){
+      googleAccessToken=prevToken;googleTokenExpiry=prevExpiry;googleDriveScopeOk=prevScopeOk;
+      saveGoogleToken();armGoogleTokenTimer();
+    }else if(!prevToken){
+      googleAccessToken="";googleTokenExpiry=0;
+    }
     if(!silent)toast("구글 로그인에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
     updateDriveStatusUI();
     return false;
@@ -4879,7 +4916,7 @@ function googleLogout(){
   cleanGuestCopies([data],{clearProfile:true});
   clearTimeout(driveTimer);driveTimer=null;
   clearTimeout(googleTokenTimer);googleTokenTimer=null;
-  clearGoogleToken();googleDriveScopeOk=true;driveLastError="";
+  clearGoogleToken();googleDriveScopeOk=true;driveLastError="";googleAuthFailed=false;
   googleConfig.profile=null;saveGoogleConfig();
   driveQuota=null;driveQuotaFailed=false;driveQuotaAccount="";
   drivePulledAccount="";driveSyncState="idle";
@@ -5099,6 +5136,7 @@ async function driveSyncNow({manual=false}={}){
     const pushed=await drivePush(files);
     if(currentAccount!==acctAtStart)return false;
     const failed=pulled.mediaFailed+pushed.failed;
+    googleAuthFailed=false;
     if(!failed)driveLastError="";
     lastDriveSyncAt=new Date().toISOString();
     if(dataRev===revAtStart&&!failed){
@@ -5117,6 +5155,7 @@ async function driveSyncNow({manual=false}={}){
     driveSyncState="error";
     driveLastError=driveErrorText(err);
     if(err.status===401){
+      googleAuthFailed=true;
       clearGoogleToken();
       refreshSettingsIfIdle();updateDriveStatusUI();
     }else if(err.status===403){
@@ -5547,6 +5586,10 @@ function renderSettings(show=true){
     <p class="font-upload-note">추가한 폰트는 목록에 쌓이고, 눌러서 바꿀 수 있어요. 큰 폰트는 localStorage에 넣지 않고 이 기기 저장소에 따로 보관해요. 동기화를 켜면 비공개 레포에도 올라가서 다른 기기에서 받아와요.</p>`;
   const syncStatus=syncStatusText();
   const gp=googleConfig.profile;
+  /* v247: 저장 공간은 지금 연결된 곳만 보여 준다.
+     구글 계정이 있으면 드라이브만(깃허브도 연결돼 있으면 구글 우선),
+     구글 없이 깃허브만 연결됐으면 깃허브+기기, 둘 다 없으면 기기만. */
+  const storageMode=gp?"google":(isConfigured()?"github":"device");
   const googleLoginBtnHTML=`<button class="login-google-btn google-login-btn" id="googleLoginBtn" type="button" ${googleBusy?"disabled":""}>${GOOGLE_G_SVG}<span>${googleBusy?"로그인 중이에요…":"Google로 로그인"}</span></button>`;
   const googleAccountHTML=`
     <div class="group-label">프로필</div>
@@ -5729,7 +5772,15 @@ ${googleAccountHTML}
 
     <div class="group-label">저장 공간</div>
     <div class="group">
-      <div class="storage-block">
+      ${storageMode==="google"?`<div class="storage-block last">
+        <div class="storage-head">
+          <span class="row-ic">${ICONS.globe}</span>
+          <span class="grow">구글 드라이브<span class="sub" id="driveQuotaSub">${esc(driveQuotaTexts().sub)}</span></span>
+          <span class="val" id="driveQuotaVal">${esc(driveQuotaTexts().val)}</span>
+        </div>
+        <div class="storage-bar drive${driveQuotaTexts().pct===null?" hidden-bar":""}"><i id="driveQuotaBar" class="${driveQuotaTexts().pct!==null&&driveQuotaTexts().pct>=90?"full":""}" style="width:${driveQuotaTexts().pct===null?0:Math.max(driveQuotaTexts().pct,driveQuotaTexts().pct>0?1.5:0)}%"></i></div>
+      </div>`:`
+      <div class="storage-block${storageMode==="device"?" last":""}">
         <div class="storage-head">
           <span class="row-ic">${ICONS.phone}</span>
           <span class="grow">기기 저장 공간</span>
@@ -5737,19 +5788,11 @@ ${googleAccountHTML}
         </div>
         ${storageDetailHTML(usage)}
       </div>
-      <div class="row">
+      ${storageMode==="github"?`<div class="row">
         <span class="row-ic">${ICONS.branch}</span>
         <span class="grow">동기화 저장 용량<span class="sub">비공개 레포 전체</span></span>
         <span class="val" id="repoSizeVal">${repoSizeText()}</span>
-      </div>
-      ${gp?`<div class="storage-block last">
-        <div class="storage-head">
-          <span class="row-ic">${ICONS.globe}</span>
-          <span class="grow">구글 드라이브<span class="sub" id="driveQuotaSub">${esc(driveQuotaTexts().sub)}</span></span>
-          <span class="val" id="driveQuotaVal">${esc(driveQuotaTexts().val)}</span>
-        </div>
-        <div class="storage-bar drive${driveQuotaTexts().pct===null?" hidden-bar":""}"><i id="driveQuotaBar" class="${driveQuotaTexts().pct!==null&&driveQuotaTexts().pct>=90?"full":""}" style="width:${driveQuotaTexts().pct===null?0:Math.max(driveQuotaTexts().pct,driveQuotaTexts().pct>0?1.5:0)}%"></i></div>
-      </div>`:""}
+      </div>`:""}`}
     </div>
 
     <p class="note" style="text-align:center;margin-top:26px">모먼트 ${APP_VERSION}</p>
@@ -5866,12 +5909,15 @@ ${googleAccountHTML}
   };}
   $("#backupExport",page).onclick=exportBackup;
   $("#backupRestore",page).onclick=()=>$("#backupPicker").click();
-  if(show){maybeSilentGoogleLogin(true);fetchRepoSize();fetchDriveQuota(true);
+  if(show){maybeSilentGoogleLogin(true);
+    /* v247: 화면에 보이는 저장 공간만 조회한다. */
+    if(storageMode==="github")fetchRepoSize();
+    if(storageMode==="google")fetchDriveQuota(true);
     /* v244: 토큰이 살아 있으면 설정 열 때 자동으로 받아 병합한다. */
     if(googleLoggedIn()&&googleDriveScopeOk&&(driveDirty||Date.now()-lastDrivePullAt>=60000))
       driveSyncNow().catch(()=>{});
   }
-  else if(!page.classList.contains("hidden"))fetchDriveQuota();
+  else if(!page.classList.contains("hidden")&&storageMode==="google")fetchDriveQuota();
 }
 
 /* v132: 홈 결정적 재설계 — 작성 시트(v124/v129 성공 방식)와 동일하게
@@ -6102,6 +6148,7 @@ function init(){
     renderReplyBar();
     autoGrow();
     if(isConfigured())pullRemote(true).then(()=>{if(dirty)schedulePush(300)});
+    if(!googleAccessToken)restoreGoogleToken();
     if(googleLoggedIn())driveSyncNow().catch(()=>{});
     else maybeSilentGoogleLogin(true);
     if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
