@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v231";
+const APP_VERSION="v232";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -4719,7 +4719,7 @@ function googleStatusText(){
   const p=googleConfig.profile;
   if(googleLoggedIn()&&p)return driveStatusText();
   if(p)return "로그인이 만료됐어요. 다시 로그인해 주세요.";
-  return "아직 로그인하지 않았어요.";
+  return "";
 }
 function refreshSettingsIfIdle(){
   const ae=document.activeElement;
@@ -4829,45 +4829,9 @@ function googleLogout(){
   refreshSettings();
 }
 
-/* v228: 전체 화면 로그인 페이지 — 설정 버튼을 누르면 열리고, 여기서 구글 계정 선택으로 이어진다.
+/* v232: 로그인 버튼을 설정 맨 위에 바로 배치 — 누르면 곧장 구글 계정 선택으로 이어진다.
    계정 선택 화면 자체는 구글이 띄우는 화면이라 앱에서 만들지 않는다. */
 const GOOGLE_G_SVG=`<svg class="google-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>`;
-function closeGoogleLoginScreen(){
-  const el=document.getElementById("googleLoginScreen");
-  if(el)el.remove();
-}
-function openGoogleLoginScreen(){
-  closeGoogleLoginScreen();
-  const el=document.createElement("div");
-  el.className="login-screen";el.id="googleLoginScreen";
-  el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label","로그인");
-  el.innerHTML=`
-    <div class="login-head">
-      <span class="login-head-spacer" aria-hidden="true"></span>
-      <h1>로그인</h1>
-      <button class="login-close" id="loginCloseBtn" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    </div>
-    <div class="login-body">
-      <img class="login-icon" src="icon-192.png?v=${APP_VERSION.slice(1)}" alt="모먼트">
-      <p class="login-desc">구글 계정으로 로그인하면<br>일기를 드라이브에 안전하게 백업하고<br>다른 기기에서도 이어서 쓸 수 있어요.</p>
-      <button class="login-google-btn" id="loginGoogleBtn" type="button">${GOOGLE_G_SVG}<span>Google로 로그인</span></button>
-      <p class="login-note">드라이브의 앱 전용 숨은 폴더에만 저장해요.</p>
-    </div>`;
-  document.body.appendChild(el);
-  el.querySelector("#loginCloseBtn").onclick=closeGoogleLoginScreen;
-  const btn=el.querySelector("#loginGoogleBtn");
-  btn.onclick=async()=>{
-    if(googleBusy)return;
-    btn.disabled=true;
-    btn.querySelector("span").textContent="로그인 중이에요…";
-    const ok=await googleLogin();
-    if(ok){closeGoogleLoginScreen();refreshSettings();return}
-    if(document.body.contains(el)){
-      btn.disabled=false;
-      btn.querySelector("span").textContent="Google로 로그인";
-    }
-  };
-}
 
 /* v230: 프로필 수정 — 왼쪽 프로필 이미지를 누르면 이름·이미지를 바꿀 수 있다.
    이름과 이미지는 계정 데이터(settings)에 저장돼 드라이브/GitHub로 동기화된다. */
@@ -5452,14 +5416,13 @@ function renderSettings(show=true){
         <span class="grow">드라이브 자동 동기화<span class="sub" id="googleStatus">${esc(googleStatusText())}</span></span>
         ${googleLoggedIn()?`<button class="google-sync-now" id="driveSyncNowBtn" type="button" ${driveSyncing?"disabled":""}>지금 동기화</button>`:""}
       </div>
-      ${googleLoggedIn()?"":`<button class="primary-btn google-login-btn" id="googleLoginBtn" type="button" ${googleBusy?"disabled":""}><span class="google-g" aria-hidden="true">G</span>다시 로그인</button>`}
+      ${googleLoggedIn()?"":`<button class="login-google-btn google-login-btn" id="googleLoginBtn" type="button" ${googleBusy?"disabled":""}>${GOOGLE_G_SVG}<span>${googleBusy?"로그인 중이에요…":"Google로 로그인"}</span></button>`}
       <button class="row google-logout-row" id="googleLogoutBtn" type="button">
         <span class="row-ic">${logoutIcon}</span>
         <span class="grow">로그아웃</span>
       </button>`
-      :`<button class="primary-btn google-login-btn" id="googleLoginBtn" type="button" ${googleBusy?"disabled":""}><span class="google-g" aria-hidden="true">G</span>구글 계정으로 로그인</button>
-      <p class="note" id="googleStatus" style="margin-top:12px">${esc(googleStatusText())}</p>`}
-      <p class="note google-note">로그아웃하면 이 계정 일기는 숨겨져요. 같은 계정으로 다시 로그인하면 보여요.</p>
+      :`<button class="login-google-btn google-login-btn" id="googleLoginBtn" type="button" ${googleBusy?"disabled":""}>${GOOGLE_G_SVG}<span>${googleBusy?"로그인 중이에요…":"Google로 로그인"}</span></button>`}
+      <p class="note google-note">${gp?"로그아웃하면 이 계정 일기는 숨겨져요. 같은 계정으로 다시 로그인하면 보여요.":"로그인하면 일기가 드라이브에 자동으로 동기화돼요."}</p>
     </div>
 `;
   page.innerHTML=`<div class="page-inner">
@@ -5755,7 +5718,7 @@ ${googleAccountHTML}
   };
   $("#syncSave",page).onclick=async()=>{saveSyncConfig();await syncNow();refreshSettings()};
   $("#syncNowBtn",page).onclick=async()=>{saveSyncConfig();await syncNow();refreshSettings()};
-  {const b=$("#googleLoginBtn",page);if(b)b.onclick=()=>openGoogleLoginScreen();}
+  {const b=$("#googleLoginBtn",page);if(b)b.onclick=async()=>{if(googleBusy)return;b.disabled=true;const sp=b.querySelector("span");if(sp)sp.textContent="로그인 중이에요…";await googleLogin();refreshSettings();};}
   {const b=$("#googleProfileBtn",page);if(b)b.onclick=openGoogleProfileSheet;}
   {const b=$("#googleLogoutBtn",page);if(b)b.onclick=googleLogout;}
   {const b=$("#driveSyncNowBtn",page);if(b)b.onclick=()=>driveSyncNow({manual:true});}
