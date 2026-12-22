@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v243";
+const APP_VERSION="v245";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -4703,6 +4703,40 @@ function switchAccount(acct){
 const GOOGLE_CLIENT_ID="72183755429-n2dr2609nhvv919ketdkhda0qsfegcia.apps.googleusercontent.com";
 const GOOGLE_SCOPES="openid email profile https://www.googleapis.com/auth/drive.appdata";
 let googleAccessToken="",googleTokenExpiry=0,googleBusy=false,googleTokenTimer=null;
+let googleDriveScopeOk=true,driveLastError="";
+/* v244: 액세스 토큰(1시간)을 기기에만 저장해 앱을 다시 열어도 만료 전에는
+   바로 자동 동기화한다. 만료·로그아웃·401이면 지운다. */
+const GOOGLE_TOKEN_KEY="shhDiary.googleToken.v1";
+function saveGoogleToken(){try{store.set(GOOGLE_TOKEN_KEY,JSON.stringify({token:googleAccessToken,expiry:googleTokenExpiry,scopeOk:googleDriveScopeOk}))}catch{}}
+function clearGoogleToken(){googleAccessToken="";googleTokenExpiry=0;store.del(GOOGLE_TOKEN_KEY)}
+function armGoogleTokenTimer(){
+  clearTimeout(googleTokenTimer);
+  googleTokenTimer=setTimeout(()=>{
+    clearGoogleToken();
+    updateDriveStatusUI();refreshSettingsIfIdle();
+  },Math.max(1000,googleTokenExpiry-Date.now()));
+}
+try{
+  const saved=JSON.parse(store.get(GOOGLE_TOKEN_KEY)||"null");
+  if(saved&&saved.token&&Number(saved.expiry)>Date.now()&&googleConfig.profile){
+    googleAccessToken=saved.token;googleTokenExpiry=Number(saved.expiry);
+    googleDriveScopeOk=saved.scopeOk!==false;
+    armGoogleTokenTimer();
+  }
+}catch{}
+function googleScopeHasDrive(scopeStr){
+  return String(scopeStr||"").split(/\s+/).includes("https://www.googleapis.com/auth/drive.appdata");
+}
+function driveErrorText(err){
+  const st=err&&err.status;
+  if(st===401)return "로그인이 만료됐어요";
+  if(st===403)return "드라이브 권한이 없어요";
+  if(st===404)return "드라이브 파일을 찾지 못했어요";
+  if(st===429)return "요청이 많아 잠시 뒤 다시 시도해요";
+  if(st>=500)return "구글 쪽 오류예요 · 잠시 뒤 다시 시도해요";
+  if(err instanceof TypeError)return "연결을 확인해 주세요";
+  return "자동으로 다시 시도해요";
+}
 let driveSyncing=false,driveSyncQueued=false,driveTimer=null,driveRetryDelay=0;
 let driveSyncState=driveDirty?"pending":"idle",drivePulledAccount="",lastDrivePullAt=0;
 let silentLoginTriedAt=0,silentLoginPending=false,silentLoginFailed=false;
@@ -4710,13 +4744,14 @@ const googleLoggedIn=()=>!!(googleAccessToken&&Date.now()<googleTokenExpiry);
 function saveGoogleConfig(){store.set(LS.google,JSON.stringify({profile:googleConfig.profile||null}))}
 function driveStatusText(){
   if(driveSyncState==="syncing")return "동기화 중이에요…";
-  if(driveSyncState==="error")return "동기화 실패 · 자동으로 다시 시도해요";
+  if(driveSyncState==="error")return `동기화 실패 · ${driveLastError||"자동으로 다시 시도해요"}`;
   if(driveDirty)return "곧 자동으로 올라가요";
   if(lastDriveSyncAt)return `마지막 동기화 ${fmtTime(lastDriveSyncAt)}`;
   return "자동 동기화 켜짐";
 }
 function googleStatusText(){
   const p=googleConfig.profile;
+  if(googleLoggedIn()&&p&&!googleDriveScopeOk)return "드라이브 권한이 필요해요 · 지금 동기화를 눌러 주세요";
   if(googleLoggedIn()&&p)return driveStatusText();
   if(p)return "다시 연결이 필요해요 · 지금 동기화를 눌러 주세요";
   return "";
@@ -4746,13 +4781,13 @@ function loadGoogleScript(){
   });
   return googleScriptPromise;
 }
-async function googleLogin({silent=false}={}){
+async function googleLogin({silent=false,forceConsent=false}={}){
   if(silent)return false; /* v239: 자동 팝업 금지 — 수동 버튼에서만 연다 */
   if(googleBusy)return false;
   googleBusy=true;
   try{
     await loadGoogleScript();
-    const token=await new Promise((resolve,reject)=>{
+    const requestToken=prompt=>new Promise((resolve,reject)=>{
       let settled=false,timer=null;
       const done=(fn,v)=>{if(settled)return;settled=true;clearTimeout(timer);fn(v)};
       const client=google.accounts.oauth2.initTokenClient({
@@ -4767,18 +4802,21 @@ async function googleLogin({silent=false}={}){
         },
         error_callback:err=>done(reject,new Error((err&&err.type)||"oauth error"))
       });
-      client.requestAccessToken({prompt:"select_account"});
+      client.requestAccessToken({prompt});
       timer=setTimeout(()=>done(reject,new Error("oauth timeout")),120000);
     });
+    let token=await requestToken(forceConsent?"consent":"select_account");
+    /* 드라이브 권한이 빠진 채 동의됐으면(체크 해제 등) 동기화가 403으로
+       계속 실패한다. 동의 화면을 한 번 더 띄워 권한을 받는다. */
+    if(!googleScopeHasDrive(token.scope)){
+      token=await requestToken("consent");
+    }
+    googleDriveScopeOk=googleScopeHasDrive(token.scope);
     silentLoginFailed=false;
     googleAccessToken=token.access_token;
     googleTokenExpiry=Date.now()+((Number(token.expires_in)||3600)-60)*1000;
-    clearTimeout(googleTokenTimer);
-    googleTokenTimer=setTimeout(()=>{
-      googleAccessToken="";googleTokenExpiry=0;
-      updateDriveStatusUI();refreshSettingsIfIdle();
-      maybeSilentGoogleLogin(true);
-    },Math.max(1000,googleTokenExpiry-Date.now()));
+    saveGoogleToken();
+    armGoogleTokenTimer();
     const res=await fetch("https://www.googleapis.com/oauth2/v3/userinfo",{
       headers:{Authorization:`Bearer ${googleAccessToken}`}
     });
@@ -4801,11 +4839,19 @@ async function googleLogin({silent=false}={}){
     markAccountSeen(acct);
     if(!silent)toast("구글 계정으로 로그인했어요.");
     refreshSettingsIfIdle();updateDriveStatusUI();
-    driveSyncNow().catch(()=>{});
+    /* v244: 로그인 직후 바로 받아 병합+올리기까지 끝낸다.
+       실패하면 이유를 상태 문구와 토스트로 알려 준다. */
+    googleBusy=false;
+    if(googleDriveScopeOk){
+      const ok=await driveSyncNow();
+      if(!ok&&driveSyncState==="error"&&!silent)
+        toast(`드라이브 동기화에 실패했어요 · ${driveLastError||"잠시 뒤 다시 시도해 주세요"}`);
+    }else if(!silent)toast("드라이브 권한이 필요해요. 지금 동기화를 눌러 주세요.");
+    refreshSettingsIfIdle();updateDriveStatusUI();
     return true;
   }catch(err){
     console.warn(err);
-    googleAccessToken="";googleTokenExpiry=0;
+    clearGoogleToken();
     if(!silent)toast("구글 로그인에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
     updateDriveStatusUI();
     return false;
@@ -4833,7 +4879,7 @@ function googleLogout(){
   cleanGuestCopies([data],{clearProfile:true});
   clearTimeout(driveTimer);driveTimer=null;
   clearTimeout(googleTokenTimer);googleTokenTimer=null;
-  googleAccessToken="";googleTokenExpiry=0;
+  clearGoogleToken();googleDriveScopeOk=true;driveLastError="";
   googleConfig.profile=null;saveGoogleConfig();
   driveQuota=null;driveQuotaFailed=false;driveQuotaAccount="";
   drivePulledAccount="";driveSyncState="idle";
@@ -4964,12 +5010,18 @@ function referencedMedia(){
    덮어쓰지 않으며, 삭제 tombstone도 병합으로 전파된다. */
 async function drivePullMerge(files){
   const byName=new Map(files.map(f=>[f.name,f]));
-  const diary=byName.get("diary.json");
+  /* diary.json이 중복으로 생겼으면 전부 병합한다(최신 파일이 마지막).
+     하나만 골라 읽으면 다른 파일에 있는 글이 안 보일 수 있다. */
+  const diaries=files.filter(f=>f.name==="diary.json")
+    .sort((a,b)=>new Date(a.modifiedTime||0)-new Date(b.modifiedTime||0));
+  const diary=diaries[diaries.length-1];
   let mediaFailed=0;
   if(diary){
-    const res=await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(diary.id)}?alt=media`);
-    const remote=normalizeData(await res.json());
-    data=mergeData(data,remote);
+    for(const d of diaries){
+      const res=await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(d.id)}?alt=media`);
+      const remote=normalizeData(await res.json());
+      data=mergeData(data,remote);
+    }
     for(const m of referencedMedia().values()){
       if(await mediaBlob(m))continue;
       const f=byName.get(driveMediaName(m));
@@ -5008,9 +5060,16 @@ async function drivePush(files){
   }
   const payload=syncPayload(true);
   payload.updatedAt=new Date().toISOString();
+  const diaries=files.filter(f=>f.name==="diary.json")
+    .sort((a,b)=>new Date(a.modifiedTime||0)-new Date(b.modifiedTime||0));
+  const diaryTarget=diaries[diaries.length-1];
   await driveUploadFile("diary.json",
     new Blob([JSON.stringify(payload)],{type:"application/json"}),
-    "application/json",(byName.get("diary.json")||{}).id);
+    "application/json",diaryTarget&&diaryTarget.id);
+  for(const d of diaries.slice(0,-1)){
+    try{await driveDeleteFile(d.id);deleted++}
+    catch(err){failed++;console.warn(err)}
+  }
   for(const f of files){
     if(!f.name||!f.name.startsWith("media-")||referencedNames.has(f.name))continue;
     try{await driveDeleteFile(f.id);deleted++}
@@ -5021,6 +5080,12 @@ async function drivePush(files){
 async function driveSyncNow({manual=false}={}){
   if(!googleLoggedIn()){
     if(manual)toast("구글 계정으로 먼저 로그인해 주세요.");
+    return false;
+  }
+  if(!googleDriveScopeOk){
+    driveSyncState="error";driveLastError="드라이브 권한이 없어요";
+    updateDriveStatusUI();
+    if(manual)toast("드라이브 권한이 필요해요. 다시 로그인해 주세요.");
     return false;
   }
   if(appLocked){syncDeferred=true;return false}
@@ -5034,6 +5099,7 @@ async function driveSyncNow({manual=false}={}){
     const pushed=await drivePush(files);
     if(currentAccount!==acctAtStart)return false;
     const failed=pulled.mediaFailed+pushed.failed;
+    if(!failed)driveLastError="";
     lastDriveSyncAt=new Date().toISOString();
     if(dataRev===revAtStart&&!failed){
       driveDirty=false;driveRetryDelay=0;driveSyncState="idle";
@@ -5049,13 +5115,17 @@ async function driveSyncNow({manual=false}={}){
   }catch(err){
     console.warn(err);
     driveSyncState="error";
+    driveLastError=driveErrorText(err);
     if(err.status===401){
-      googleAccessToken="";googleTokenExpiry=0;
+      clearGoogleToken();
       refreshSettingsIfIdle();updateDriveStatusUI();
-      maybeSilentGoogleLogin();
+    }else if(err.status===403){
+      /* 권한이 없으면 자동 재시도로는 안 풀린다. 상태 문구로 안내만 한다. */
+      googleDriveScopeOk=false;saveGoogleToken();
+      refreshSettingsIfIdle();updateDriveStatusUI();
     }else scheduleDriveRetry();
     updateDriveStatusUI();
-    if(manual)toast("드라이브 동기화에 실패했어요. 로그인 상태를 확인해 주세요.");
+    if(manual)toast(`드라이브 동기화에 실패했어요 · ${driveLastError}`);
     return false;
   }finally{
     driveSyncing=false;updateDriveStatusUI();
@@ -5185,20 +5255,27 @@ function driveQuotaAcct(){
 }
 function driveQuotaTexts(){
   const gp=googleConfig.profile;
-  if(!gp)return{sub:"",val:""};
-  if(!googleLoggedIn())return{sub:"다시 연결이 필요해요",val:"—"};
-  if(driveQuotaAccount!==driveQuotaAcct()||driveQuotaLoading)return{sub:"확인 중이에요",val:"—"};
-  if(driveQuotaFailed||!driveQuota)return{sub:"확인하지 못했어요",val:"—"};
+  if(!gp)return{sub:"",val:"",pct:null};
+  if(!googleLoggedIn())return{sub:"다시 연결이 필요해요",val:"—",pct:null};
+  if(driveQuotaAccount!==driveQuotaAcct()||driveQuotaLoading)return{sub:"확인 중이에요",val:"—",pct:null};
+  if(driveQuotaFailed||!driveQuota)return{sub:"확인하지 못했어요",val:"—",pct:null};
   const usage=Number(driveQuota.usage)||0;
   const limit=Number(driveQuota.limit)||0;
-  if(!limit)return{sub:`사용 ${fmtBytes(usage)}`,val:"무제한"};
+  if(!limit)return{sub:`사용 ${fmtBytes(usage)}`,val:"무제한",pct:null};
   const remain=Math.max(0,limit-usage);
-  return{sub:`사용 ${fmtBytes(usage)} · 전체 ${fmtBytes(limit)}`,val:`남은 ${fmtBytes(remain)}`};
+  const pct=Math.min(100,Math.max(0,usage/limit*100));
+  return{sub:`사용 ${fmtBytes(usage)} · 전체 ${fmtBytes(limit)}`,val:`남은 ${fmtBytes(remain)}`,pct};
 }
 function updateDriveQuotaUI(){
   const t=driveQuotaTexts();
   const sub=$("#driveQuotaSub");if(sub)sub.textContent=t.sub;
   const val=$("#driveQuotaVal");if(val)val.textContent=t.val;
+  const bar=$("#driveQuotaBar");
+  if(bar){
+    bar.style.width=t.pct===null?"0%":`${Math.max(t.pct,t.pct>0?1.5:0)}%`;
+    bar.classList.toggle("full",t.pct!==null&&t.pct>=90);
+    bar.parentElement.classList.toggle("hidden-bar",t.pct===null);
+  }
 }
 async function fetchDriveQuota(force=false){
   if(!googleConfig.profile||!googleLoggedIn()||driveQuotaLoading)return;
@@ -5231,6 +5308,21 @@ function storageUsage(){
   }
   const diary=new Blob([JSON.stringify(payload)]).size;
   return{photo,video,font,diary,total:photo+video+font+diary};
+}
+/* v245: 기기 저장 공간 비율 막대 + 색 점 범례 (표시 전용) */
+function storageDetailHTML(usage){
+  const items=[
+    ["photo","사진",usage.photo],
+    ["video","동영상",usage.video],
+    ["diary","일기",usage.diary],
+    ...(usage.font?[["font","글꼴",usage.font]]:[])
+  ];
+  const total=usage.total||1;
+  const bar=items.filter(([, ,n])=>n>0)
+    .map(([k,,n])=>`<i class="seg-${k}" style="width:${Math.max(n/total*100,1.2)}%"></i>`).join("");
+  const legend=items.map(([k,label,n])=>
+    `<div class="storage-legend-item"><i class="seg-${k}"></i><span>${label}</span><b>${fmtBytes(n)}</b></div>`).join("");
+  return`<div class="storage-bar">${bar}</div><div class="storage-legend">${legend}</div>`;
 }
 
 /* 설정 */
@@ -5499,10 +5591,13 @@ ${googleAccountHTML}
 
     <div class="group-label">태그</div>
     <div class="group">
-      <div class="tag-actions">
-        <button class="account-btn tag-action-btn" type="button" id="setTagColors">${ICONS.palette}<span>태그 색상</span></button>
-        <button class="account-btn tag-action-btn" type="button" id="setTagRename">${ICONS.edit}<span>태그 수정</span></button>
-        <button class="account-btn account-btn-danger tag-action-btn" type="button" id="setTagDelete">${ICONS.trash}<span>태그 삭제</span></button>
+      ${(()=>{const tags=allTagsWithCount();return tags.length
+        ?`<div class="tag-preview">${tags.slice(0,14).map(([t])=>tagChipHTML(t)).join("")}${tags.length>14?`<span class="tag-preview-more">+${tags.length-14}</span>`:""}</div>`
+        :'<div class="tag-preview empty">아직 태그가 없어요</div>'})()}
+      <div class="tag-menu">
+        <button type="button" id="setTagColors"><span class="tag-menu-ic">${ICONS.palette}</span><span class="grow">태그 색상</span><span class="chev">›</span></button>
+        <button type="button" id="setTagRename"><span class="tag-menu-ic">${ICONS.edit}</span><span class="grow">태그 수정</span><span class="chev">›</span></button>
+        <button type="button" id="setTagDelete" class="danger"><span class="tag-menu-ic">${ICONS.trash}</span><span class="grow">태그 삭제</span><span class="chev">›</span></button>
       </div>
     </div>
 
@@ -5634,27 +5729,27 @@ ${googleAccountHTML}
 
     <div class="group-label">저장 공간</div>
     <div class="group">
-      <div class="row">
-        <span class="row-ic">${ICONS.db}</span>
-        <span class="grow">저장 공간</span>
-        <span class="val">${fmtBytes(usage.total)}</span>
+      <div class="storage-block">
+        <div class="storage-head">
+          <span class="row-ic">${ICONS.phone}</span>
+          <span class="grow">기기 저장 공간</span>
+          <span class="val">${fmtBytes(usage.total)}</span>
+        </div>
+        ${storageDetailHTML(usage)}
       </div>
       <div class="row">
-        <span class="row-ic">${ICONS.db}</span>
+        <span class="row-ic">${ICONS.branch}</span>
         <span class="grow">동기화 저장 용량<span class="sub">비공개 레포 전체</span></span>
         <span class="val" id="repoSizeVal">${repoSizeText()}</span>
       </div>
-      ${gp?`<div class="row">
-        <span class="row-ic">${ICONS.db}</span>
-        <span class="grow">구글 드라이브<span class="sub" id="driveQuotaSub">${esc(driveQuotaTexts().sub)}</span></span>
-        <span class="val" id="driveQuotaVal">${esc(driveQuotaTexts().val)}</span>
+      ${gp?`<div class="storage-block last">
+        <div class="storage-head">
+          <span class="row-ic">${ICONS.globe}</span>
+          <span class="grow">구글 드라이브<span class="sub" id="driveQuotaSub">${esc(driveQuotaTexts().sub)}</span></span>
+          <span class="val" id="driveQuotaVal">${esc(driveQuotaTexts().val)}</span>
+        </div>
+        <div class="storage-bar drive${driveQuotaTexts().pct===null?" hidden-bar":""}"><i id="driveQuotaBar" class="${driveQuotaTexts().pct!==null&&driveQuotaTexts().pct>=90?"full":""}" style="width:${driveQuotaTexts().pct===null?0:Math.max(driveQuotaTexts().pct,driveQuotaTexts().pct>0?1.5:0)}%"></i></div>
       </div>`:""}
-      <div class="storage-detail">
-        <div><span>사진</span><span>${fmtBytes(usage.photo)}</span></div>
-        <div><span>동영상</span><span>${fmtBytes(usage.video)}</span></div>
-        <div><span>일기</span><span>${fmtBytes(usage.diary)}</span></div>
-        ${usage.font?`<div><span>글꼴</span><span>${fmtBytes(usage.font)}</span></div>`:""}
-      </div>
     </div>
 
     <p class="note" style="text-align:center;margin-top:26px">모먼트 ${APP_VERSION}</p>
@@ -5762,15 +5857,20 @@ ${googleAccountHTML}
   {const b=$("#googleProfileBtn",page);if(b)b.onclick=openGoogleProfileSheet;}
   {const b=$("#googleLogoutBtn",page);if(b)b.onclick=()=>confirmSheet("로그아웃할까요?",googleLogout,{confirmText:"로그아웃"});}
   {const b=$("#driveSyncNowBtn",page);if(b)b.onclick=async()=>{
-    if(googleLoggedIn()){driveSyncNow({manual:true});return}
+    if(googleLoggedIn()&&googleDriveScopeOk){driveSyncNow({manual:true});return}
     b.disabled=true;
-    const ok=await googleLogin();
+    /* 로그인하면 그 자리에서 자동 동기화까지 끝난다(중복 실행 없음).
+       드라이브 권한이 빠졌으면 동의 화면으로 다시 받는다. */
+    await googleLogin({forceConsent:googleLoggedIn()&&!googleDriveScopeOk});
     refreshSettings();
-    if(ok)driveSyncNow({manual:true});
   };}
   $("#backupExport",page).onclick=exportBackup;
   $("#backupRestore",page).onclick=()=>$("#backupPicker").click();
-  if(show){maybeSilentGoogleLogin(true);fetchRepoSize();fetchDriveQuota(true)}
+  if(show){maybeSilentGoogleLogin(true);fetchRepoSize();fetchDriveQuota(true);
+    /* v244: 토큰이 살아 있으면 설정 열 때 자동으로 받아 병합한다. */
+    if(googleLoggedIn()&&googleDriveScopeOk&&(driveDirty||Date.now()-lastDrivePullAt>=60000))
+      driveSyncNow().catch(()=>{});
+  }
   else if(!page.classList.contains("hidden"))fetchDriveQuota();
 }
 
