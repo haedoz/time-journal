@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v228";
+const APP_VERSION="v229";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -4554,16 +4554,15 @@ function syncOnResume(){
 /* v224: 구글 로그인 / 드라이브 동기화 — 기존 GitHub 동기화와 완전히 분리된 병행 경로.
    기본 동기화는 기존 GitHub 그대로이고, 여기서 자동 전환·마이그레이션은 하지 않는다.
    드라이브 파일은 appDataFolder(앱 전용 숨은 폴더)에만 두고 사용자 드라이브 파일은 건드리지 않는다.
-   클라이언트 ID는 앱 키라 아래 상수에 박는 게 맞다. 혜린이 발급받으면 상수에 넣을 예정이고, 그전까지는 설정 고급 항목에서 임시로 넣을 수 있다. */
-const GOOGLE_CLIENT_ID="";
+   클라이언트 ID는 공개 식별자라 아래 상수에 박아 둔다. 보안 비밀(secret)은 넣지 않는다. */
+const GOOGLE_CLIENT_ID="72183755429-n2dr2609nhvv919ketdkhda0qsfegcia.apps.googleusercontent.com";
 const GOOGLE_SCOPES="openid email profile https://www.googleapis.com/auth/drive.appdata";
-const googleConfig=loadJSON("shhDiary.google.v1",{clientId:"",profile:null});
+const googleConfig=loadJSON("shhDiary.google.v1",{profile:null});
 let googleAccessToken="",googleTokenExpiry=0,googleBusy=false;
-const googleClientId=()=>(googleConfig.clientId||GOOGLE_CLIENT_ID||"").trim();
+const googleClientId=()=>GOOGLE_CLIENT_ID;
 const googleLoggedIn=()=>!!(googleAccessToken&&Date.now()<googleTokenExpiry);
-function saveGoogleConfig(){store.set("shhDiary.google.v1",JSON.stringify({clientId:googleConfig.clientId||"",profile:googleConfig.profile||null}))}
+function saveGoogleConfig(){store.set("shhDiary.google.v1",JSON.stringify({profile:googleConfig.profile||null}))}
 function googleStatusText(){
-  if(!googleClientId())return "아직 구글 로그인을 준비 중이에요. 기본 동기화는 기존 방식 그대로예요.";
   const p=googleConfig.profile;
   if(googleLoggedIn()&&p)return `${p.name||""}${p.email?` · ${p.email}`:""} 계정으로 로그인했어요.`;
   if(p)return `${p.name||""}${p.email?` · ${p.email}`:""} 계정이에요. 다시 로그인해 주세요.`;
@@ -4585,7 +4584,6 @@ function loadGoogleScript(){
 }
 async function googleLogin(){
   const clientId=googleClientId();
-  if(!clientId){toast("아직 구글 로그인을 준비 중이에요.");return false}
   if(googleBusy)return false;
   googleBusy=true;
   try{
@@ -4656,7 +4654,7 @@ function openGoogleLoginScreen(){
       <img class="login-icon" src="icon-192.png?v=${APP_VERSION.slice(1)}" alt="모먼트">
       <p class="login-desc">구글 계정으로 로그인하면<br>일기를 드라이브에 안전하게 백업하고<br>다른 기기에서도 이어서 쓸 수 있어요.</p>
       <button class="login-google-btn" id="loginGoogleBtn" type="button">${GOOGLE_G_SVG}<span>Google로 로그인</span></button>
-      <p class="login-note">${googleClientId()?"드라이브의 앱 전용 숨은 폴더에만 저장해요.":"아직 구글 로그인을 준비 중이에요."}</p>
+      <p class="login-note">드라이브의 앱 전용 숨은 폴더에만 저장해요.</p>
     </div>`;
   document.body.appendChild(el);
   el.querySelector("#loginCloseBtn").onclick=closeGoogleLoginScreen;
@@ -5147,11 +5145,6 @@ function renderSettings(show=true){
         : `<button class="primary-btn google-login-btn" id="googleLoginBtn" type="button" ${googleBusy?"disabled":""}><span class="google-g" aria-hidden="true">G</span>구글 계정으로 로그인</button>${gp?`<button class="ghost-btn" id="googleLogoutBtn" type="button">로그아웃</button>`:""}`}
       <p class="note" id="googleStatus" style="margin-top:12px">${esc(googleStatusText())}</p>
       <p class="note" style="margin-top:6px">드라이브의 앱 전용 숨은 폴더에만 저장해요. 기본 동기화는 기존 방식 그대로예요.</p>
-      <details class="google-advanced">
-        <summary>고급 설정</summary>
-        <label class="note" for="googleClientId" style="margin:10px 0 2px;display:block">구글 클라이언트 ID</label>
-        <input class="text-input" id="googleClientId" type="text" placeholder="….apps.googleusercontent.com" value="${esc(googleClientId())}" autocomplete="off" autocapitalize="off">
-      </details>
     </div>
 `;
   page.innerHTML=`<div class="page-inner">
@@ -5446,16 +5439,7 @@ ${googleAccountHTML}
   };
   $("#syncSave",page).onclick=async()=>{saveSyncConfig();await syncNow();refreshSettings()};
   $("#syncNowBtn",page).onclick=async()=>{saveSyncConfig();await syncNow();refreshSettings()};
-  const googleIdInput=$("#googleClientId",page);
-  if(googleIdInput)googleIdInput.addEventListener("change",()=>{
-    googleConfig.clientId=googleIdInput.value.trim();
-    saveGoogleConfig();
-    refreshSettings();
-  });
-  {const b=$("#googleLoginBtn",page);if(b)b.onclick=()=>{
-    if(googleIdInput){googleConfig.clientId=googleIdInput.value.trim();saveGoogleConfig()}
-    openGoogleLoginScreen();
-  };}
+  {const b=$("#googleLoginBtn",page);if(b)b.onclick=()=>openGoogleLoginScreen();}
   {const b=$("#googleLogoutBtn",page);if(b)b.onclick=googleLogout;}
   {const b=$("#driveUploadBtn",page);if(b)b.onclick=driveUploadDiary;}
   {const b=$("#driveDownloadBtn",page);if(b)b.onclick=driveDownloadDiary;}

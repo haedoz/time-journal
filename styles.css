@@ -1888,11 +1888,6 @@ body.dark .entry-row .check.on{background:var(--accent);border-color:var(--accen
 .google-avatar-fallback{display:grid;place-items:center;font-weight:700;color:var(--muted);font-size:20px}
 .google-name{display:block;font-weight:700;font-size:calc(16px * var(--font-scale,1))}
 .google-profile .sub{display:block;color:var(--muted);font-size:calc(13px * var(--font-scale,1));margin-top:2px;word-break:break-all}
-.google-advanced{margin-top:14px}
-.google-advanced summary{color:var(--muted);font-size:calc(13px * var(--font-scale,1));cursor:pointer;padding:4px 2px;list-style:none}
-.google-advanced summary::-webkit-details-marker{display:none}
-.google-advanced summary::after{content:" ›"}
-.google-advanced[open] summary::after{content:" ⌄"}
 
 /* v228: 전체 화면 로그인 페이지 — 라이트 그레이 배경, 모먼트 말풍선 아이콘 */
 .login-screen{position:fixed;inset:0;z-index:85;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow-y:auto}
