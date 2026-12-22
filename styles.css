@@ -1909,3 +1909,16 @@ body.dark .login-google-btn{background:#ffffff;color:#1a1a1a;border-color:transp
   .login-screen{animation:login-in .22s ease-out}
   @keyframes login-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 }
+
+/* v230: 구글 계정 — 프로필 행(클릭해 수정) + 자동 동기화 행 + 로그아웃 행 */
+.google-group{padding:2px 17px}
+.google-group .google-login-btn{margin:12px 0 4px}
+.google-profile{padding:13px 0}
+.google-profile .google-avatar{width:52px;height:52px}
+.google-sync-row .sub{word-break:keep-all}
+.google-sync-now{flex:none;background:var(--pill);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:calc(12.5px * var(--font-scale,1));font-weight:600;color:var(--ink)}
+.google-sync-now:disabled{opacity:.5}
+.google-logout-row{color:var(--red)}
+.google-logout-row svg{color:var(--red)}
+.google-note{margin:10px 2px 12px}
+.profile-preview .mascot-img{width:100%;height:100%;object-fit:cover}
