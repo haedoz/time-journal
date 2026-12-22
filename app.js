@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v188";
+const APP_VERSION="v189";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -66,7 +66,12 @@ const MOODS=[
   {id:"depressed",emoji:"😔",label:"우울",bg:"#e2e6ef",fg:"#4c5a75"},
   {id:"tired",emoji:"😴",label:"피곤",bg:"#e6e2f2",fg:"#5d5480"},
   {id:"proud",emoji:"🤗",label:"뿌듯",bg:"#e0f2ec",fg:"#1f7a63"},
-  {id:"struggling",emoji:"😫",label:"힘듦",bg:"#f7e8dc",fg:"#9c5a2e"}
+  {id:"struggling",emoji:"😫",label:"힘듦",bg:"#f7e8dc",fg:"#9c5a2e"},
+  {id:"calm",emoji:"😌",label:"평온",bg:"#e2efe3",fg:"#47775a"},
+  {id:"gratitude",emoji:"🙏",label:"감사",bg:"#f7ecd2",fg:"#8a6414"},
+  {id:"flutter",emoji:"💗",label:"설렘",bg:"#ffe0ec",fg:"#c23a72"},
+  {id:"lonely",emoji:"🌙",label:"외로움",bg:"#e0e7f2",fg:"#50648a"},
+  {id:"lethargic",emoji:"🫠",label:"무기력",bg:"#e8e6ea",fg:"#66606e"}
 ];
 const moodDef=id=>MOODS.find(m=>m.id===id)||null;
 /* v188: 옛 기분 값 처리 — 좋음→기쁨, 괜찮음→즐거움으로 옮기고,
