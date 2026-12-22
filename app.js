@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v217";
+const APP_VERSION="v219";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -1692,6 +1692,7 @@ async function revealSecret(entry){
    홈·달력·검색 어디서든 체크 표시가 그 자리에서 갱신된다
    (다시 그리지 않아 스크롤·검색 상태가 유지된다). */
 function syncSelectChecks(){
+  document.body.classList.toggle("selecting-mode",selecting); /* v219: 선택 중 입력창 숨김 */
   document.querySelectorAll(".entry-row[data-id]").forEach(row=>{
     row.classList.toggle("selecting",selecting);
     row.classList.toggle("selected-entry",selecting&&selected.has(row.dataset.id));
@@ -2584,7 +2585,7 @@ function startDictation(target,btn,onDone){
   const wasFocused=document.activeElement===target;
   const cur=target.isContentEditable?editorText(target):target.value;const base=cur?cur.replace(/\s+$/,"")+" ":"";
   let finalText="",cancelled=false,finished=false,suppressFocus=false;
-  let userEnded=false,fatal=false,restartsNoResult=0,restartTimer=null,rec=null;
+  let userEnded=false,rec=null;
   /* v214: 세션 번호로 옛 세션의 늦은 이벤트를 버린다. 완료/취소/저장
      뒤에는 세션을 즉시 무효화해서, 늦게 도착한 인식 결과가 입력창을
      다시 채우거나 자동 재시작이 다시 켜지는 일이 없게 한다.
@@ -2594,15 +2595,14 @@ function startDictation(target,btn,onDone){
   const bar=target.id==="composeInput"?$("#dictationBarCompose"):$("#dictationBar");
   const hideBar=()=>{if(bar){bar.classList.add("hidden");bar.innerHTML=""}queueKbSync()};
   if(btn)btn.classList.add("listening");
-  /* v215: 종료는 이 한 곳에서만. 세대 번호 증가 + 재시작 타이머 취소 +
-     핸들러 해제 + abort까지 확실히 한다. 전에는 완료만 stop()을 써서
+  /* v215: 종료는 이 한 곳에서만. 세대 번호 증가 + 핸들러 해제 +
+     abort까지 확실히 한다. 전에는 완료만 stop()을 써서
      (취소는 abort) iOS 세션이 늦게까지 살아 있었고, 저장 탭이 같은
      자리의 마이크 버튼으로 새는 경로와 겹쳐 다시 켜졌다. 받아쓴 글은
      이미 입력창에 들어가 있어 abort해도 사라지지 않는다. */
   const teardown=()=>{
     if(finished)return;finished=true;userEnded=true;cancelled=true;
     sessionSeq++;activeSession=0;
-      if(restartTimer){clearTimeout(restartTimer);restartTimer=null}
     const r=rec;rec=null;
     if(r){
       r.onresult=r.onerror=r.onend=null;
@@ -2631,10 +2631,13 @@ function startDictation(target,btn,onDone){
     });
     queueKbSync();
   }
-  /* v213: iOS는 continuous=true여도 잠깐 쉬면 인식을 스스로 끝낸다.
-     사용자가 완료/취소를 누르기 전이면 새 세션으로 자동 재시작해
-     이어서 받아쓴다. 권한 거부 같은 치명적 오류나, 결과 없이
-     계속 끊기는 경우에만 재시작을 멈춘다. */
+  /* v218: 자동 재시작을 없앴다. v213부터 인식이 끊길 때마다 새
+     세션을 만들어 이어서 받아썼는데, iOS가 새 세션마다 마이크
+     권한 팝업을 다시 띄워서 한 번 허용해도 계속 떴다. 이제는
+     한 번 시작하면 한 세션으로만 듣고(continuous 유지), 세션이
+     스스로 끝나면 듣는 중 바를 정리하고 조용히 멈춘다.
+     받아쓴 글은 입력창에 그대로 남는다. 다시 들으려면 마이크를
+     다시 누르면 된다. */
   const launch=()=>{
     if(finished||userEnded||cancelled)return;
     const mySession=++sessionSeq;activeSession=mySession;
@@ -2643,7 +2646,6 @@ function startDictation(target,btn,onDone){
     rec.lang="ko-KR";rec.interimResults=true;rec.continuous=true;
     rec.onresult=e=>{
       if(!alive())return;
-      restartsNoResult=0;
       let interim="";
       for(let i=e.resultIndex;i<e.results.length;i++){
         const r=e.results[i];
@@ -2655,29 +2657,20 @@ function startDictation(target,btn,onDone){
     rec.onerror=e=>{
       if(!alive())return;
       if(e.error==="not-allowed"){
-        fatal=true;toast("마이크 권한을 허용해 주세요.");
+        toast("마이크 권한을 허용해 주세요.");teardown();
       }else if(e.error==="audio-capture"){
-        fatal=true;toast("마이크를 사용할 수 없어요.");
+        toast("마이크를 사용할 수 없어요.");teardown();
       }
-      /* service-not-allowed/aborted/no-speech/network 등은 종료 직후
-         재시작 때 일시적으로 올 수 있어 onend 재시작으로 이어간다.
-         결과 없이 계속 끊기면 아래 횟수 제한에서 멈추고 안내한다. */
+      /* 그 외 오류(no-speech/network 등)는 뒤이어 오는 onend에서
+         바를 정리하고 조용히 멈춘다. 새 세션은 만들지 않는다. */
     };
     rec.onend=()=>{
       if(!alive())return;
-      if(fatal){teardown();return}
-      restartsNoResult++;
-      if(restartsNoResult>10){
-        toast("음성 인식이 자꾸 끊겨요. 다시 눌러 주세요.");
-        teardown();return;
-      }
-      restartTimer=setTimeout(()=>{restartTimer=null;if(!finished&&!userEnded&&!cancelled)launch()},300);
+      teardown(); /* 끊기면 조용히 멈춤. 받아쓴 글은 그대로 남는다 */
     };
     try{rec.start()}catch{
       if(!alive())return;
-      restartsNoResult++;
-      if(restartsNoResult>10){teardown();return}
-      restartTimer=setTimeout(()=>{restartTimer=null;if(!finished&&!userEnded&&!cancelled)launch()},300);
+      teardown();
     }
   };
   launch();
