@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v212";
+const APP_VERSION="v213";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1"};
@@ -2418,6 +2418,7 @@ function applyWheelValue(name,idx){
    녹음 바와 달리 일시정지 버튼은 없다.) */
 let recognition=null;
 let dictationDiscard=null;
+let dictationFinish=null;
 /* 저장 등으로 받아쓰기를 끝낼 때: 늦게 오는 인식 결과를 버리고 종료.
    v208 취소와 달리 입력 내용을 되돌리지는 않는다(저장한 글이 기준). */
 function stopDictation(){
@@ -2427,63 +2428,122 @@ function stopDictation(){
 function startDictation(target,btn,onDone){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){toast("이 브라우저는 음성 입력을 지원하지 않아요.");if(btn)btn.classList.add("off");return}
-  if(recognition){try{recognition.stop()}catch{}return}
-  const rec=new SR();recognition=rec;
-  rec.lang="ko-KR";rec.interimResults=true;rec.continuous=true;
+  if(recognition){/* 듣는 중 마이크를 다시 누르면 완료와 같다 */
+    if(dictationFinish)dictationFinish();else{try{recognition.stop()}catch{}}
+    return;
+  }
   const wasFocused=document.activeElement===target;
   const cur=target.isContentEditable?editorText(target):target.value;const base=cur?cur.replace(/\s+$/,"")+" ":"";
   let finalText="",cancelled=false,finished=false,suppressFocus=false;
+  let userEnded=false,fatal=false,restartsNoResult=0,restartTimer=null,rec=null;
   const bar=target.id==="composeInput"?$("#dictationBarCompose"):$("#dictationBar");
   const hideBar=()=>{if(bar){bar.classList.add("hidden");bar.innerHTML=""}queueKbSync()};
   if(btn)btn.classList.add("listening");
+  const done=()=>{
+    if(finished)return;finished=true;
+    if(restartTimer){clearTimeout(restartTimer);restartTimer=null}
+    hideBar();if(btn)btn.classList.remove("listening");
+    if(recognition===rec)recognition=null;
+    if(dictationDiscard===discard)dictationDiscard=null;
+    if(dictationFinish===finish)dictationFinish=null;
+    if(!suppressFocus&&wasFocused&&document.activeElement!==target){try{target.focus({preventScroll:true})}catch{}}
+    if(onDone)onDone();
+  };
+  const finish=()=>{ /* 완료: 받아쓴 글 그대로 두고 종료, 재시작 없음 */
+    userEnded=true;
+    if(restartTimer){clearTimeout(restartTimer);restartTimer=null;done();return}
+    try{rec.stop()}catch{done()}
+  };
+  const discard=()=>{
+    cancelled=true;userEnded=true;suppressFocus=true;
+    if(restartTimer){clearTimeout(restartTimer);restartTimer=null}
+    try{rec&&rec.abort()}catch{try{rec&&rec.stop()}catch{}}
+    done();
+  };
+  dictationDiscard=discard;dictationFinish=finish;
   if(bar){
     bar.classList.remove("hidden");
     bar.innerHTML=`<span class="record-dot"></span><span class="record-label">듣는 중</span><button type="button" id="dictationCancel">취소</button><button type="button" id="dictationStop" class="record-stop">완료</button>`;
     bar.querySelectorAll("button").forEach(b=>b.addEventListener("pointerdown",e=>e.preventDefault()));
-    $("#dictationStop",bar).onclick=()=>{try{rec.stop()}catch{done()}};
+    $("#dictationStop",bar).onclick=finish;
     $("#dictationCancel",bar).onclick=()=>{
-      cancelled=true;
+      cancelled=true;userEnded=true;
       if(target.isContentEditable)setEditor(target,cur);else target.value=cur;
+      if(restartTimer){clearTimeout(restartTimer);restartTimer=null}
       try{rec.abort()}catch{try{rec.stop()}catch{}}
       done();toast("음성 입력을 취소했어요.");
     };
     queueKbSync();
   }
-  const discard=()=>{
-    cancelled=true;suppressFocus=true;
-    try{rec.abort()}catch{try{rec.stop()}catch{}}
-    done();
-  };
-  dictationDiscard=discard;
-  rec.onresult=e=>{
-    if(cancelled)return;
-    let interim="";
-    for(let i=e.resultIndex;i<e.results.length;i++){
-      const r=e.results[i];
-      if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript;
+  /* v213: iOS는 continuous=true여도 잠깐 쉬면 인식을 스스로 끝낸다.
+     사용자가 완료/취소를 누르기 전이면 새 세션으로 자동 재시작해
+     이어서 받아쓴다. 권한 거부 같은 치명적 오류나, 결과 없이
+     계속 끊기는 경우에만 재시작을 멈춘다. */
+  const launch=()=>{
+    if(finished||userEnded||cancelled)return;
+    rec=new SR();recognition=rec;
+    rec.lang="ko-KR";rec.interimResults=true;rec.continuous=true;
+    rec.onresult=e=>{
+      if(cancelled)return;
+      restartsNoResult=0;
+      let interim="";
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const r=e.results[i];
+        if(r.isFinal)finalText+=r[0].transcript;else interim+=r[0].transcript;
+      }
+      if(target.isContentEditable)setEditor(target,base+finalText+interim);else target.value=base+finalText+interim;
+      if(onDone)onDone();
+    };
+    rec.onerror=e=>{
+      if(cancelled||userEnded)return;
+      if(e.error==="not-allowed"||e.error==="service-not-allowed"){
+        fatal=true;toast("마이크 권한을 허용해 주세요.");
+      }else if(e.error==="audio-capture"){
+        fatal=true;toast("마이크를 사용할 수 없어요.");
+      }
+      /* no-speech/network 등은 onend에서 재시작으로 이어간다 */
+    };
+    rec.onend=()=>{
+      if(finished)return;
+      if(userEnded||cancelled||fatal){done();return}
+      restartsNoResult++;
+      if(restartsNoResult>10){
+        toast("음성 인식이 자꾸 끊겨요. 다시 눌러 주세요.");
+        done();return;
+      }
+      restartTimer=setTimeout(()=>{restartTimer=null;launch()},300);
+    };
+    try{rec.start()}catch{
+      if(userEnded||cancelled){done();return}
+      restartsNoResult++;
+      if(restartsNoResult>10){done();return}
+      restartTimer=setTimeout(()=>{restartTimer=null;launch()},300);
     }
-    if(target.isContentEditable)setEditor(target,base+finalText+interim);else target.value=base+finalText+interim;
-    if(onDone)onDone();
   };
-  const done=()=>{if(finished)return;finished=true;hideBar();if(btn)btn.classList.remove("listening");if(recognition===rec)recognition=null;if(dictationDiscard===discard)dictationDiscard=null;if(!suppressFocus&&wasFocused&&document.activeElement!==target){try{target.focus({preventScroll:true})}catch{}}if(onDone)onDone()};
-  rec.onend=done;
-  rec.onerror=e=>{
-    if(!cancelled&&(e.error==="not-allowed"||e.error==="service-not-allowed"))toast("마이크 권한을 허용해 주세요.");
-    done();
-  };
-  try{rec.start()}catch{done()}
+  launch();
 }
 
-/* v211: v210에서 pointerdown에 바로 시작했더니 iOS에서 받아쓰기가
-   아예 안 켜졌다(혜린 보고). SpeechRecognition 시작은 click 제스처
-   안에서 해야 한다. 그래서 실행은 click으로 되돌리고, pointerdown
-   에서는 포커스 이동만 막아 키보드가 닫히며 위치가 밀리는 것만
-   방지한다(click은 그대로 발생한다). touchstart preventDefault는
-   click 자체를 없앨 수 있어 쓰지 않는다. */
+/* v213: 실행 시점을 touchend로 옮겼다. v210의 pointerdown 실행은
+   iOS에서 받아쓰기가 아예 안 켜졌고, v211의 click 실행은 키보드가
+   닫히며 버튼이 밀려 첫 탭 click이 씹혔다(두 번 탭). touchend는
+   click과 같은 사용자 제스처라 SpeechRecognition 시작 조건을
+   만족할 가능성이 높고, 위치가 밀리기 전에 실행된다.
+   touchend에서 preventDefault로 뒤 click과 포커스 이동을 막고,
+   혹시 click이 따라와도 시간 가드로 삼킨다. 마우스/키보드는
+   click 그대로. 실기기 확인은 혜린 확인이 필요하다. */
 function bindDictationButton(btn,target,onDone){
   if(!btn)return;
-  btn.addEventListener("pointerdown",e=>{e.preventDefault()});
-  btn.onclick=()=>startDictation(target,btn,onDone);
+  let lastTouchRun=0;
+  btn.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse")e.preventDefault()});
+  btn.addEventListener("touchend",e=>{
+    e.preventDefault();
+    lastTouchRun=Date.now();
+    startDictation(target,btn,onDone);
+  },{passive:false});
+  btn.onclick=()=>{
+    if(Date.now()-lastTouchRun<700)return;
+    startDictation(target,btn,onDone);
+  };
 }
 
 /* 시트 (하단/중앙) */
