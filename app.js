@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v264";
+const APP_VERSION="v265";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -47,11 +47,27 @@ const profileShape=()=>{
   return PROFILE_SHAPES.some(([k])=>k===v)?v:"rounded";
 };
 const profileShapeClass=()=>"profile-shape-"+profileShape();
-/* v264: 크리스마스 이벤트 — 12월 23~25일(로컬 날짜)에만 상단 프로필에
-   프로필 아래 작은 눈더미 + 옆의 작은 눈사람. 날짜가 지나면 자동으로 사라진다. 설정 토글 없음. */
+/* v265: 크리스마스 이벤트 — 12월 23~25일(로컬 날짜)에만 상단 프로필 모양
+   윤곽을 따라 눈 테두리가 감싸고, 오른쪽 아래 테두리 위에 눈사람이 앉는다.
+   모양별 실루엣을 프로필 뒤에 조금 크게 깔아 어떤 모양이든 윤곽을 따라간다.
+   날짜가 지나면 자동으로 사라진다. 설정 토글 없음. */
 const isChristmas=()=>{const d=new Date();return d.getMonth()===11&&d.getDate()>=23&&d.getDate()<=25};
-const xmasSnow=()=>isChristmas()?`<span class="xmas-snow" aria-hidden="true"><svg viewBox="0 0 68 30"><path d="M8 28Q7 23 14 22.5Q18 19.5 25 21Q31 19 38 21Q45 19.5 50 22.5Q57 22.5 58 28Q49 25 41 27Q33 29 25 27Q16 25 8 28Z" fill="#ffffff"/><path d="M13 25Q22 22 32 24Q42 22 53 25" fill="none" stroke="#d7e6f2" stroke-width="1.6" stroke-linecap="round"/><g transform="translate(-3 3)"><circle cx="60" cy="21" r="5.2" fill="#ffffff" stroke="#d7e6f2"/><circle cx="60" cy="13.2" r="3.8" fill="#ffffff" stroke="#d7e6f2"/><circle cx="58.8" cy="12.6" r="0.55" fill="#333"/><circle cx="61.2" cy="12.6" r="0.55" fill="#333"/><path d="M60 13.8 64 14.7 60 15.4Z" fill="#f08a3c"/><path d="M56.7 16.5Q60 17.8 63.3 16.5L63.3 18.6Q60 19.8 56.7 18.6Z" fill="#d64545"/><circle cx="60" cy="22.2" r="0.65" fill="#333"/><circle cx="60" cy="24.8" r="0.65" fill="#333"/></g></svg></span>`:"";
-const mascotSVG=(top=false)=>`<img class="mascot-img ${profileShapeClass()}" src="${mascotSrc()}" alt="프로필">${top?xmasSnow():""}`;
+const XMAS_SHAPE_SVG={
+  rounded:'<rect x="0" y="0" width="1" height="1" rx=".3"/>',
+  circle:'<circle cx=".5" cy=".5" r=".5"/>',
+  cloud:'<circle cx=".34" cy=".38" r=".24"/><circle cx=".58" cy=".30" r=".27"/><circle cx=".76" cy=".48" r=".21"/><circle cx=".62" cy=".66" r=".25"/><circle cx=".38" cy=".68" r=".23"/><circle cx=".22" cy=".55" r=".19"/>',
+  triangle:'<path d="M.50.05c.06 0 .11.03.14.08l.32.66c.05.10-.03.21-.14.21H.18c-.11 0-.19-.11-.14-.21l.32-.66c.03-.05.08-.08.14-.08z"/>',
+  pill:'<ellipse cx=".5" cy=".5" rx=".5" ry=".38"/>',
+  bear:'<circle cx=".26" cy=".26" r=".17"/><circle cx=".74" cy=".26" r=".17"/><circle cx=".50" cy=".58" r=".40"/>',
+  heart:'<path d="M.50.92C.23.71.07.55.07.35.07.19.19.08.33.08c.07 0 .13.03.17.08.04-.05.10-.08.17-.08.14 0 .26.11.26.27 0 .20-.16.36-.43.57z"/>',
+  flower:'<circle cx=".50" cy=".50" r=".30"/><circle cx=".50" cy=".16" r=".17"/><circle cx=".79" cy=".33" r=".17"/><circle cx=".79" cy=".67" r=".17"/><circle cx=".50" cy=".84" r=".17"/><circle cx=".21" cy=".67" r=".17"/><circle cx=".21" cy=".33" r=".17"/>',
+  diamond:'<path d="M.50.02c.05 0 .09.02.12.05l.34.34c.06.06.06.16 0 .22L.62.97c-.07.07-.17.07-.24 0L.04.63c-.06-.06-.06-.16 0-.22l.34-.34c.03-.03.07-.05.12-.05z"/>',
+  hexagon:'<path d="M.50.03l.38.22c.05.03.08.08.08.14v.22c0 .06-.03.11-.08.14L.50.97.12.75a.16.16 0 0 1-.08-.14V.39c0-.06.03-.11.08-.14z"/>'
+};
+const xmasOutline=()=>{if(!isChristmas())return"";const s=XMAS_SHAPE_SVG[profileShape()]||XMAS_SHAPE_SVG.rounded;
+  return `<span class="xmas-outline" aria-hidden="true"><svg viewBox="-.12 -.12 1.24 1.24"><g class="xmas-clumps">${s}</g><g class="xmas-rim">${s}</g></svg></span>`};
+const xmasSnowman=()=>isChristmas()?`<span class="xmas-snowman" aria-hidden="true"><svg viewBox="0 0 24 28"><path d="M7 19 2.5 15" stroke="#8a5a33" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="20.5" r="7" fill="#ffffff" stroke="#cfe0ef"/><circle cx="12" cy="9.5" r="5.2" fill="#ffffff" stroke="#cfe0ef"/><circle cx="10.2" cy="8.8" r=".75" fill="#333"/><circle cx="13.8" cy="8.8" r=".75" fill="#333"/><path d="M12 10.2 17.5 11.4 12 12.4Z" fill="#f08a3c"/><path d="M7.2 13.6Q12 15.4 16.8 13.6L16.8 16.4Q12 18 7.2 16.4Z" fill="#d64545"/><path d="M15.4 16.2l1.6 4.6-2.6.7-1.2-4.4Z" fill="#d64545"/><circle cx="12" cy="20.8" r=".85" fill="#333"/><circle cx="12" cy="24.2" r=".85" fill="#333"/></svg></span>`:"";
+const mascotSVG=(top=false)=>`${top?xmasOutline():""}<img class="mascot-img ${profileShapeClass()}" src="${mascotSrc()}" alt="프로필">${top?xmasSnowman():""}`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>',
@@ -6330,7 +6346,7 @@ function init(){
   $("#lockMascot").innerHTML=mascotSVG();
   lastLockMascotSrc=mascotSrc();
   applySettings();
-  /* v264: 자정을 넘기면 크리스마스 장식이 자동으로 켜지고 꺼지게 */
+  /* v265: 자정을 넘기면 크리스마스 장식이 자동으로 켜지고 꺼지게 */
   const scheduleXmasRefresh=()=>{const n=new Date();const next=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1,0,0,1);setTimeout(()=>{const hm=$("#homeMascot");if(hm)hm.innerHTML=mascotSVG(true);scheduleXmasRefresh()},next-n)};
   scheduleXmasRefresh();
   /* 홈 내용을 그리기 전에 잠금을 먼저 띄우고 PIN 핸들러부터 붙인다.
