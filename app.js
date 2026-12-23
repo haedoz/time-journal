@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v251";
+const APP_VERSION="v252";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -1645,7 +1645,7 @@ function updateScrollBottomBtn(){
   const btn=$("#scrollBottomBtn"),home=$("#home");
   if(!btn||!home)return;
   const composer=$("#composer");
-  const offset=(composer&&!composer.classList.contains("hidden")?composer.offsetHeight:0)+14;
+  const offset=(composer&&!composer.classList.contains("hidden")?composer.offsetHeight:0)+28;
   btn.style.bottom=`calc(env(safe-area-inset-bottom) + ${offset}px)`;
   const away=home.scrollHeight-home.scrollTop-home.clientHeight;
   btn.classList.toggle("show",away>240);

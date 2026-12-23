@@ -2066,8 +2066,8 @@ body.dark .mood-summary{background:linear-gradient(160deg,color-mix(in srgb,var(
   .donut-legend>div{padding:6px 8px}
 }
 
-/* v251: 맨 아래로 버튼 — 입력창 위에 작게, 위로 스크롤했을 때만 */
-.scroll-bottom-btn{position:absolute;right:16px;bottom:110px;z-index:30;width:36px;height:36px;border-radius:50%;
+/* v252: 맨 아래로 버튼 — 입력창 위에 가운데로, 조금 더 띄워서 */
+.scroll-bottom-btn{position:absolute;left:50%;margin-left:-18px;bottom:124px;z-index:30;width:36px;height:36px;border-radius:50%;
   background:var(--card);color:var(--ink);border:1px solid var(--line);
   box-shadow:0 4px 16px rgba(60,55,45,.16);display:grid;place-items:center;
   opacity:0;transform:translateY(8px) scale(.92);pointer-events:none;
