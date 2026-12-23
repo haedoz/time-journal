@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v267";
+const APP_VERSION="v268";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -110,11 +110,14 @@ const ICONS={
    v191 톤 다운 수준은 유지.
    v187: 기분(감정) 기록 — 설정에서 켠 경우에만 UI/표시/통계가 나타난다.
    표시는 "😊행복"처럼 이모지+이름을 붙인 알약. 한 글에 기분 여러 개, 원글에만. */
+/* v268: 감정 통계 막대를 밝은 파스텔톤으로 (혜린 요청: 칙칙함).
+   막대(bar)는 라이트/다크 모두에서 보이도록 밝고 선명하게, 칩(bg/fg)은
+   같은 색 계열로 맞춰 조화롭게 하되 글자는 읽히게 유지한다. */
 const MOOD_GROUP_COLORS={
-  positive:{bg:"#e1efe0",fg:"#527a52"}, /* 긍정: 행복·즐거움·뿌듯·감사 */
-  calm:{bg:"#e9e6f0",fg:"#655f78"},     /* 차분: 평온·반성 */
-  negative:{bg:"#f6e1da",fg:"#96503f"}, /* 부정: 화남·불안·피곤·답답함 */
-  low:{bg:"#dfe8f2",fg:"#4d637e"}       /* 가라앉음: 슬픔·무기력·무감각 */
+  positive:{bg:"#dff3df",fg:"#4f8a58",bar:"#8fd694"}, /* 긍정: 연초록 */
+  calm:{bg:"#ece6fa",fg:"#7a6ba8",bar:"#bda8ea"},     /* 차분: 연보라 */
+  negative:{bg:"#ffe7dc",fg:"#c46a4d",bar:"#ffab91"}, /* 부정: 연살구 */
+  low:{bg:"#e1effb",fg:"#5b84ad",bar:"#93c5e8"}       /* 가라앉음: 연파랑 */
 };
 /* v259: 감정 25종 -> 핵심 13종으로 축소 (혜린 요청: 종류가 많아 통계가 안 와닿음).
    선택 화면에는 핵심 감정만 뜨고, 기존 기록의 옛 감정은 아래 MOOD_ALIASES로
@@ -4118,9 +4121,9 @@ function renderMoodStats(show=true){
   const groupHTML=!total?"":`
     <div class="stats-section-head"><span>그룹 요약</span></div>
     <div class="stats-card mood-group-card">
-      <div class="mood-group-bar">${MOOD_GROUPS.filter(g=>groupCounts[g.id]>0).map(g=>`<i style="width:${groupCounts[g.id]/total*100}%;background:${g.fg}" title="${g.label} ${groupCounts[g.id]} · ${Math.round(groupCounts[g.id]/total*100)}%"></i>`).join("")}</div>
+      <div class="mood-group-bar">${MOOD_GROUPS.filter(g=>groupCounts[g.id]>0).map(g=>`<i style="width:${groupCounts[g.id]/total*100}%;background:${g.bar}" title="${g.label} ${groupCounts[g.id]} · ${Math.round(groupCounts[g.id]/total*100)}%"></i>`).join("")}</div>
       <div class="mood-group-legend">${MOOD_GROUPS.map(g=>`
-        <span class="mood-group-item${groupCounts[g.id]?"":" dim"}"><i style="background:${g.fg}"></i>${g.label}<b>${groupCounts[g.id]} · ${Math.round(groupCounts[g.id]/total*100)}%</b></span>`).join("")}
+        <span class="mood-group-item${groupCounts[g.id]?"":" dim"}"><i style="background:${g.bar}"></i>${g.label}<b>${groupCounts[g.id]} · ${Math.round(groupCounts[g.id]/total*100)}%</b></span>`).join("")}
       </div>
     </div>`;
   /* 전체: 월별 흐름 (달마다 그룹 비율 막대 + 대표 기분). 한 달뿐이면 숨긴다. */
@@ -4131,7 +4134,7 @@ function renderMoodStats(show=true){
       return `
       <div class="mood-month-row">
         <span class="mood-month-label">${mo.year===cy?`${mo.month}월`:`${mo.year}년 ${mo.month}월`}</span>
-        <span class="mood-group-bar mood-month-bar">${MOOD_GROUPS.filter(g=>mo.groups[g.id]>0).map(g=>`<i style="width:${mo.groups[g.id]/mo.total*100}%;background:${g.fg}" title="${g.label} ${mo.groups[g.id]}"></i>`).join("")}</span>
+        <span class="mood-group-bar mood-month-bar">${MOOD_GROUPS.filter(g=>mo.groups[g.id]>0).map(g=>`<i style="width:${mo.groups[g.id]/mo.total*100}%;background:${g.bar}" title="${g.label} ${mo.groups[g.id]}"></i>`).join("")}</span>
         <span class="mood-month-top" title="대표 기분">${top?top.emoji:""}</span>
         <b class="mood-month-n">${mo.total}</b>
       </div>`;
@@ -4142,7 +4145,7 @@ function renderMoodStats(show=true){
   const rows=MOODS.map((m,i)=>({m,n:counts[m.id],i})).sort((a,b)=>b.n-a.n||a.i-b.i);
   const maxN=Math.max(1,...rows.map(r=>r.n));
   const rowsHTML=total?rows.filter(r=>r.n>0).map(({m,n})=>`
-    <div class="stats-hrow mood-hrow"><span class="stats-hlabel">${moodPillHTML(m.id)}</span><span class="stats-htrack"><i style="width:${Math.round(n/maxN*100)}%;background:${m.fg}"></i></span><b>${n} · ${Math.round(n/total*100)}%</b></div>`).join("")
+    <div class="stats-hrow mood-hrow"><span class="stats-hlabel">${moodPillHTML(m.id)}</span><span class="stats-htrack"><i style="width:${Math.round(n/maxN*100)}%;background:${m.bar}"></i></span><b>${n} · ${Math.round(n/total*100)}%</b></div>`).join("")
     :'<div class="stats-empty mood-empty">아직 기분 기록이 없어요.</div>';
   /* 패턴: 오늘은 시간대별만, 이번 달/전체는 요일별+시간대별 (선택 기간 기준) */
   const weekOrder=[...Array(7)].map((_,i)=>(weekStart+i)%7);
