@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v252";
+const APP_VERSION="v253";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -554,7 +554,7 @@ function openTagDeleteSheet(){
 }
 function tagChipHTML(tag,removable=false){const[bg,fg]=tagColor(tag);return `<span class="tag-pill" data-tag="${esc(tag)}" contenteditable="false" style="--tag-bg:${bg};--tag-fg:${fg}">#${esc(tag)}${removable?'<button type="button" class="tag-x" aria-label="태그 삭제">×</button>':""}</span>`}
 /* 본문 속 #태그를 칩으로 한 번만 표시 (아래 태그 줄 중복 제거) */
-function richTextHTML(text,removable=false,hideTags=false,moods=[]){
+function richTextHTML(text,removable=false,hideTags=false,moods=[],parts=null){
   /* v184: 답글 목록 표시에서는 태그를 숨긴다. 데이터(e.text/tags)는 그대로 두고
      화면에 그릴 문자열에서만 #태그 토큰을 빼며, URL 속 #조각은 건드리지 않는다.
      편집기(removable)에서는 기존처럼 태그 알약이 보인다. */
@@ -578,14 +578,17 @@ function richTextHTML(text,removable=false,hideTags=false,moods=[]){
      두 줄로 떨어졌다. 태그 행(width:max-content)이 너비 계산에 들어가
      말풍선이 태그 한 줄만큼 넓어진다(최대 너비 넘으면 그때만 감김). */
   const moodHTML=moodPillsHTML(moods);
+  /* v253: parts를 주면 태그·기분 행을 본문에서 분리해 parts.tagRow로 돌려준다.
+     사진이 있는 글은 글 → 사진 → 태그·기분 순서로 배치하기 위함. */
+  const tagRow=(inner,only)=>{const row=inner?`<span class="bubble-tag-row${only?" only":""}">${inner}</span>`:"";if(parts){parts.tagRow=row;return ""}return row};
   const renderBody=t=>{
     const s=String(t||"");
     const m=s.match(/(?:^|\s)((?:#[^\s#]+)(?:\s+#[^\s#]+)*)\s*$/);
-    if(!m)return renderTags(s)+(moodHTML?`<span class="bubble-tag-row${s.trim()?"":" only"}">${moodHTML}</span>`:"");
+    if(!m)return renderTags(s)+tagRow(moodHTML,!s.trim());
     const before=s.slice(0,m.index).replace(/\s+$/,"");
     const pills=m[1].trim().split(/\s+/).map(tag=>tagChipHTML(tag.slice(1))).join("");
     /* 순서는 태그들 → 기분들(선택 순서). 기분 알약이 태그 행 맨 뒤에 붙는다. */
-    return (before?renderTags(before):"")+`<span class="bubble-tag-row${before?"":" only"}">${pills}${moodHTML}</span>`;
+    return (before?renderTags(before):"")+tagRow(pills+moodHTML,!before);
   };
   /* 링크는 본문에서 빼고 아래 미리보기 카드로 보여준다(원본 앱 방식). */
   const urls=extractUrls(src);
@@ -595,7 +598,7 @@ function richTextHTML(text,removable=false,hideTags=false,moods=[]){
   body=body.replace(/\n{3,}/g,"\n\n").trim();
   const cards=urls.slice(0,3).map(linkCardHTML).join("");
   setTimeout(hydrateLinkCards,0);
-  return (body?renderBody(body):(moodHTML?`<span class="bubble-tag-row only">${moodHTML}</span>`:""))+cards;
+  return (body?renderBody(body):tagRow(moodHTML,true))+cards;
 }
 const URL_RE=/https?:\/\/[^\s<>"']+/g;
 function extractUrls(text){
@@ -1585,8 +1588,12 @@ function entryHTML(e,{showDate=false,prevId=null,lineAbove=false,depth=null,hide
      시간은 글 말풍선 바로 옆에 붙인다(묶음이 가로로 꽉 차 시간을 오른쪽 끝으로 밀지 않게). */
   let timeInBody=false;
   if(visualMedia.length&&e.text&&!isLocked(e)){
-    body=`<div class="entry-stack">${quote}${mediaCollageHTML(visualMedia)}<div class="stack-bubble-row"><div class="bubble">${richTextHTML(e.text,false,hideTags,moods)}</div><span class="time">${fmtTime(e.createdAt)}</span></div>${audioHTML}${fileHTML}</div>`;
-    timeInBody=true;
+    /* v253: 글 먼저, 그다음 사진, 마지막에 태그·기분. */
+    const parts={tagRow:""};
+    const textHTML=richTextHTML(e.text,false,hideTags,moods,parts);
+    const bubbleRow=textHTML.trim()?`<div class="stack-bubble-row"><div class="bubble">${textHTML}</div><span class="time">${fmtTime(e.createdAt)}</span></div>`:"";
+    body=`<div class="entry-stack">${quote}${bubbleRow}${mediaCollageHTML(visualMedia)}${parts.tagRow}${audioHTML}${fileHTML}</div>`;
+    timeInBody=!!bubbleRow;
   }
   const check=selecting?`<button class="check ${selected.has(e.id)?"on":""}" data-check="${e.id}">${selected.has(e.id)?"✓":""}</button>`:"";
   return `<div class="entry-row ${selecting?"selecting":""}${selecting&&selected.has(e.id)?" selected-entry":""}${d>0?" is-reply":""}" data-id="${e.id}" data-depth="${d}" style="--depth:${indent}">${line}${check}${body}${timeInBody?"":`<span class="time">${fmtTime(e.createdAt)}</span>`}</div>`;
@@ -3188,10 +3195,6 @@ async function exportEntryImage(e){
     toast("이미지로 저장했어요.");
   }catch(err){
     console.warn(err);
-    if(auto&&/popup_closed|user_cancel|access_denied/i.test(String(err&&err.message||""))){
-      googleAutoSuppressedUntil=Date.now()+24*60*60*1000;
-      store.set("shhDiary.googleAutoSuppress.v1",String(googleAutoSuppressedUntil));
-    }
     toast("이미지를 만들지 못했어요.");
   }
 }
@@ -4863,7 +4866,9 @@ async function googleLogin({silent=false,forceConsent=false,auto=false}={}){
   googleBusy=true;
   const prevToken=googleAccessToken,prevExpiry=googleTokenExpiry,prevScopeOk=googleDriveScopeOk;
   try{
-    await loadGoogleScript();
+    /* v253: GIS 스크립트가 이미 로드돼 있으면 await 없이 바로 토큰을 요청한다.
+       iOS는 사용자 제스처(첫 탭) 흐름이 끊기면 팝업을 차단한다. */
+    if(!(window.google&&google.accounts&&google.accounts.oauth2))await loadGoogleScript();
     const requestToken=prompt=>new Promise((resolve,reject)=>{
       let settled=false,timer=null;
       const done=(fn,v)=>{if(settled)return;settled=true;clearTimeout(timer);fn(v)};
@@ -4883,7 +4888,7 @@ async function googleLogin({silent=false,forceConsent=false,auto=false}={}){
         error_callback:err=>done(reject,new Error((err&&err.type)||"oauth error"))
       });
       client.requestAccessToken({prompt});
-      timer=setTimeout(()=>done(reject,new Error("oauth timeout")),120000);
+      timer=setTimeout(()=>done(reject,new Error("oauth timeout")),auto?20000:120000);
     });
     let token=await requestToken(forceConsent?"consent":(googleConfig.profile?"":"select_account"));
     /* 드라이브 권한이 빠진 채 동의됐으면(체크 해제 등) 동기화가 403으로
@@ -4893,6 +4898,7 @@ async function googleLogin({silent=false,forceConsent=false,auto=false}={}){
     }
     googleDriveScopeOk=googleScopeHasDrive(token.scope);
     silentLoginFailed=false;googleAuthFailed=false;
+    googleAutoSuppressedUntil=0;store.del("shhDiary.googleAutoSuppress.v1");
     googleAccessToken=token.access_token;
     googleTokenExpiry=Date.now()+((Number(token.expires_in)||3600)-60)*1000;
     saveGoogleToken();
@@ -4941,6 +4947,12 @@ async function googleLogin({silent=false,forceConsent=false,auto=false}={}){
     }else if(!prevToken){
       googleAccessToken="";googleTokenExpiry=0;
     }
+    /* v253: 자동 팝업을 사용자가 직접 닫았을 때만 제스처 없는 자동 시도를
+       하루 멈춘다. 첫 탭 재시도와 수동 버튼은 억제와 무관하게 항상 가능하다. */
+    if(auto&&/popup_closed|user_cancel|access_denied/i.test(String(err&&err.message||""))){
+      googleAutoSuppressedUntil=Date.now()+24*60*60*1000;
+      store.set("shhDiary.googleAutoSuppress.v1",String(googleAutoSuppressedUntil));
+    }
     if(!silent&&!auto)toast("구글 로그인에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
     updateDriveStatusUI();
     return false;
@@ -4958,8 +4970,10 @@ function armGoogleGestureRenew(){
   const onTap=()=>{
     document.removeEventListener("pointerdown",onTap,true);
     googleGestureArmed=false;
-    /* 첫 탭이 사용자 제스처라 팝업 차단을 피할 수 있다. */
-    setTimeout(()=>maybeAutoRenewGoogle(true),0);
+    /* v253: 첫 탭이 사용자 제스처라 팝업 차단을 피할 수 있다.
+       setTimeout으로 미루면 iOS에서 제스처 흐름이 끊겨 다시 차단되므로
+       탭 핸들러 안에서 바로 시작한다. 원래 탭 동작은 막지 않는다. */
+    maybeAutoRenewGoogle(true);
   };
   document.addEventListener("pointerdown",onTap,true);
 }
@@ -4970,14 +4984,24 @@ function armGoogleGestureRenew(){
    - 자동 팝업이 차단되거나 실패하면 첫 탭에서 한 번 더 시도한다.
    - 사용자가 자동 팝업을 닫으면 하루 동안 자동 시도를 멈춘다. */
 async function maybeAutoRenewGoogle(fromGesture=false){
-  if(!googleConfig.profile||googleBusy||appLocked)return false;
+  if(!googleConfig.profile||googleBusy)return false;
   if(document.visibilityState&&document.visibilityState!=="visible")return false;
   if(googleLoggedIn()&&Date.now()<googleTokenExpiry-5*60*1000)return false;
-  if(Date.now()<googleAutoSuppressedUntil)return false;
-  if(!fromGesture&&Date.now()-googleAutoRenewAt<10*60*1000){armGoogleGestureRenew();return false}
+  /* v253: 잠금 중이면 해제 후 첫 탭에서 시도하도록 걸어 둔다. */
+  if(appLocked){armGoogleGestureRenew();return false}
+  if(!fromGesture){
+    /* v253: 제스처 없이 여는 구글 팝업은 iOS에서 차단되고, 차단된 시도가
+       googleBusy를 붙잡아 첫 탭 재시도까지 막았다. 그래서 앱 열 때·복귀 때는
+       팝업을 열지 않고 첫 탭 대기를 걸어, 어디든 한 번 탭하면 그 제스처로
+       계정 선택 없이 재연결한다. GIS 스크립트만 미리 로드해 둔다. */
+    loadGoogleScript().catch(()=>{});
+    armGoogleGestureRenew();
+    updateDriveStatusUI();
+    return false;
+  }
   googleAutoRenewAt=Date.now();
   const ok=await googleLogin({auto:true});
-  if(!ok&&!fromGesture)armGoogleGestureRenew();
+  if(!ok)armGoogleGestureRenew();
   updateDriveStatusUI();refreshSettingsIfIdle();
   return ok;
 }
@@ -5386,7 +5410,7 @@ function driveQuotaAcct(){
 function driveQuotaTexts(){
   const gp=googleConfig.profile;
   if(!gp)return{sub:"",val:"",pct:null};
-  if(!googleLoggedIn())return{sub:"다시 연결이 필요해요",val:"—",pct:null};
+  if(!googleLoggedIn())return{sub:googleConfig.profile?"자동으로 다시 연결해요":"다시 연결이 필요해요",val:"—",pct:null};
   if(driveQuotaAccount!==driveQuotaAcct()||driveQuotaLoading)return{sub:"확인 중이에요",val:"—",pct:null};
   if(driveQuotaFailed||!driveQuota)return{sub:"확인하지 못했어요",val:"—",pct:null};
   const usage=Number(driveQuota.usage)||0;
