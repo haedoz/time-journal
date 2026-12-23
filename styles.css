@@ -2065,3 +2065,35 @@ body.dark .mood-summary{background:linear-gradient(160deg,color-mix(in srgb,var(
   .donut-card{padding:20px 16px}
   .donut-legend>div{padding:6px 8px}
 }
+
+/* v251: 맨 아래로 버튼 — 입력창 위에 작게, 위로 스크롤했을 때만 */
+.scroll-bottom-btn{position:absolute;right:16px;bottom:110px;z-index:30;width:36px;height:36px;border-radius:50%;
+  background:var(--card);color:var(--ink);border:1px solid var(--line);
+  box-shadow:0 4px 16px rgba(60,55,45,.16);display:grid;place-items:center;
+  opacity:0;transform:translateY(8px) scale(.92);pointer-events:none;
+  transition:opacity .18s ease,transform .18s ease}
+.scroll-bottom-btn svg{width:18px;height:18px}
+.scroll-bottom-btn.show{opacity:1;transform:none;pointer-events:auto}
+.scroll-bottom-btn:active{transform:scale(.94)}
+body.selecting-mode .scroll-bottom-btn{opacity:0!important;pointer-events:none!important}
+@media (prefers-reduced-motion:reduce){.scroll-bottom-btn{transition:none}}
+
+/* v251: 프로필 모양 — 사진이 선택한 모양으로 잘린다 */
+.profile-shape-rounded{border-radius:30%!important;clip-path:none}
+.profile-shape-circle{border-radius:50%!important;clip-path:none}
+.profile-shape-pill{border-radius:999px!important;clip-path:ellipse(50% 38% at 50% 50%)}
+.profile-shape-cloud{border-radius:0!important;clip-path:url(#clip-cloud)}
+.profile-shape-triangle{border-radius:0!important;clip-path:url(#clip-triangle)}
+.profile-shape-bear{border-radius:0!important;clip-path:url(#clip-bear)}
+.profile-shape-heart{border-radius:0!important;clip-path:url(#clip-heart)}
+.profile-shape-flower{border-radius:0!important;clip-path:url(#clip-flower)}
+.profile-shape-diamond{border-radius:0!important;clip-path:url(#clip-diamond)}
+.profile-shape-hexagon{border-radius:0!important;clip-path:url(#clip-hexagon)}
+.profile-shape-label{color:var(--muted);font-size:calc(12.5px * var(--font-scale,1));margin:16px 2px 8px}
+.profile-shape-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.profile-shape-option{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 2px 7px;
+  border-radius:16px;background:var(--card);border:1.5px solid transparent;color:var(--muted);
+  font-size:calc(11px * var(--font-scale,1))}
+.profile-shape-option img{width:40px;height:40px;object-fit:cover;display:block;background:var(--pill)}
+.profile-shape-option.on{border-color:var(--accent);color:var(--ink);font-weight:700}
+.profile-shape-option:active{transform:scale(.96)}

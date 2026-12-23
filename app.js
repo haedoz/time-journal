@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v250";
+const APP_VERSION="v251";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -36,7 +36,18 @@ const profileDisplayName=()=>{
   const p=(typeof googleConfig!=="undefined"&&googleConfig.profile)||null;
   return (p&&p.name)||"";
 };
-const mascotSVG=()=>`<img class="mascot-img" src="${mascotSrc()}" alt="프로필">`;
+/* v251: 프로필 모양 — 사진이 선택한 모양으로 잘린다(clip-path).
+   선택은 계정 설정(settings.profileShape)에 저장돼 동기화된다. */
+const PROFILE_SHAPES=[
+  ["rounded","라운드"],["circle","동그라미"],["cloud","구름"],["triangle","삼각형"],["pill","알약"],
+  ["bear","곰돌이"],["heart","하트"],["flower","꽃"],["diamond","마름모"],["hexagon","육각형"]
+];
+const profileShape=()=>{
+  const v=(typeof data!=="undefined"&&data.settings&&data.settings.profileShape)||"rounded";
+  return PROFILE_SHAPES.some(([k])=>k===v)?v:"rounded";
+};
+const profileShapeClass=()=>"profile-shape-"+profileShape();
+const mascotSVG=()=>`<img class="mascot-img ${profileShapeClass()}" src="${mascotSrc()}" alt="프로필">`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>',
@@ -1229,6 +1240,7 @@ function applySettings(){
   document.body.dataset.theme=s.theme in THEMES?s.theme:"mono";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content",document.querySelector(".lightbox")?"#0b0b0c":vars["--bg"]);
   const hm=$("#homeMascot");if(hm)hm.innerHTML=mascotSVG();
+  const lm=$("#lockMascot");if(lm)lm.innerHTML=mascotSVG();
   $("#composer").classList.toggle("hidden",s.writeMode!=="inline");
   $("#fab").classList.toggle("hidden",s.writeMode!=="fab");
   document.body.classList.toggle("write-fab",s.writeMode==="fab");
@@ -1628,12 +1640,35 @@ document.addEventListener("ended",e=>{
   wrap.classList.remove("playing");
   wrap.querySelectorAll(".audio-wave i").forEach(b=>b.classList.remove("on"));
 },true);
+/* v251: 맨 아래로 버튼 — 위로 스크롤했을 때만 입력창 위에 작게 뜬다. */
+function updateScrollBottomBtn(){
+  const btn=$("#scrollBottomBtn"),home=$("#home");
+  if(!btn||!home)return;
+  const composer=$("#composer");
+  const offset=(composer&&!composer.classList.contains("hidden")?composer.offsetHeight:0)+14;
+  btn.style.bottom=`calc(env(safe-area-inset-bottom) + ${offset}px)`;
+  const away=home.scrollHeight-home.scrollTop-home.clientHeight;
+  btn.classList.toggle("show",away>240);
+}
+function bindScrollBottomBtn(){
+  const btn=$("#scrollBottomBtn"),home=$("#home");
+  if(!btn||!home||btn.dataset.bound)return;
+  btn.dataset.bound="1";
+  home.addEventListener("scroll",updateScrollBottomBtn,{passive:true});
+  window.addEventListener("resize",updateScrollBottomBtn);
+  btn.addEventListener("pointerdown",e=>e.preventDefault());
+  btn.onclick=()=>{
+    const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    home.scrollTo({top:home.scrollHeight,behavior:reduced?"auto":"smooth"});
+  };
+  updateScrollBottomBtn();
+}
 function renderHome(scrollBottom=true){
   const home=$("#home");const s=settings();
   home.className="home"+(s.design!=="chat"?" design-"+s.design:"");
   const threaded=threadedEntries();
   $("#datePill").innerHTML=`${ICONS.cal}<span>${fmtDayLabel(dateKey(new Date())).replace("오늘 · ","")}</span>`;
-  if(!threaded.length){home.innerHTML="";return}
+  if(!threaded.length){home.innerHTML="";requestAnimationFrame(updateScrollBottomBtn);return}
   /* 날짜 구분은 원글 기준. 답글은 다른 날 썼어도 원글 날짜 아래에 붙는다.
      카드형은 미리보기처럼 왼쪽 날짜 열+세로선, 오른쪽 카드 열로 묶는다. */
   const sections=[];let cur=null;
@@ -1657,7 +1692,8 @@ function renderHome(scrollBottom=true){
   });
   home.innerHTML=html;
   bindEntryRows(home);
-  if(scrollBottom&&s.sortAsc)requestAnimationFrame(()=>{home.scrollTop=home.scrollHeight});
+  if(scrollBottom&&s.sortAsc)requestAnimationFrame(()=>{home.scrollTop=home.scrollHeight;updateScrollBottomBtn()});
+  else requestAnimationFrame(updateScrollBottomBtn);
 }
 function mediaFileName(m){
   if(m.name)return m.name;
@@ -4976,7 +5012,7 @@ function openGoogleProfileSheet(){
   const body=openSheet(`<h2>프로필</h2>
     <div class="profile-sheet-head">
       <button class="profile-avatar-btn" id="profileAvatarBtn" type="button" aria-label="프로필 이미지 변경">
-        <img src="${esc(profileImageSrc())}" alt="프로필" referrerpolicy="no-referrer">
+        <img class="${profileShapeClass()}" id="profileSheetAvatar" src="${esc(profileImageSrc())}" alt="프로필" referrerpolicy="no-referrer">
         <span class="profile-camera-badge">${ICONS.camera}</span>
       </button>
       ${gp&&gp.email?`<span class="profile-sheet-email">${esc(gp.email)}</span>`:""}
@@ -4986,6 +5022,13 @@ function openGoogleProfileSheet(){
         <span>이름</span>
         <input id="profileNameField" type="text" value="${esc(profileDisplayName())}" placeholder="${esc((gp&&gp.name)||"이름을 입력해 주세요")}" maxlength="40" autocomplete="off" enterkeyhint="done">
       </label>
+    </div>
+    <div class="profile-shape-label">프로필 모양</div>
+    <div class="profile-shape-grid" id="profileShapeGrid">
+      ${PROFILE_SHAPES.map(([k,label])=>`<button class="profile-shape-option${k===profileShape()?" on":""}" type="button" data-shape="${k}" aria-label="${label} 모양" aria-pressed="${k===profileShape()}">
+        <img class="profile-shape-${k}" src="${esc(profileImageSrc())}" alt="" referrerpolicy="no-referrer">
+        <span>${label}</span>
+      </button>`).join("")}
     </div>
     <div class="profile-btn-row">
       <button class="account-btn" id="profileChange" type="button">이미지 변경</button>
@@ -5013,6 +5056,16 @@ function openGoogleProfileSheet(){
     toast("프로필을 저장했어요.");
   };
   $("#profileSave",body).onclick=save;
+  body.querySelectorAll("[data-shape]").forEach(b=>b.onclick=()=>{
+    persistName();
+    updateSettings({profileShape:b.dataset.shape},{rerender:false});
+    body.querySelectorAll("[data-shape]").forEach(x=>{
+      const on=x.dataset.shape===b.dataset.shape;
+      x.classList.toggle("on",on);x.setAttribute("aria-pressed",String(on));
+    });
+    const av=$("#profileSheetAvatar",body);
+    if(av)av.className=profileShapeClass();
+  });
   field.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();save()}});
 }
 
@@ -5633,7 +5686,7 @@ function renderSettings(show=true){
     <div class="group-label">프로필</div>
     <div class="group google-group">
       <button class="row google-profile" id="googleProfileBtn" type="button">
-        <img class="google-avatar" src="${esc(profileImageSrc())}" alt="" referrerpolicy="no-referrer">
+        <img class="google-avatar ${profileShapeClass()}" src="${esc(profileImageSrc())}" alt="" referrerpolicy="no-referrer">
         <span class="grow"><span class="google-name">${esc(profileDisplayName()||config.name||"프로필")}</span>${gp&&gp.email?`<span class="sub">${esc(gp.email)}</span>`:""}</span>
         <span class="chev">›</span>
       </button>
@@ -6253,6 +6306,7 @@ function init(){
   });
   /* v133: 엔터는 줄바꿈, 등록은 전송 버튼으로만. (Enter 핸들러 없음 = contenteditable 기본 줄바꿈) */
   $("#fab").onclick=()=>openCompose();
+  bindScrollBottomBtn();
   const bindPicker=(id,handler)=>{
     const el=$(id);
     const restoreFocus=()=>{

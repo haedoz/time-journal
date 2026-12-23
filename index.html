@@ -6,8 +6,8 @@
 <title>모먼트</title>
 <meta name="theme-color" content="#ececee">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png?v=249">
-<link rel="apple-touch-icon" href="icon-180.png?v=249">
+<link rel="icon" href="icon-192.png?v=251">
+<link rel="apple-touch-icon" href="icon-180.png?v=251">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="모먼트">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -41,7 +41,7 @@ html.boot-locked .pin-pad button{touch-action:manipulation;-webkit-touch-callout
 html.boot-locked .pin-pad button.pin-pressed{background:#dedee2;transform:scale(.96)}
 html.boot-locked.boot-dark .pin-pad button.pin-pressed{background:#3a3d44}
 </style>
-<link rel="stylesheet" href="styles.css?v=249">
+<link rel="stylesheet" href="styles.css?v=251">
 </head>
 <body>
 <div id="lock" class="lock hidden">
@@ -90,10 +90,19 @@ html.boot-locked.boot-dark .pin-pad button.pin-pressed{background:#3a3d44}
 })();
 </script>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<clipPath id="clip-cloud" clipPathUnits="objectBoundingBox"><circle cx=".34" cy=".38" r=".24"/><circle cx=".58" cy=".30" r=".27"/><circle cx=".76" cy=".48" r=".21"/><circle cx=".62" cy=".66" r=".25"/><circle cx=".38" cy=".68" r=".23"/><circle cx=".22" cy=".55" r=".19"/></clipPath>
+<clipPath id="clip-triangle" clipPathUnits="objectBoundingBox"><path d="M.50.05c.06 0 .11.03.14.08l.32.66c.05.10-.03.21-.14.21H.18c-.11 0-.19-.11-.14-.21l.32-.66c.03-.05.08-.08.14-.08z"/></clipPath>
+<clipPath id="clip-bear" clipPathUnits="objectBoundingBox"><circle cx=".26" cy=".26" r=".17"/><circle cx=".74" cy=".26" r=".17"/><circle cx=".50" cy=".58" r=".40"/></clipPath>
+<clipPath id="clip-heart" clipPathUnits="objectBoundingBox"><path d="M.50.92C.23.71.07.55.07.35.07.19.19.08.33.08c.07 0 .13.03.17.08.04-.05.10-.08.17-.08.14 0 .26.11.26.27 0 .20-.16.36-.43.57z"/></clipPath>
+<clipPath id="clip-flower" clipPathUnits="objectBoundingBox"><circle cx=".50" cy=".50" r=".30"/><circle cx=".50" cy=".16" r=".17"/><circle cx=".79" cy=".33" r=".17"/><circle cx=".79" cy=".67" r=".17"/><circle cx=".50" cy=".84" r=".17"/><circle cx=".21" cy=".67" r=".17"/><circle cx=".21" cy=".33" r=".17"/></clipPath>
+<clipPath id="clip-diamond" clipPathUnits="objectBoundingBox"><path d="M.50.02c.05 0 .09.02.12.05l.34.34c.06.06.06.16 0 .22L.62.97c-.07.07-.17.07-.24 0L.04.63c-.06-.06-.06-.16 0-.22l.34-.34c.03-.03.07-.05.12-.05z"/></clipPath>
+<clipPath id="clip-hexagon" clipPathUnits="objectBoundingBox"><path d="M.50.03l.38.22c.05.03.08.08.08.14v.22c0 .06-.03.11-.08.14L.50.97.12.75a.16.16 0 0 1-.08-.14V.39c0-.06.03-.11.08-.14z"/></clipPath>
+</defs></svg>
 <div id="app">
   <header class="topbar">
     <button id="datePill" class="date-pill" type="button"><span id="datePillText"></span></button>
-    <div class="mascot-wrap" id="homeMascot" title="모먼트"><img class="mascot-img" src="default-profile.png?v=249" alt="프로필"></div>
+    <div class="mascot-wrap" id="homeMascot" title="모먼트"><img class="mascot-img" src="default-profile.png?v=251" alt="프로필"></div>
     <div class="top-actions">
       <button id="searchBtn" class="circle-btn" type="button" aria-label="검색">🔍</button>
       <button id="settingsBtn" class="circle-btn" type="button" aria-label="설정">⚙️</button>
@@ -103,6 +112,8 @@ html.boot-locked.boot-dark .pin-pad button.pin-pressed{background:#3a3d44}
   <main id="home" class="home"></main>
 
   <button id="fab" class="fab hidden" type="button" aria-label="일기 쓰기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+
+  <button id="scrollBottomBtn" class="scroll-bottom-btn" type="button" aria-label="맨 아래로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14m0 0 6.5-6.5M12 19l-6.5-6.5"/></svg></button>
 
   <div id="composer" class="composer">
     <div id="replyBar" class="reply-bar hidden"></div>
@@ -133,7 +144,7 @@ html.boot-locked.boot-dark .pin-pad button.pin-pressed{background:#3a3d44}
 <input type="file" id="backupPicker" class="file-input-hidden" accept="application/json,.json">
 <input type="file" id="profilePicker" class="file-input-hidden" accept="image/*">
 <input type="file" id="fontPicker" class="file-input-hidden" multiple accept=".woff2,.woff,.ttf,.otf,font/*">
-<script src="app.js?v=249"></script>
+<script src="app.js?v=251"></script>
 <script>
 (function(){var t=document.getElementById("datePillText");if(t){var n=new Date(),days=["일","월","화","수","목","금","토"];t.textContent=(n.getMonth()+1)+"월 "+n.getDate()+"일 ("+days[n.getDay()]+")";}
 window.__shhBoot=setTimeout(function(){if(!window.__shhReady){var h=document.getElementById("home");if(h&&!h.innerHTML)h.innerHTML='<div class="empty">앱 파일을 불러오지 못했어요.<br><button class="ghost-btn" style="max-width:240px" onclick="location.reload(true)">새로고침</button></div>';}},4000);})();
