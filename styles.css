@@ -1811,6 +1811,8 @@ body.dark .tag-color-dot,body.dark .tag-color-swatch{
 #searchPage .tag-chip.tag-all,#searchPage .tag-chip.year-chip{background:color-mix(in srgb,var(--card) 55%,transparent);border:1.5px solid color-mix(in srgb,var(--muted) 34%,transparent);color:var(--muted)}
 #searchPage .tag-chip.tag-all.selected,#searchPage .tag-chip.year-chip.selected{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
 body.dark #searchPage .tag-chip.tag-all,body.dark #searchPage .tag-chip.year-chip{background:color-mix(in srgb,var(--card) 55%,transparent);border-color:color-mix(in srgb,var(--muted) 30%,transparent)}
+/* v257: 다크모드 선택된 전체 칩 — 위 배경 규칙이 선택 배경을 덮어 어두운 글자가 안 보이던 것 복원 */
+body.dark #searchPage .tag-chip.tag-all.selected{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 #searchPage .recent-head{margin-top:17px}
 #searchPage .recent-clear{margin-left:auto;color:var(--muted);font-size:calc(11.5px * var(--font-scale,1));font-weight:400;padding:2px 0 2px 8px}
 #searchPage .recent-list{background:var(--card);border-radius:18px;padding:2px 14px}
