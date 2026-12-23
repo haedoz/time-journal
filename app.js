@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v265";
+const APP_VERSION="v266";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -1220,6 +1220,9 @@ function ensureFontFace(cf){
         if(entry.url)URL.revokeObjectURL(entry.url);
         document.fonts.add(face);
         entry.face=face;entry.url=url;
+        /* v266: 로드 완료 뒤 폰트 변수를 다시 써서 화면에 바로 반영한다. */
+        if(settings().fontFamily===cf.id)
+          document.documentElement.style.setProperty("--font-family",fontStack());
         return true;
       }catch(err){
         URL.revokeObjectURL(url);
@@ -4583,11 +4586,23 @@ function mergeData(local,remote){
     return!del||new Date(e.updatedAt||e.createdAt)>new Date(del);
   });
   const localNewer=new Date(local.updatedAt||0)>=new Date(remote.updatedAt||0);
+  /* v266: 설정 전체를 최신 쪽으로 교체하면 다른 기기/옛 원격의 기본 폰트
+     설정이 이 기기에서 고른 커스텀 폰트를 덮어 폰트가 갑자기 풀렸다.
+     폰트 목록은 양쪽 합집합으로 유지하고, 원격이 기본 폰트이거나 고른
+     폰트를 모르면 이 기기의 폰트 선택을 지킨다. */
+  const baseSettings={...(localNewer?local.settings:remote.settings)};
+  const fontById=new Map();
+  [...((remote.settings||{}).customFonts||[]),...((local.settings||{}).customFonts||[])].forEach(f=>{if(f&&f.id)fontById.set(f.id,f)});
+  if(fontById.size)baseSettings.customFonts=[...fontById.values()];
+  const localFont=(local.settings||{}).fontFamily;
+  if(localFont&&localFont!=="default"&&fontById.has(localFont)&&
+     (!baseSettings.fontFamily||baseSettings.fontFamily==="default"||!fontById.has(baseSettings.fontFamily)))
+    baseSettings.fontFamily=localFont;
   return normalizeData({
     version:1,
     updatedAt:localNewer?(local.updatedAt||""):(remote.updatedAt||""),
     entries,deleted,
-    settings:localNewer?local.settings:remote.settings
+    settings:baseSettings
   });
 }
 async function pullRemote(silent=false){
@@ -4734,6 +4749,7 @@ function updateSyncStatusUI(){
 /* 앱을 다시 열거나 화면으로 돌아왔을 때: 올릴 게 있으면 바로 올리고,
    없으면 1분에 한 번만 원격을 확인한다. */
 function syncOnResume(){
+  applyCustomFont(); /* v266: 실패했던 폰트 로드를 복귀 때마다 다시 시도 */
   if(appLocked){syncDeferred=true;return}
   if(isConfigured()&&!syncing){
     if(dirty)schedulePush(300);
@@ -5240,6 +5256,9 @@ async function driveDeleteFile(id){
   }
 }
 const driveMediaName=m=>`media-${m.id}.${mediaExt(m)}`;
+/* v266: 커스텀 폰트 본문도 드라이브에 함께 동기화한다(전에는 메타데이터만
+   올라가 다른 기기/캐시 삭제 후 폰트 본문이 없어 적용이 안 됐다). */
+const driveFontName=cf=>`font-${cf.id}.${(String(cf.name||"").match(/\.([a-zA-Z0-9]+)$/)||[])[1]?.toLowerCase()||"woff2"}`;
 function referencedMedia(){
   const map=new Map();
   for(const e of data.entries)
@@ -5272,6 +5291,18 @@ async function drivePullMerge(files){
         await storeMediaBody(m,await mr.blob());
       }catch(err){mediaFailed++;console.warn(err)}
     }
+    for(const cf of customFonts()){
+      const rec=await fontDbGet(cf.id).catch(()=>null);
+      if(fontRecordMatches(rec,cf))continue;
+      const f=byName.get(driveFontName(cf));
+      if(!f)continue;
+      try{
+        const fr=await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`);
+        const blob=await fr.blob();
+        await fontDbPut({name:cf.name,size:cf.size||blob.size,type:cf.type||blob.type,path:cf.path||"",updatedAt:cf.updatedAt||"",blob},cf.id);
+        fontFaceCache.delete(cf.id);
+      }catch(err){mediaFailed++;console.warn(err)}
+    }
     applySettings();renderHome(false);refreshOpenPages();saveLocal();
     migrateAndHydrateMedia().catch(()=>{});
     refreshSettingsIfIdle();
@@ -5299,6 +5330,24 @@ async function drivePush(files){
       uploaded++;
     }catch(err){failed++;console.warn(err)}
   }
+  const referencedFontNames=new Set();
+  for(const cf of customFonts()){
+    const name=driveFontName(cf);
+    referencedFontNames.add(name);
+    const existing=byName.get(name);
+    if(existing&&(!cf.size||!existing.size||Number(existing.size)===Number(cf.size)))continue;
+    let rec=await fontDbGet(cf.id).catch(()=>null);
+    if(!fontRecordMatches(rec,cf)){
+      const legacy=await fontDbGet("custom").catch(()=>null);
+      if(fontRecordMatches(legacy,cf))rec=legacy;
+    }
+    if(!fontRecordMatches(rec,cf))continue;
+    try{
+      const saved=await driveUploadFile(name,rec.blob,cf.type||rec.blob.type,existing&&existing.id);
+      byName.set(name,{id:saved.id||(existing&&existing.id),name,size:rec.blob.size});
+      uploaded++;
+    }catch(err){failed++;console.warn(err)}
+  }
   const payload=syncPayload(true);
   payload.updatedAt=new Date().toISOString();
   const diaries=files.filter(f=>f.name==="diary.json")
@@ -5312,7 +5361,7 @@ async function drivePush(files){
     catch(err){failed++;console.warn(err)}
   }
   for(const f of files){
-    if(!f.name||!f.name.startsWith("media-")||referencedNames.has(f.name))continue;
+    if(!f.name||!(f.name.startsWith("media-")||f.name.startsWith("font-"))||referencedNames.has(f.name)||referencedFontNames.has(f.name))continue;
     try{await driveDeleteFile(f.id);deleted++}
     catch(err){failed++;console.warn(err)}
   }
