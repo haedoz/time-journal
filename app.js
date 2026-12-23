@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v266";
+const APP_VERSION="v267";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -598,14 +598,18 @@ function richTextHTML(text,removable=false,hideTags=false,moods=[],parts=null){
   /* v253: parts를 주면 태그·기분 행을 본문에서 분리해 parts.tagRow로 돌려준다.
      사진이 있는 글은 글 → 사진 → 태그·기분 순서로 배치하기 위함. */
   const tagRow=(inner,only)=>{const row=inner?`<span class="bubble-tag-row${only?" only":""}">${inner}</span>`:"";if(parts){parts.tagRow=row;return ""}return row};
+  /* v267: 표시 화면(메인/달력/검색)의 빈 줄 문단 간격만 조금 줄인다.
+     일반 줄간격(line-height)은 그대로 두고, 연속 줄바꿈을 낮은 블록 간격으로 바꾼다.
+     편집기(removable)는 위에서 그대로 반환하므로 입력 화면은 변하지 않는다. */
+  const renderDisplay=t=>renderTags(t).replace(/\n{2,}/g,run=>`<span class="para-gap" style="height:${(0.85+(run.length-2)*0.55).toFixed(2)}em"></span>`);
   const renderBody=t=>{
     const s=String(t||"");
     const m=s.match(/(?:^|\s)((?:#[^\s#]+)(?:\s+#[^\s#]+)*)\s*$/);
-    if(!m)return renderTags(s)+tagRow(moodHTML,!s.trim());
+    if(!m)return renderDisplay(s)+tagRow(moodHTML,!s.trim());
     const before=s.slice(0,m.index).replace(/\s+$/,"");
     const pills=m[1].trim().split(/\s+/).map(tag=>tagChipHTML(tag.slice(1))).join("");
     /* 순서는 태그들 → 기분들(선택 순서). 기분 알약이 태그 행 맨 뒤에 붙는다. */
-    return (before?renderTags(before):"")+tagRow(pills+moodHTML,!before);
+    return (before?renderDisplay(before):"")+tagRow(pills+moodHTML,!before);
   };
   /* 링크는 본문에서 빼고 아래 미리보기 카드로 보여준다(원본 앱 방식). */
   const urls=extractUrls(src);

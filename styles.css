@@ -2136,3 +2136,6 @@ body.selecting-mode .scroll-bottom-btn{opacity:0!important;pointer-events:none!i
   .google-reconnect-overlay,.google-reconnect-pill{transition:none}
   .google-reconnect-dots i{animation:none;opacity:.7}
 }
+
+/* v267: 빈 줄 문단 간격(표시 화면 전용) — 일반 줄간격은 유지 */
+.para-gap{display:block;height:.85em}
