@@ -1576,6 +1576,8 @@ body.dark .mood-opt.sel{background:color-mix(in srgb,var(--tag-bg) 26%,var(--car
   border:1.5px solid var(--line);padding:9px;margin-top:0;
   font-size:calc(13px * var(--font-scale,1));font-weight:500}
 /* v194: 기분 여러 개 선택 — 기분 없음/완료 나란히 */
+/* v254: 기분 시트는 내용 높이만큼만 차지한다(빈 공간 제거) */
+.sheet.mood-sheet{height:fit-content;max-height:calc(100dvh - 24px);align-self:flex-end}
 .mood-actions{display:flex;gap:6px}
 .mood-actions .ghost-btn{flex:1;margin-top:0}
 .ghost-btn.mood-done{background:transparent;color:var(--ink);

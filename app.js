@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v253";
+const APP_VERSION="v254";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -83,6 +83,7 @@ const ICONS={
 };
 
 /* v199: 긍정 그룹 색을 차분한 초록으로 변경 (혜린 요청).
+   v254: 무감각·체념 추가해 기분 총 25종.
    v198: 기분 총 23종 — 걱정·안도·놀람·부끄러움·답답함·후회·그리움 추가.
    v197: 기분 색을 감정 그룹별로 통일 — 색만 봐도 어떤 감정인지 알 수 있게.
    긍정=차분한 초록, 애매/차분=연보라 회색, 부정=붉은 주황, 우울/가라앉음=슬레이트 파랑.
@@ -93,7 +94,7 @@ const MOOD_GROUP_COLORS={
   positive:{bg:"#e1efe0",fg:"#527a52"}, /* 긍정: 행복·기쁨·즐거움·뿌듯·안도·감사·설렘 */
   calm:{bg:"#e9e6f0",fg:"#655f78"},     /* 애매/차분: 평온·반성·놀람·부끄러움 */
   negative:{bg:"#f6e1da",fg:"#96503f"}, /* 부정: 화남·불안·걱정·피곤·힘듦·답답함 */
-  low:{bg:"#dfe8f2",fg:"#4d637e"}       /* 우울/가라앉음: 슬픔·우울·외로움·무기력·후회·그리움 */
+  low:{bg:"#dfe8f2",fg:"#4d637e"}       /* 우울/가라앉음: 슬픔·우울·외로움·무기력·후회·그리움·무감각·체념 */
 };
 const MOODS=[
   {id:"happy",emoji:"🥰",label:"행복",group:"positive"},
@@ -118,7 +119,9 @@ const MOODS=[
   {id:"lonely",emoji:"🌙",label:"외로움",group:"low"},
   {id:"lethargic",emoji:"🫠",label:"무기력",group:"low"},
   {id:"regret",emoji:"😞",label:"후회",group:"low"},
-  {id:"longing",emoji:"🥺",label:"그리움",group:"low"}
+  {id:"longing",emoji:"🥺",label:"그리움",group:"low"},
+  {id:"numb",emoji:"🫥",label:"무감각",group:"low"},
+  {id:"resigned",emoji:"😑",label:"체념",group:"low"}
 ].map(m=>({...m,...MOOD_GROUP_COLORS[m.group]}));
 const moodDef=id=>MOODS.find(m=>m.id===id)||null;
 /* v188: 옛 기분 값 처리 — 좋음→기쁨, 괜찮음→즐거움으로 옮기고,
@@ -1973,6 +1976,24 @@ function openMoodSheet(current,onPick){
       <button type="button" class="ghost-btn mood-none" id="moodNone">기분 없음</button>
       <button type="button" class="ghost-btn mood-done" id="moodDone">완료</button>
     </div>`);
+  /* v254: 시트 높이는 내용만큼만. 키보드가 열려 있으면 시트 아래끝을
+     visualViewport 아래끝(키보드 바로 위)에 붙여 빈 공간이 안 생기게 한다. */
+  body.classList.add("mood-sheet");
+  const wrap=$("#sheet"),vv=window.visualViewport;
+  const syncMoodSheetPos=()=>{
+    if(!vv||wrap.classList.contains("hidden"))return;
+    const kb=Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop));
+    wrap.style.paddingBottom=kb?kb+"px":"";
+  };
+  const cleanupMoodSheet=()=>{
+    wrap.style.paddingBottom="";
+    if(vv){vv.removeEventListener("resize",syncMoodSheetPos);vv.removeEventListener("scroll",syncMoodSheetPos)}
+  };
+  if(vv){vv.addEventListener("resize",syncMoodSheetPos);vv.addEventListener("scroll",syncMoodSheetPos)}
+  wrap.__moodCleanup=cleanupMoodSheet;
+  syncMoodSheetPos();
+  const prevBackdropClick=wrap.onclick;
+  wrap.onclick=e=>{if(e.target===wrap)cleanupMoodSheet();if(prevBackdropClick)prevBackdropClick(e)};
   const syncSheet=()=>body.querySelectorAll("[data-mood]").forEach(b=>{
     const on=selected.includes(b.dataset.mood);
     b.classList.toggle("sel",on);b.setAttribute("aria-pressed",String(on));
@@ -1983,7 +2004,7 @@ function openMoodSheet(current,onPick){
     syncSheet();onPick([...selected]);
   });
   $("#moodNone",body).onclick=()=>{selected=[];syncSheet();onPick([])};
-  $("#moodDone",body).onclick=closeSheet;
+  $("#moodDone",body).onclick=()=>{cleanupMoodSheet();closeSheet()};
 }
 /* composer */
 /* v135: 홈 입력창 첨부 대기 사진 — 전송 눌러야 글과 함께 저장된다 */
@@ -2937,6 +2958,7 @@ function bindDictationButton(btn,target,onDone){
 /* 시트 (하단/중앙) */
 function openSheet(html,{center=false}={}){
   const wrap=$("#sheet"),body=$("#sheetBody");
+  if(wrap.__moodCleanup){wrap.__moodCleanup();wrap.__moodCleanup=null}
   body.className="sheet"+(center?" center":"");
   body.innerHTML=html;
   wrap.classList.remove("hidden");
@@ -2947,6 +2969,7 @@ function openSheet(html,{center=false}={}){
 }
 function closeSheet(){
   const wrap=$("#sheet");if(!wrap)return;
+  if(wrap.__moodCleanup){wrap.__moodCleanup();wrap.__moodCleanup=null}
   wrap.classList.add("hidden");
   $("#sheetBody").innerHTML="";
 }
