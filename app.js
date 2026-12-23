@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v257";
+const APP_VERSION="v258";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -3217,6 +3217,7 @@ async function exportEntryImage(e){
     document.body.appendChild(a);a.click();a.remove();
     toast("이미지로 저장했어요.");
   }catch(err){
+    if(auto)hideGoogleReconnectOverlay();
     console.warn(err);
     toast("이미지를 만들지 못했어요.");
   }
@@ -4786,6 +4787,32 @@ let googleAuthFailed=false;
 /* v250: 자동 재연결 상태. 사용자가 자동 팝업을 닫으면 하루 동안 자동 시도를
    멈추고(수동 버튼은 항상 가능), 실패가 반복되면 쿨다운을 둔다. */
 let googleAutoRenewAt=0,googleGestureArmed=false;
+/* v258: 자동 재연결 때 구글 창이 떴다 닫히며 생기는 흰 깜박임을 덜 튀게 한다.
+   실행 직후 제스처 없이 팝업을 여는 건 iOS가 차단하므로 첫 탭 트리거는 유지하고,
+   팝업을 열기 직전 현재 테마 배경의 짧은 연결 중 오버레이를 깐다. 구글 창 자체는
+   숨길 수 없지만, 창이 닫힌 뒤 앱 화면으로 돌아오는 전환이 부드러워진다. */
+let googleReconnectOverlayTimer=null,googleReconnectOverlayHideTimer=null;
+function showGoogleReconnectOverlay(){
+  hideGoogleReconnectOverlay(true);
+  const el=document.createElement("div");
+  el.id="googleReconnectOverlay";
+  el.className="google-reconnect-overlay";
+  el.setAttribute("aria-hidden","true");
+  el.innerHTML='<div class="google-reconnect-pill"><span class="google-reconnect-dots"><i></i><i></i><i></i></span><span>연결 중이에요</span></div>';
+  document.body.appendChild(el);
+  void el.offsetWidth; /* 팝업 전에 한 번 그려질 기회를 만든다 */
+  el.classList.add("show");
+  googleReconnectOverlayTimer=setTimeout(()=>hideGoogleReconnectOverlay(),25000);
+}
+function hideGoogleReconnectOverlay(immediate=false){
+  clearTimeout(googleReconnectOverlayTimer);googleReconnectOverlayTimer=null;
+  clearTimeout(googleReconnectOverlayHideTimer);googleReconnectOverlayHideTimer=null;
+  const el=document.getElementById("googleReconnectOverlay");
+  if(!el)return;
+  if(immediate){el.remove();return}
+  el.classList.remove("show");
+  googleReconnectOverlayHideTimer=setTimeout(()=>el.remove(),280);
+}
 let googleAutoSuppressedUntil=Number(store.get("shhDiary.googleAutoSuppress.v1"))||0;
 function saveGoogleToken(){
   if(!googleAccessToken)return;
@@ -4894,7 +4921,7 @@ async function googleLogin({silent=false,forceConsent=false,auto=false}={}){
     if(!(window.google&&google.accounts&&google.accounts.oauth2))await loadGoogleScript();
     const requestToken=prompt=>new Promise((resolve,reject)=>{
       let settled=false,timer=null;
-      const done=(fn,v)=>{if(settled)return;settled=true;clearTimeout(timer);fn(v)};
+      const done=(fn,v)=>{if(settled)return;settled=true;clearTimeout(timer);if(auto)hideGoogleReconnectOverlay();fn(v)};
       const client=google.accounts.oauth2.initTokenClient({
         client_id:GOOGLE_CLIENT_ID,
         scope:GOOGLE_SCOPES,
@@ -4910,6 +4937,7 @@ async function googleLogin({silent=false,forceConsent=false,auto=false}={}){
         },
         error_callback:err=>done(reject,new Error((err&&err.type)||"oauth error"))
       });
+      if(auto)showGoogleReconnectOverlay();
       client.requestAccessToken({prompt});
       timer=setTimeout(()=>done(reject,new Error("oauth timeout")),auto?20000:120000);
     });

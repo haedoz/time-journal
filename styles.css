@@ -2104,3 +2104,25 @@ body.selecting-mode .scroll-bottom-btn{opacity:0!important;pointer-events:none!i
 
 /* v255: 닫힌 시트 배경이 터치를 막지 않게 명시 */
 .sheet-backdrop.hidden{display:none!important;pointer-events:none!important}
+
+/* v258: 자동 재연결 오버레이 — 테마 배경으로 흰 깜박임을 부드럽게 잇는다.
+   pointer-events:none이라 탭을 막지 않고, 팝업이 닫히면 바로 페이드아웃한다. */
+.google-reconnect-overlay{position:fixed;inset:0;z-index:95;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);opacity:0;pointer-events:none;
+  transition:opacity .16s ease}
+.google-reconnect-overlay.show{opacity:1}
+.google-reconnect-pill{display:flex;align-items:center;gap:9px;padding:11px 17px;border-radius:999px;
+  background:var(--card);color:var(--muted);border:1px solid var(--line);
+  box-shadow:0 10px 30px rgba(30,28,25,.14);font-size:calc(13px * var(--font-scale,1));font-weight:600;
+  transform:translateY(5px) scale(.98);transition:transform .18s ease}
+.google-reconnect-overlay.show .google-reconnect-pill{transform:none}
+.google-reconnect-dots{display:flex;gap:4px}
+.google-reconnect-dots i{width:6px;height:6px;border-radius:50%;background:var(--muted);opacity:.35;
+  animation:google-reconnect-pulse 1s ease-in-out infinite}
+.google-reconnect-dots i:nth-child(2){animation-delay:.15s}
+.google-reconnect-dots i:nth-child(3){animation-delay:.3s}
+@keyframes google-reconnect-pulse{50%{opacity:1;transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){
+  .google-reconnect-overlay,.google-reconnect-pill{transition:none}
+  .google-reconnect-dots i{animation:none;opacity:.7}
+}
