@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v258";
+const APP_VERSION="v259";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -86,47 +86,41 @@ const ICONS={
    v254: 무감각·체념 추가해 기분 총 25종.
    v198: 기분 총 23종 — 걱정·안도·놀람·부끄러움·답답함·후회·그리움 추가.
    v197: 기분 색을 감정 그룹별로 통일 — 색만 봐도 어떤 감정인지 알 수 있게.
-   긍정=차분한 초록, 애매/차분=연보라 회색, 부정=붉은 주황, 우울/가라앉음=슬레이트 파랑.
+   긍정=차분한 초록, 차분=연보라 회색, 부정=붉은 주황, 가라앉음=슬레이트 파랑.
    v191 톤 다운 수준은 유지.
    v187: 기분(감정) 기록 — 설정에서 켠 경우에만 UI/표시/통계가 나타난다.
    표시는 "😊행복"처럼 이모지+이름을 붙인 알약. 한 글에 기분 여러 개, 원글에만. */
 const MOOD_GROUP_COLORS={
-  positive:{bg:"#e1efe0",fg:"#527a52"}, /* 긍정: 행복·기쁨·즐거움·뿌듯·안도·감사·설렘 */
-  calm:{bg:"#e9e6f0",fg:"#655f78"},     /* 애매/차분: 평온·반성·놀람·부끄러움 */
-  negative:{bg:"#f6e1da",fg:"#96503f"}, /* 부정: 화남·불안·걱정·피곤·힘듦·답답함 */
-  low:{bg:"#dfe8f2",fg:"#4d637e"}       /* 우울/가라앉음: 슬픔·우울·외로움·무기력·후회·그리움·무감각·체념 */
+  positive:{bg:"#e1efe0",fg:"#527a52"}, /* 긍정: 행복·즐거움·뿌듯·감사 */
+  calm:{bg:"#e9e6f0",fg:"#655f78"},     /* 차분: 평온·반성 */
+  negative:{bg:"#f6e1da",fg:"#96503f"}, /* 부정: 화남·불안·피곤·답답함 */
+  low:{bg:"#dfe8f2",fg:"#4d637e"}       /* 가라앉음: 슬픔·무기력·무감각 */
 };
+/* v259: 감정 25종 -> 핵심 13종으로 축소 (혜린 요청: 종류가 많아 통계가 안 와닿음).
+   선택 화면에는 핵심 감정만 뜨고, 기존 기록의 옛 감정은 아래 MOOD_ALIASES로
+   가장 가까운 핵심 감정에 매핑해 표시/통계에 반영한다. 저장된 원본 값은
+   normalizeData에서 그대로 보존하므로 기록 자체는 지워지지 않는다. */
 const MOODS=[
   {id:"happy",emoji:"🥰",label:"행복",group:"positive"},
-  {id:"joy",emoji:"😊",label:"기쁨",group:"positive"},
   {id:"fun",emoji:"😄",label:"즐거움",group:"positive"},
-  {id:"sad",emoji:"😢",label:"슬픔",group:"low"},
+  {id:"proud",emoji:"🤗",label:"뿌듯",group:"positive"},
+  {id:"gratitude",emoji:"🙏",label:"감사",group:"positive"},
+  {id:"calm",emoji:"😌",label:"평온",group:"calm"},
+  {id:"reflect",emoji:"🪞",label:"반성",group:"calm"},
   {id:"angry",emoji:"😡",label:"화남",group:"negative"},
   {id:"anxious",emoji:"😰",label:"불안",group:"negative"},
-  {id:"worried",emoji:"😟",label:"걱정",group:"negative"},
-  {id:"depressed",emoji:"😔",label:"우울",group:"low"},
   {id:"tired",emoji:"😴",label:"피곤",group:"negative"},
-  {id:"proud",emoji:"🤗",label:"뿌듯",group:"positive"},
-  {id:"struggling",emoji:"😫",label:"힘듦",group:"negative"},
   {id:"frustrated",emoji:"😤",label:"답답함",group:"negative"},
-  {id:"calm",emoji:"😌",label:"평온",group:"calm"},
-  {id:"relief",emoji:"😮‍💨",label:"안도",group:"positive"},
-  {id:"reflect",emoji:"🪞",label:"반성",group:"calm"},
-  {id:"surprised",emoji:"😲",label:"놀람",group:"calm"},
-  {id:"embarrassed",emoji:"🙈",label:"부끄러움",group:"calm"},
-  {id:"gratitude",emoji:"🙏",label:"감사",group:"positive"},
-  {id:"flutter",emoji:"💗",label:"설렘",group:"positive"},
-  {id:"lonely",emoji:"🌙",label:"외로움",group:"low"},
+  {id:"sad",emoji:"😢",label:"슬픔",group:"low"},
   {id:"lethargic",emoji:"🫠",label:"무기력",group:"low"},
-  {id:"regret",emoji:"😞",label:"후회",group:"low"},
-  {id:"longing",emoji:"🥺",label:"그리움",group:"low"},
-  {id:"numb",emoji:"🫥",label:"무감각",group:"low"},
-  {id:"resigned",emoji:"😑",label:"체념",group:"low"}
+  {id:"numb",emoji:"🫥",label:"무감각",group:"low"}
 ].map(m=>({...m,...MOOD_GROUP_COLORS[m.group]}));
 const moodDef=id=>MOODS.find(m=>m.id===id)||null;
-/* v188: 옛 기분 값 처리 — 좋음→기쁨, 괜찮음→즐거움으로 옮기고,
-   보통은 대응하는 새 기분이 없어 비운다. */
-const MOOD_ALIASES={good:"joy",okay:"fun"};
+/* v259 매핑: 옛 감정 -> 핵심 감정.
+   기쁨·설렘->행복, 안도·놀람->평온, 부끄러움·걱정->불안, 힘듦->피곤,
+   우울·체념->무기력, 외로움·그리움->슬픔, 후회->반성.
+   v188 옛 값: 좋음->행복, 괜찮음->즐거움. 보통은 대응 감정이 없어 비운다. */
+const MOOD_ALIASES={good:"happy",okay:"fun",joy:"happy",flutter:"happy",relief:"calm",surprised:"calm",embarrassed:"anxious",worried:"anxious",struggling:"tired",depressed:"lethargic",resigned:"lethargic",lonely:"sad",longing:"sad",regret:"reflect"};
 const normalizeMoodId=id=>moodDef(id)?id:(MOOD_ALIASES[id]||null);
 /* v194: 한 글에 기분 여러 개 — moods 배열로 저장하고, 옛 단일 mood도 읽는다. */
 function normalizeMoodIds(value){
@@ -149,9 +143,9 @@ const moodPillsHTML=ids=>normalizeMoodIds(ids).map(moodPillHTML).join("");
    월별 흐름, 최장 연속 기록을 함께 낸다. */
 const MOOD_GROUPS=[
   {id:"positive",label:"긍정"},
-  {id:"calm",label:"애매·차분"},
+  {id:"calm",label:"차분"},
   {id:"negative",label:"부정"},
-  {id:"low",label:"우울·가라앉음"}
+  {id:"low",label:"가라앉음"}
 ].map(g=>({...g,...MOOD_GROUP_COLORS[g.id]}));
 function moodStatsData(entries,period,nowDate){
   const now=nowDate||new Date();
@@ -160,7 +154,7 @@ function moodStatsData(entries,period,nowDate){
   /* v195 추가 통계: 요일별·시간대별 대표 기분(선택 기간 기준),
      연속 기록과 최근 7일 흐름(기간과 무관하게 전체 기준). */
   const weekdayCounts=Array.from({length:7},()=>({}));
-  const bandCounts=[{},{},{},{}]; /* 아침(5-11) 낮(11-17) 저녁(17-22) 밤(그 외) */
+  const bandCounts=[{},{},{},{}]; /* v259: 아침(6-12) 낮(12-18) 밤(18-24) 새벽(0-6) */
   const allDays=new Set();
   const todayList=[]; /* 오늘 화면: 시간순 기분 목록 */
   const groupCounts={positive:0,calm:0,negative:0,low:0};
@@ -182,7 +176,7 @@ function moodStatsData(entries,period,nowDate){
     if(period==="month"&&!(d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()))return;
     entryCount++;
     const h=d.getHours();
-    const band=h>=5&&h<11?0:h>=11&&h<17?1:h>=17&&h<22?2:3;
+    const band=h>=6&&h<12?0:h>=12&&h<18?1:h>=18?2:3;
     ids.forEach(id=>{
       counts[id]++;total++;
       groupCounts[moodDef(id).group]++;
@@ -331,7 +325,7 @@ const mediaURLCache=new Map();
 
 function loadJSON(k,f){try{const v=JSON.parse(store.get(k));if(v==null)return f;return (f&&typeof f==="object"&&!Array.isArray(f)&&typeof v==="object")?{...f,...v}:v}catch{return f}}
 function loadData(acct){const d=loadJSON(accountDataKey(acct||currentAccount),null);return normalizeData(d||{version:1,entries:[],deleted:{},settings:{...defaultSettings}})}
-function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>{const entry={text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[],moods:entryMoodIds(e)};delete entry.mood;delete entry._revealed;return entry});return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;st.fontSize=Math.min(19,Math.max(12,Number(st.fontSize)||14));delete st.ghostDots;delete st.bioEnabled;delete st.bioCredId;delete st.credId;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(!["","custom","google","default"].includes(st.profileImageMode))st.profileImageMode=st.profileImage?"custom":"";if(typeof st.profileName!=="string")st.profileName="";st.profileName=st.profileName.slice(0,40);st.moodEnabled=!!st.moodEnabled;{const normFont=cf=>(cf&&typeof cf==="object"&&cf.name)?{id:String(cf.id||""),name:String(cf.name),size:Number(cf.size)||0,type:String(cf.type||""),path:String(cf.path||""),updatedAt:String(cf.updatedAt||""),...(typeof cf.dataUrl==="string"&&cf.dataUrl?{dataUrl:cf.dataUrl}:{})}:null;
+function normalizeData(d){d=(d&&typeof d==="object")?d:{};const entries=(Array.isArray(d.entries)?d.entries:[]).filter(e=>e&&typeof e==="object"&&e.id).map(e=>{const entry={text:"",media:[],tags:[],secret:false,replyTo:null,createdAt:new Date().toISOString(),updatedAt:"",...e,media:Array.isArray(e.media)?e.media:[],tags:Array.isArray(e.tags)?e.tags:[],moods:(Array.isArray(e.moods)?e.moods.filter(v=>typeof v==="string"):(e.mood?[e.mood]:[]))};delete entry.mood;delete entry._revealed;return entry});return{version:1,updatedAt:d.updatedAt||"",entries,deleted:(d.deleted&&typeof d.deleted==="object")?d.deleted:{},settings:(()=>{const st={...defaultSettings,...((d.settings&&typeof d.settings==="object")?d.settings:{})};if(st.fontSize===15)st.fontSize=14;st.fontSize=Math.min(19,Math.max(12,Number(st.fontSize)||14));delete st.ghostDots;delete st.bioEnabled;delete st.bioCredId;delete st.credId;if(!["mono","peach","orange","cream","sage","sky","lavender"].includes(st.theme))st.theme="mono";if(typeof st.profileImage!=="string")st.profileImage="";if(!["","custom","google","default"].includes(st.profileImageMode))st.profileImageMode=st.profileImage?"custom":"";if(typeof st.profileName!=="string")st.profileName="";st.profileName=st.profileName.slice(0,40);st.moodEnabled=!!st.moodEnabled;{const normFont=cf=>(cf&&typeof cf==="object"&&cf.name)?{id:String(cf.id||""),name:String(cf.name),size:Number(cf.size)||0,type:String(cf.type||""),path:String(cf.path||""),updatedAt:String(cf.updatedAt||""),...(typeof cf.dataUrl==="string"&&cf.dataUrl?{dataUrl:cf.dataUrl}:{})}:null;
       let fonts=(Array.isArray(st.customFonts)?st.customFonts:[]).map(normFont).filter(Boolean);
       const legacy=normFont(st.customFont);
       if(legacy&&!fonts.some(f=>(legacy.path&&f.path===legacy.path)||(f.name===legacy.name&&f.updatedAt===legacy.updatedAt&&f.size===legacy.size)))fonts.push(legacy);
@@ -4093,9 +4087,9 @@ function renderMoodStats(show=true){
       <p class="note mood-cal-note">그날 가장 최근에 쓴 글의 첫 번째 기분이에요.</p>
     </div>`;
   }
-  /* 전체: 그룹 비율 (긍정/애매·차분/부정/우울·가라앉음) */
-  const groupHTML=moodPeriod!=="all"||!total?"":`
-    <div class="stats-section-head"><span>그룹 비율</span></div>
+  /* v259: 그룹 요약(긍정/차분/부정/가라앉음)을 모든 기간에서 먼저, 세부 비율은 아래에. */
+  const groupHTML=!total?"":`
+    <div class="stats-section-head"><span>그룹 요약</span></div>
     <div class="stats-card mood-group-card">
       <div class="mood-group-bar">${MOOD_GROUPS.filter(g=>groupCounts[g.id]>0).map(g=>`<i style="width:${groupCounts[g.id]/total*100}%;background:${g.fg}" title="${g.label} ${groupCounts[g.id]} · ${Math.round(groupCounts[g.id]/total*100)}%"></i>`).join("")}</div>
       <div class="mood-group-legend">${MOOD_GROUPS.map(g=>`
@@ -4115,7 +4109,7 @@ function renderMoodStats(show=true){
         <b class="mood-month-n">${mo.total}</b>
       </div>`;
     }).join("")}
-      <p class="note mood-cal-note">막대는 긍정·애매·부정·우울 그룹 비율, 오른쪽은 그달 대표 기분이에요.</p>
+      <p class="note mood-cal-note">막대는 긍정·차분·부정·가라앉음 그룹 비율, 오른쪽은 그달 대표 기분이에요.</p>
     </div>`;
   /* 감정별 개수/비율 */
   const rows=MOODS.map((m,i)=>({m,n:counts[m.id],i})).sort((a,b)=>b.n-a.n||a.i-b.i);
@@ -4127,7 +4121,7 @@ function renderMoodStats(show=true){
   const weekOrder=[...Array(7)].map((_,i)=>(weekStart+i)%7);
   const bandHTML=`
       <div class="mood-pattern-label">시간대별 대표 기분</div>
-      <div class="mood-band-row">${[["아침","5–11시"],["낮","11–17시"],["저녁","17–22시"],["밤","22–5시"]].map(([label,sub],i)=>{
+      <div class="mood-band-row">${[["아침","6–12시"],["낮","12–18시"],["밤","18–24시"],["새벽","0–6시"]].map(([label,sub],i)=>{
         const t=bands[i];const m=t&&t.id?moodDef(t.id):null;
         return `<span class="mood-band"${m?` title="${label} · ${m.emoji}${m.label} ${t.n}번"`:""}><small>${label}</small>${m?moodPillHTML(m.id):'<span class="mood-band-none">기록 없음</span>'}<small class="mood-band-sub">${m?`${t.total}번 기록`:sub}</small></span>`;
       }).join("")}</div>`;
@@ -4144,10 +4138,10 @@ function renderMoodStats(show=true){
     ${pageHead("감정 분석")}
     <div class="seg stats-seg">${seg}</div>
     ${summaryHTML}
+    ${groupHTML}
     ${todayHTML}
     ${recentHTML}
     ${calHTML}
-    ${groupHTML}
     ${monthsHTML}
     <div class="stats-section-head"><span>감정 비율</span></div>
     <div class="stats-card stats-hcard mood-ratio-card">${rowsHTML}</div>
