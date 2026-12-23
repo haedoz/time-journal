@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v254";
+const APP_VERSION="v255";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -4990,7 +4990,11 @@ async function googleLogin({silent=false,forceConsent=false,auto=false}={}){
 function armGoogleGestureRenew(){
   if(googleGestureArmed)return;
   googleGestureArmed=true;
-  const onTap=()=>{
+  const onTap=e=>{
+    /* v255: 버튼·입력칸 탭은 가로채지 않는다. 그 탭으로 구글 팝업을 열면
+       원래 클릭이 씹히고, 실패 후 다시 무장돼 설정의 모든 버튼이
+       안 눌리는 상태가 됐다. 빈 곳 탭에서만 재연결을 시도한다. */
+    if(e.target&&e.target.closest&&e.target.closest("button,a,input,textarea,select,[contenteditable='true'],[role='button'],[role='switch']"))return;
     document.removeEventListener("pointerdown",onTap,true);
     googleGestureArmed=false;
     /* v253: 첫 탭이 사용자 제스처라 팝업 차단을 피할 수 있다.
@@ -5022,9 +5026,13 @@ async function maybeAutoRenewGoogle(fromGesture=false){
     updateDriveStatusUI();
     return false;
   }
+  /* v255: 자동 재연결이 방금 실패했으면 10분간 다시 시도하지 않는다.
+     실패할 때마다 첫 탭 대기를 다시 걸면 탭마다 팝업 시도가 반복돼
+     화면 조작을 방해한다. 지금 동기화 버튼은 언제든 가능하다. */
+  if(Date.now()-googleAutoRenewAt<10*60*1000)return false;
   googleAutoRenewAt=Date.now();
   const ok=await googleLogin({auto:true});
-  if(!ok)armGoogleGestureRenew();
+  if(ok)googleAutoRenewAt=0;
   updateDriveStatusUI();refreshSettingsIfIdle();
   return ok;
 }

@@ -2099,3 +2099,6 @@ body.selecting-mode .scroll-bottom-btn{opacity:0!important;pointer-events:none!i
 .profile-shape-option img{width:40px;height:40px;object-fit:cover;display:block;background:var(--pill)}
 .profile-shape-option.on{border-color:var(--accent);color:var(--ink);font-weight:700}
 .profile-shape-option:active{transform:scale(.96)}
+
+/* v255: 닫힌 시트 배경이 터치를 막지 않게 명시 */
+.sheet-backdrop.hidden{display:none!important;pointer-events:none!important}
