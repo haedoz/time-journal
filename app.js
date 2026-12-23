@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v255";
+const APP_VERSION="v256";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -4921,6 +4921,11 @@ async function googleLogin({silent=false,forceConsent=false,auto=false}={}){
     }
     googleDriveScopeOk=googleScopeHasDrive(token.scope);
     silentLoginFailed=false;googleAuthFailed=false;
+    /* v256: 수동 지금 동기화로 로그인에 성공해도 자동 재연결 쿨다운과
+       하루 억제를 함께 푼다. (하루 억제 값은 성공 시 지워지지만
+       maybeAutoRenewGoogle에서 검사하지는 않는다 — 실제 게이트는
+       10분 쿨다운 googleAutoRenewAt이다.) */
+    googleAutoRenewAt=0;
     googleAutoSuppressedUntil=0;store.del("shhDiary.googleAutoSuppress.v1");
     googleAccessToken=token.access_token;
     googleTokenExpiry=Date.now()+((Number(token.expires_in)||3600)-60)*1000;
@@ -4990,19 +4995,30 @@ async function googleLogin({silent=false,forceConsent=false,auto=false}={}){
 function armGoogleGestureRenew(){
   if(googleGestureArmed)return;
   googleGestureArmed=true;
-  const onTap=e=>{
-    /* v255: 버튼·입력칸 탭은 가로채지 않는다. 그 탭으로 구글 팝업을 열면
-       원래 클릭이 씹히고, 실패 후 다시 무장돼 설정의 모든 버튼이
-       안 눌리는 상태가 됐다. 빈 곳 탭에서만 재연결을 시도한다. */
-    if(e.target&&e.target.closest&&e.target.closest("button,a,input,textarea,select,[contenteditable='true'],[role='button'],[role='switch']"))return;
-    document.removeEventListener("pointerdown",onTap,true);
+  const onTap=()=>{
+    /* v256: 어떤 탭이든 재연결 트리거로 쓰되 원래 클릭은 씹지 않는다.
+       - pointerdown(캡처)에서 팝업을 열면 팝업이 포커스를 가져가 뒤따르는
+         pointerup/click이 페이지에 닿지 않아 버튼이 안 눌렸다(v253).
+       - 버튼 탭을 제외하면 설정처럼 버튼만 누르는 화면에서는 트리거가
+         영영 안 걸렸다(v255).
+       그래서 document의 click 버블 단계에서 듣는다. 원래 버튼 핸들러가
+       먼저 실행된 뒤 이 핸들러가 같은 click 처리 안에서 동기적으로
+       구글 팝업을 연다. click 핸들러 안의 동기 실행은 iOS에서도 사용자
+       제스처로 인정돼 팝업 차단을 피하고, 원래 동작은 이미 끝난 뒤라
+       씹히지 않는다. setTimeout 등으로 미루면 제스처가 끊긴다. */
+    if(googleBusy||appLocked)return; /* 수동 로그인 중·잠금 중이면 다음 탭에서 */
+    if(Date.now()-googleAutoRenewAt<10*60*1000)return; /* 쿨다운 중이면 무장 유지 */
+    if(!(window.google&&google.accounts&&google.accounts.oauth2)){
+      /* GIS가 아직 안 실렸으면 await로 제스처가 끊겨 팝업이 차단된다.
+         이번 탭은 소비하지 않고 스크립트만 미리 불러 다음 탭에서 시도한다. */
+      loadGoogleScript().catch(()=>{});
+      return;
+    }
+    document.removeEventListener("click",onTap,false);
     googleGestureArmed=false;
-    /* v253: 첫 탭이 사용자 제스처라 팝업 차단을 피할 수 있다.
-       setTimeout으로 미루면 iOS에서 제스처 흐름이 끊겨 다시 차단되므로
-       탭 핸들러 안에서 바로 시작한다. 원래 탭 동작은 막지 않는다. */
     maybeAutoRenewGoogle(true);
   };
-  document.addEventListener("pointerdown",onTap,true);
+  document.addEventListener("click",onTap,false);
 }
 /* v250: 자동 재연결. 앱 열 때/화면 복귀/설정 열 때/만료 5분 전에 시도한다.
    - 토큰이 아직 살아 있으면 아무것도 하지 않는다.
