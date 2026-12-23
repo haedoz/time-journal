@@ -16,6 +16,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .date-pill{justify-self:start;display:flex;align-items:center;gap:7px;height:40px;background:var(--pill);border:1px solid rgba(0,0,0,.04);border-radius:999px;padding:0 13px;font-weight:700;font-size:calc(14.5px * var(--font-scale,1));letter-spacing:-.3px;box-shadow:0 3px 14px rgba(60,55,45,.08)}
 .date-pill svg{width:18px;height:18px}
 .mascot-wrap{width:40px;height:40px;flex:none;align-self:center;justify-self:center;display:grid;place-items:center}
+/* v262: 크리스마스 눈사람 + 눈 쌓인 오버레이 (상단 프로필) */
+.mascot-wrap{position:relative}
+.mascot-wrap .xmas-snow{position:absolute;top:-15px;left:50%;width:56px;height:36px;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 1px 2px rgba(90,120,150,.28));z-index:2}
+.mascot-wrap .xmas-snow svg{width:56px;height:36px;display:block;overflow:visible}
 .mascot-wrap svg,.mascot-wrap .mascot-img{width:40px;height:40px;object-fit:cover;border-radius:30%}
 .top-actions{display:flex;gap:7px;justify-self:end;align-items:center}
 .circle-btn{width:40px;height:40px;flex:none;border-radius:50%;background:var(--pill);border:1px solid rgba(0,0,0,.04);display:grid;place-items:center;box-shadow:0 3px 14px rgba(60,55,45,.08)}

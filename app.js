@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v259";
+const APP_VERSION="v262";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -47,7 +47,11 @@ const profileShape=()=>{
   return PROFILE_SHAPES.some(([k])=>k===v)?v:"rounded";
 };
 const profileShapeClass=()=>"profile-shape-"+profileShape();
-const mascotSVG=()=>`<img class="mascot-img ${profileShapeClass()}" src="${mascotSrc()}" alt="프로필">`;
+/* v262: 크리스마스 이벤트 — 12월 23~25일(로컬 날짜)에만 상단 프로필에
+   눈 쌓인 느낌 + 작은 눈사람. 날짜가 지나면 자동으로 사라진다. 설정 토글 없음. */
+const isChristmas=()=>{const d=new Date();return d.getMonth()===11&&d.getDate()>=23&&d.getDate()<=25};
+const xmasSnow=()=>isChristmas()?`<span class="xmas-snow" aria-hidden="true"><svg viewBox="0 0 60 38"><path d="M3 30Q2 22 9 21Q11 14 19 15Q23 9 30 12Q37 8 42 14Q50 13 52 20Q58 21 57 30Q48 26 40 29Q31 32 22 29Q12 26 3 30Z" fill="#ffffff"/><path d="M8 27Q18 23 28 26Q40 23 52 27" fill="none" stroke="#d7e6f2" stroke-width="2" stroke-linecap="round"/><circle cx="48" cy="24" r="7" fill="#ffffff" stroke="#d7e6f2"/><circle cx="48" cy="14.5" r="5" fill="#ffffff" stroke="#d7e6f2"/><circle cx="46.4" cy="13.6" r="0.8" fill="#333"/><circle cx="49.6" cy="13.6" r="0.8" fill="#333"/><path d="M48 15.2 53 16.4 48 17.2Z" fill="#f08a3c"/><path d="M43.5 19.2Q48 21 52.5 19.2L52.5 22Q48 23.6 43.5 22Z" fill="#d64545"/><circle cx="48" cy="25.5" r="0.9" fill="#333"/><circle cx="48" cy="28.5" r="0.9" fill="#333"/><circle cx="14" cy="17" r="1.4" fill="#ffffff"/><circle cx="26" cy="12" r="1.1" fill="#ffffff"/><circle cx="36" cy="16" r="1.3" fill="#ffffff"/></svg></span>`:"";
+const mascotSVG=(top=false)=>`<img class="mascot-img ${profileShapeClass()}" src="${mascotSrc()}" alt="프로필">${top?xmasSnow():""}`;
 const ICONS={
  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="17.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/></svg>',
  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>',
@@ -1239,7 +1243,7 @@ function applySettings(){
   Object.entries(vars).forEach(([k,v])=>document.documentElement.style.setProperty(k,v));
   document.body.dataset.theme=s.theme in THEMES?s.theme:"mono";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content",document.querySelector(".lightbox")?"#0b0b0c":vars["--bg"]);
-  const hm=$("#homeMascot");if(hm)hm.innerHTML=mascotSVG();
+  const hm=$("#homeMascot");if(hm)hm.innerHTML=mascotSVG(true);
   const lm=$("#lockMascot");if(lm)lm.innerHTML=mascotSVG();
   $("#composer").classList.toggle("hidden",s.writeMode!=="inline");
   $("#fab").classList.toggle("hidden",s.writeMode!=="fab");
@@ -6326,6 +6330,9 @@ function init(){
   $("#lockMascot").innerHTML=mascotSVG();
   lastLockMascotSrc=mascotSrc();
   applySettings();
+  /* v262: 자정을 넘기면 크리스마스 장식이 자동으로 켜지고 꺼지게 */
+  const scheduleXmasRefresh=()=>{const n=new Date();const next=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1,0,0,1);setTimeout(()=>{const hm=$("#homeMascot");if(hm)hm.innerHTML=mascotSVG(true);scheduleXmasRefresh()},next-n)};
+  scheduleXmasRefresh();
   /* 홈 내용을 그리기 전에 잠금을 먼저 띄우고 PIN 핸들러부터 붙인다.
      홈 렌더·동기화·서비스워커 갱신은 잠금 해제 뒤로 미뤄 첫 터치가 씹히거나
      입력 도중 버벅이지 않게 한다. */
