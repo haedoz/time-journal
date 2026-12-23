@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v249";
+const APP_VERSION="v250";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -3152,6 +3152,10 @@ async function exportEntryImage(e){
     toast("이미지로 저장했어요.");
   }catch(err){
     console.warn(err);
+    if(auto&&/popup_closed|user_cancel|access_denied/i.test(String(err&&err.message||""))){
+      googleAutoSuppressedUntil=Date.now()+24*60*60*1000;
+      store.set("shhDiary.googleAutoSuppress.v1",String(googleAutoSuppressedUntil));
+    }
     toast("이미지를 만들지 못했어요.");
   }
 }
@@ -4662,7 +4666,8 @@ function syncOnResume(){
   if(googleLoggedIn()){
     if(driveDirty)scheduleDriveSync(300);
     else if(Date.now()-lastDrivePullAt>=60000)driveSyncNow().catch(()=>{});
-  }else maybeSilentGoogleLogin();
+  }
+  maybeAutoRenewGoogle(); /* 만료 임박/만료 시 자동 재연결 */
 }
 
 /* v230: 계정 전환 — 현재 계정 데이터를 저장하고 대상 계정 데이터를 불러온다.
@@ -4716,6 +4721,10 @@ const GOOGLE_TOKEN_KEY="shhDiary.googleToken.v1";
      서버 판정을 받는다(만료 계산에 이미 60초 여유를 뒀다).
    - 프로필 저장이 꼬였어도 토큰만으로 복원하고, 프로필은 userinfo로 채운다. */
 let googleAuthFailed=false;
+/* v250: 자동 재연결 상태. 사용자가 자동 팝업을 닫으면 하루 동안 자동 시도를
+   멈추고(수동 버튼은 항상 가능), 실패가 반복되면 쿨다운을 둔다. */
+let googleAutoRenewAt=0,googleGestureArmed=false;
+let googleAutoSuppressedUntil=Number(store.get("shhDiary.googleAutoSuppress.v1"))||0;
 function saveGoogleToken(){
   if(!googleAccessToken)return;
   try{store.set(GOOGLE_TOKEN_KEY,JSON.stringify({token:googleAccessToken,expiry:googleTokenExpiry,scopeOk:googleDriveScopeOk,email:(googleConfig.profile&&googleConfig.profile.email)||""}))}catch{}
@@ -4723,11 +4732,13 @@ function saveGoogleToken(){
 function clearGoogleToken(){googleAccessToken="";googleTokenExpiry=0;store.del(GOOGLE_TOKEN_KEY)}
 function armGoogleTokenTimer(){
   clearTimeout(googleTokenTimer);
-  /* 만료 시각에 토큰을 바로 지우지 않는다. 상태만 다시 그려 두고,
-     실제 동기화 실패(401) 때만 재연결을 안내한다. */
+  if(!googleTokenExpiry)return;
+  /* v250: 만료 5분 전에 미리 자동 갱신을 시도해, 앱을 쓰는 동안에는
+     토큰이 끊기지 않게 굴린다. 실패하면 첫 탭에서 다시 시도한다. */
   googleTokenTimer=setTimeout(()=>{
-    updateDriveStatusUI();refreshSettingsIfIdle();
-  },Math.max(1000,googleTokenExpiry-Date.now()));
+    updateDriveStatusUI();
+    maybeAutoRenewGoogle();
+  },Math.max(1000,googleTokenExpiry-5*60*1000-Date.now()));
 }
 function restoreGoogleToken(){
   try{
@@ -4781,9 +4792,9 @@ function driveStatusText(){
 }
 function googleStatusText(){
   const p=googleConfig.profile;
-  if(googleLoggedIn()&&p&&!googleDriveScopeOk)return "드라이브 권한이 필요해요 · 지금 동기화를 눌러 주세요";
+  if(googleLoggedIn()&&p&&!googleDriveScopeOk)return "드라이브 권한이 필요해요";
   if(googleLoggedIn()&&p)return driveStatusText();
-  if(p)return "다시 연결이 필요해요 · 지금 동기화를 눌러 주세요";
+  if(p)return "자동으로 다시 연결해요";
   return "";
 }
 function refreshSettingsIfIdle(){
@@ -4811,8 +4822,7 @@ function loadGoogleScript(){
   });
   return googleScriptPromise;
 }
-async function googleLogin({silent=false,forceConsent=false}={}){
-  if(silent)return false; /* v239: 자동 팝업 금지 — 수동 버튼에서만 연다 */
+async function googleLogin({silent=false,forceConsent=false,auto=false}={}){
   if(googleBusy)return false;
   googleBusy=true;
   const prevToken=googleAccessToken,prevExpiry=googleTokenExpiry,prevScopeOk=googleDriveScopeOk;
@@ -4824,9 +4834,12 @@ async function googleLogin({silent=false,forceConsent=false}={}){
       const client=google.accounts.oauth2.initTokenClient({
         client_id:GOOGLE_CLIENT_ID,
         scope:GOOGLE_SCOPES,
-        /* v239: 수동 로그인은 hint 없이 select_account로 깨끗하게 요청한다.
-           (기존 hint는 GIS 파라미터명이 아니고, prompt:"none" 팝업이
-           accounts.google.com 500으로 이어질 수 있어 자동 시도에서 뺐다) */
+        /* v250: 이미 로그인한 계정이 있으면 login_hint로 그 계정을 지정하고
+           prompt:""로 요청한다. 동의가 이미 돼 있으면 계정 선택/동의 화면
+           없이 팝업이 열렸다 바로 닫히며 토큰만 재발급된다.
+           (prompt:"none"은 v238에서 iPhone 500 화면을 만들었고,
+            select_account는 매번 계정 선택을 강제해 재로그인이 반복됐다) */
+        ...((googleConfig.profile&&googleConfig.profile.email)?{login_hint:googleConfig.profile.email}:{}),
         callback:resp=>{
           if(resp&&resp.access_token)done(resolve,resp);
           else done(reject,new Error((resp&&resp.error)||"no token"));
@@ -4836,7 +4849,7 @@ async function googleLogin({silent=false,forceConsent=false}={}){
       client.requestAccessToken({prompt});
       timer=setTimeout(()=>done(reject,new Error("oauth timeout")),120000);
     });
-    let token=await requestToken(forceConsent?"consent":"select_account");
+    let token=await requestToken(forceConsent?"consent":(googleConfig.profile?"":"select_account"));
     /* 드라이브 권한이 빠진 채 동의됐으면(체크 해제 등) 동기화가 403으로
        계속 실패한다. 동의 화면을 한 번 더 띄워 권한을 받는다. */
     if(!googleScopeHasDrive(token.scope)){
@@ -4869,16 +4882,17 @@ async function googleLogin({silent=false,forceConsent=false}={}){
       if(firstSeen&&prevAccount==="guest"&&seenAccounts.length===0){driveDirty=true;saveLocal();cleanGuestCopies([data])}
     }
     markAccountSeen(acct);
-    if(!silent)toast("구글 계정으로 로그인했어요.");
+    try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch{}
+    if(!silent&&!auto)toast("구글 계정으로 로그인했어요.");
     refreshSettingsIfIdle();updateDriveStatusUI();
     /* v244: 로그인 직후 바로 받아 병합+올리기까지 끝낸다.
        실패하면 이유를 상태 문구와 토스트로 알려 준다. */
     googleBusy=false;
     if(googleDriveScopeOk){
       const ok=await driveSyncNow();
-      if(!ok&&driveSyncState==="error"&&!silent)
+      if(!ok&&driveSyncState==="error"&&!silent&&!auto)
         toast(`드라이브 동기화에 실패했어요 · ${driveLastError||"잠시 뒤 다시 시도해 주세요"}`);
-    }else if(!silent)toast("드라이브 권한이 필요해요. 지금 동기화를 눌러 주세요.");
+    }else if(!silent&&!auto)toast("드라이브 권한이 필요해요. 지금 동기화를 눌러 주세요.");
     refreshSettingsIfIdle();updateDriveStatusUI();
     return true;
   }catch(err){
@@ -4891,7 +4905,7 @@ async function googleLogin({silent=false,forceConsent=false}={}){
     }else if(!prevToken){
       googleAccessToken="";googleTokenExpiry=0;
     }
-    if(!silent)toast("구글 로그인에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
+    if(!silent&&!auto)toast("구글 로그인에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
     updateDriveStatusUI();
     return false;
   }finally{
@@ -4902,16 +4916,37 @@ async function googleLogin({silent=false,forceConsent=false}={}){
 /* v238: 앱 열 때·설정 열 때·토큰 만료 때 조용한 재로그인을 먼저 시도해
    만료 문구가 뜨지 않게 한다. 실패했을 때만 짧게 안내하고,
    지금 동기화 버튼이 재로그인(조용히 → 안 되면 계정 선택)을 시도한다. */
+function armGoogleGestureRenew(){
+  if(googleGestureArmed)return;
+  googleGestureArmed=true;
+  const onTap=()=>{
+    document.removeEventListener("pointerdown",onTap,true);
+    googleGestureArmed=false;
+    /* 첫 탭이 사용자 제스처라 팝업 차단을 피할 수 있다. */
+    setTimeout(()=>maybeAutoRenewGoogle(true),0);
+  };
+  document.addEventListener("pointerdown",onTap,true);
+}
+/* v250: 자동 재연결. 앱 열 때/화면 복귀/설정 열 때/만료 5분 전에 시도한다.
+   - 토큰이 아직 살아 있으면 아무것도 하지 않는다.
+   - 프로필이 없으면(한 번도 로그인 안 함) 자동 시도하지 않는다.
+   - 잠금(PIN) 중이거나 화면이 숨겨져 있으면 미룬다.
+   - 자동 팝업이 차단되거나 실패하면 첫 탭에서 한 번 더 시도한다.
+   - 사용자가 자동 팝업을 닫으면 하루 동안 자동 시도를 멈춘다. */
+async function maybeAutoRenewGoogle(fromGesture=false){
+  if(!googleConfig.profile||googleBusy||appLocked)return false;
+  if(document.visibilityState&&document.visibilityState!=="visible")return false;
+  if(googleLoggedIn()&&Date.now()<googleTokenExpiry-5*60*1000)return false;
+  if(Date.now()<googleAutoSuppressedUntil)return false;
+  if(!fromGesture&&Date.now()-googleAutoRenewAt<10*60*1000){armGoogleGestureRenew();return false}
+  googleAutoRenewAt=Date.now();
+  const ok=await googleLogin({auto:true});
+  if(!ok&&!fromGesture)armGoogleGestureRenew();
+  updateDriveStatusUI();refreshSettingsIfIdle();
+  return ok;
+}
 function maybeSilentGoogleLogin(force=false){
-  /* v239: GIS 토큰 흐름은 requestAccessToken이 항상 팝업을 연다.
-     prompt:"none" 자동 시도가 iPhone에서 accounts.google.com 500 화면으로
-     이어져 수동 로그인까지 막았으므로, 자동 팝업은 열지 않는다.
-     토큰 만료 시에는 상태 문구로 안내하고, 지금 동기화/로그인 버튼을
-     눌렀을 때만 select_account로 깨끗하게 다시 로그인한다. */
-  silentLoginPending=false;
-  if(googleConfig.profile&&!googleLoggedIn())silentLoginFailed=true;
-  updateDriveStatusUI();
-  return Promise.resolve(false);
+  return maybeAutoRenewGoogle(false);
 }
 function googleLogout(){
   saveLocal();
@@ -4920,6 +4955,7 @@ function googleLogout(){
   clearTimeout(googleTokenTimer);googleTokenTimer=null;
   clearGoogleToken();googleDriveScopeOk=true;driveLastError="";googleAuthFailed=false;
   googleConfig.profile=null;saveGoogleConfig();
+  googleAutoSuppressedUntil=0;store.del("shhDiary.googleAutoSuppress.v1");
   driveQuota=null;driveQuotaFailed=false;driveQuotaAccount="";
   drivePulledAccount="";driveSyncState="idle";
   /* 권한 자체를 해지(revoke)하지 않는다. 해지하면 다시 로그인할 때마다
@@ -6162,7 +6198,7 @@ function init(){
     if(isConfigured())pullRemote(true).then(()=>{if(dirty)schedulePush(300)});
     if(!googleAccessToken)restoreGoogleToken();
     if(googleLoggedIn())driveSyncNow().catch(()=>{});
-    else maybeSilentGoogleLogin(true);
+    maybeAutoRenewGoogle();
     if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
   };
   if(locked){
