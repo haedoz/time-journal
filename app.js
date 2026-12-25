@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION="v268";
+const APP_VERSION="v269";
 const $=(s,el=document)=>el.querySelector(s);
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch{return false}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const LS={data:"shhDiary.data.v1",config:"shhDiary.githubConfig.v1",sha:"shhDiary.sha.v1",dirty:"shhDiary.dirty.v1",recent:"shhDiary.recentSearch.v2",recentV1:"shhDiary.recentSearch.v1",bio:"shhDiary.bio.v1",google:"shhDiary.google.v1",accountSplit:"shhDiary.accountSplit.v1",githubOwner:"shhDiary.githubOwner.v1",seenAccounts:"shhDiary.seenAccounts.v1"};
@@ -4765,8 +4765,9 @@ function syncOnResume(){
   }
   if(googleLoggedIn()){
     if(driveDirty)scheduleDriveSync(300);
-    else if(Date.now()-lastDrivePullAt>=60000)driveSyncNow().catch(()=>{});
+    else drivePollCheck();
   }
+  startDrivePolling();
   maybeAutoRenewGoogle(); /* 만료 임박/만료 시 자동 재연결 */
 }
 
@@ -4784,7 +4785,7 @@ function switchAccount(acct){
   lastDriveSyncAt=store.get(accountDriveSyncAtKey(acct))||"";
   lastSyncAt="";lastPullAt=0;dataRev++;
   syncState=dirty?"pending":"idle";
-  drivePulledAccount="";driveSyncState=driveDirty?"pending":"idle";
+  drivePulledAccount="";lastDriveSignature="";driveSyncState=driveDirty?"pending":"idle";
   replyTo=null;editingId=null;selecting=false;selected=new Set();
   sessionRevealed.clear();
   if(typeof renderReplyBar==="function")renderReplyBar();
@@ -5129,7 +5130,7 @@ function googleLogout(){
   googleConfig.profile=null;saveGoogleConfig();
   googleAutoSuppressedUntil=0;store.del("shhDiary.googleAutoSuppress.v1");
   driveQuota=null;driveQuotaFailed=false;driveQuotaAccount="";
-  drivePulledAccount="";driveSyncState="idle";
+  drivePulledAccount="";lastDriveSignature="";driveSyncState="idle";
   /* 권한 자체를 해지(revoke)하지 않는다. 해지하면 다시 로그인할 때마다
      동의 화면이 반복된다. 이 기기에서만 로그아웃하고 게스트 데이터로 바꾼다. */
   switchAccount("guest");
@@ -5235,10 +5236,16 @@ async function driveListFiles(){
   }while(pageToken);
   return files;
 }
+/* v269: diary.json 지문. 폴링 때 이 값이 바뀌었을 때만 전체 동기화를 한다. */
+let lastDriveSignature="",drivePollTimer=null;
+function driveSignature(files){
+  return files.filter(f=>f.name==="diary.json")
+    .map(f=>`${f.id}:${f.modifiedTime||""}:${f.size||""}`).sort().join("|");
+}
 async function driveUploadFile(name,blob,mime,existingId){
   if(existingId){
     const res=await driveRequest(
-      `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(existingId)}?uploadType=media`,
+      `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(existingId)}?uploadType=media&fields=id,name,modifiedTime,size`,
       {method:"PATCH",body:blob,headers:{"Content-Type":mime||"application/octet-stream"}});
     return res.json();
   }
@@ -5251,7 +5258,7 @@ async function driveUploadFile(name,blob,mime,existingId){
     `\r\n--${boundary}--`
   ]);
   const res=await driveRequest(
-    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name",
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,modifiedTime,size",
     {method:"POST",body,headers:{"Content-Type":`multipart/related; boundary=${boundary}`}});
   return res.json();
 }
@@ -5282,8 +5289,10 @@ async function drivePullMerge(files){
   const diaries=files.filter(f=>f.name==="diary.json")
     .sort((a,b)=>new Date(a.modifiedTime||0)-new Date(b.modifiedTime||0));
   const diary=diaries[diaries.length-1];
-  let mediaFailed=0;
+  let mediaFailed=0,changed=false;
   if(diary){
+    const beforePayload=syncPayload(true);delete beforePayload.updatedAt;
+    const beforeJson=JSON.stringify(beforePayload);
     for(const d of diaries){
       const res=await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(d.id)}?alt=media`);
       const remote=normalizeData(await res.json());
@@ -5310,17 +5319,19 @@ async function drivePullMerge(files){
         fontFaceCache.delete(cf.id);
       }catch(err){mediaFailed++;console.warn(err)}
     }
+    const afterPayload=syncPayload(true);delete afterPayload.updatedAt;
+    changed=JSON.stringify(afterPayload)!==beforeJson;
     applySettings();renderHome(false);refreshOpenPages();saveLocal();
     migrateAndHydrateMedia().catch(()=>{});
     refreshSettingsIfIdle();
   }
   drivePulledAccount=currentAccount;
   lastDrivePullAt=Date.now();
-  return{mediaFailed,hadRemote:!!diary};
+  return{mediaFailed,hadRemote:!!diary,changed};
 }
 /* 올리기: 새 미디어만 올리고(기존 파일은 크기까지 같으면 건너뜀),
    diary.json을 올린 뒤 참조되지 않는 media-* 파일을 드라이브에서 삭제한다. */
-async function drivePush(files){
+async function drivePush(files,needDiary=true){
   const byName=new Map(files.map(f=>[f.name,f]));
   const referenced=referencedMedia();
   const referencedNames=new Set([...referenced.values()].map(driveMediaName));
@@ -5355,14 +5366,21 @@ async function drivePush(files){
       uploaded++;
     }catch(err){failed++;console.warn(err)}
   }
-  const payload=syncPayload(true);
-  payload.updatedAt=new Date().toISOString();
   const diaries=files.filter(f=>f.name==="diary.json")
     .sort((a,b)=>new Date(a.modifiedTime||0)-new Date(b.modifiedTime||0));
   const diaryTarget=diaries[diaries.length-1];
-  await driveUploadFile("diary.json",
-    new Blob([JSON.stringify(payload)],{type:"application/json"}),
-    "application/json",diaryTarget&&diaryTarget.id);
+  /* v269: 바뀐 게 없으면 diary.json을 다시 올리지 않는다. 안 그러면
+     폴링하는 두 기기가 서로의 업로드를 변경으로 보고 무한히 주고받는다.
+     미디어/폰트를 새로 올렸으면 상대 기기가 알아채도록 diary도 올린다. */
+  let diarySig=driveSignature(files);
+  if(needDiary||uploaded>0||!diaryTarget){
+    const payload=syncPayload(true);
+    payload.updatedAt=new Date().toISOString();
+    const saved=await driveUploadFile("diary.json",
+      new Blob([JSON.stringify(payload)],{type:"application/json"}),
+      "application/json",diaryTarget&&diaryTarget.id);
+    if(saved&&saved.id)diarySig=driveSignature([{name:"diary.json",...saved}]);
+  }
   for(const d of diaries.slice(0,-1)){
     try{await driveDeleteFile(d.id);deleted++}
     catch(err){failed++;console.warn(err)}
@@ -5372,7 +5390,7 @@ async function drivePush(files){
     try{await driveDeleteFile(f.id);deleted++}
     catch(err){failed++;console.warn(err)}
   }
-  return{failed,uploaded,deleted};
+  return{failed,uploaded,deleted,diarySig};
 }
 async function driveSyncNow({manual=false}={}){
   if(!googleLoggedIn()){
@@ -5393,7 +5411,8 @@ async function driveSyncNow({manual=false}={}){
     const files=await driveListFiles();
     const pulled=await drivePullMerge(files);
     if(currentAccount!==acctAtStart)return false; /* 동기화 중 계정이 바뀜 */
-    const pushed=await drivePush(files);
+    const pushed=await drivePush(files,driveDirty||pulled.changed||!pulled.hadRemote);
+    if(pushed.diarySig)lastDriveSignature=pushed.diarySig;
     if(currentAccount!==acctAtStart)return false;
     const failed=pulled.mediaFailed+pushed.failed;
     googleAuthFailed=false;
@@ -5434,7 +5453,7 @@ async function driveSyncNow({manual=false}={}){
     }
   }
 }
-function scheduleDriveSync(delay=2500){
+function scheduleDriveSync(delay=1000){
   if(!googleLoggedIn()||!driveDirty)return;
   clearTimeout(driveTimer);
   driveTimer=setTimeout(()=>{
@@ -5451,6 +5470,27 @@ function scheduleDriveRetry(){
     driveTimer=null;
     if(googleLoggedIn())driveSyncNow().catch(()=>{});
   },driveRetryDelay);
+}
+/* v269: 화면이 보이는 동안 12초마다 diary.json 지문만 확인해, 다른 기기
+   변경이 있으면 자동으로 받아온다. 실시간 푸시는 정적 웹앱에서 불가능해
+   최대 폴링 간격만큼 지연된다. 숨김 상태에서는 타이머를 멈춘다. */
+async function drivePollCheck(){
+  if(document.visibilityState!=="visible"||!googleLoggedIn()||driveSyncing||appLocked)return;
+  if(driveSyncState==="error")return; /* 재시도 타이머가 맡는다 */
+  if(driveDirty){scheduleDriveSync(300);return}
+  try{
+    const files=await driveListFiles();
+    const sig=driveSignature(files);
+    if(sig&&sig!==lastDriveSignature)await driveSyncNow();
+    else if(!sig&&!lastDriveSignature&&Date.now()-lastDrivePullAt>=60000)await driveSyncNow();
+  }catch(err){console.warn(err)}
+}
+function startDrivePolling(){
+  if(drivePollTimer||document.visibilityState!=="visible")return;
+  drivePollTimer=setInterval(drivePollCheck,12000);
+}
+function stopDrivePolling(){
+  if(drivePollTimer){clearInterval(drivePollTimer);drivePollTimer=null}
 }
 /* 옛 수동 버튼 이름 호환 — 이제는 받기+올리기 자동 동기화를 한 번 실행한다. */
 const driveUploadDiary=()=>driveSyncNow({manual:true});
@@ -6513,11 +6553,12 @@ function init(){
     if(e.key==="Escape"){closeComposePop();closeTagPicker();closePlusMenu();closeSheet();closeContextMenu()}
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",applySettings);
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncOnResume();else relockSession()});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")syncOnResume();else{stopDrivePolling();relockSession()}});
   window.addEventListener("pagehide",relockSession);
   window.addEventListener("focus",syncOnResume);
   window.addEventListener("pageshow",syncOnResume);
   window.addEventListener("online",()=>{pushRetryDelay=0;syncOnResume()});
+  startDrivePolling();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 if("serviceWorker"in navigator){
